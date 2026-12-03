@@ -73,7 +73,7 @@ function open(p) {
   $('meta').textContent += ($('meta').textContent ? ' · ' : '') + n + ' cards';
   startAt(V);
   if (window.AWSound) window.AWSound.attach();
-  var mk = $('aw-make'), hd = document.querySelector('body > header'); /* back to the landing page's picker */
+  var mk = $('aw-make'), hd = document.querySelector('#vw .htools') || document.querySelector('header'); /* back to the landing page's picker */
   if (mk && hd) { hd.appendChild(mk); mk.hidden = false; }
 }
 /* ?card=<key>: start the story at that card (the grid lists the cards in story order), then drop it from the URL */

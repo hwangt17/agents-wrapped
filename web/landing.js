@@ -86,6 +86,53 @@ function openExample(o) {
   window.AWApp.example(o);
   return true;
 }
+/* phones and tablets: the looks spread. Cards turn along an arc as the row scrolls; the middle one stands up,
+   gets named, and opens on tap. Tapping any other card brings it to the middle first. */
+var fanMQ = window.matchMedia ? window.matchMedia('(max-width:1099px)') : null;
+var hand = document.querySelector('.lp-hand'), handRAF = 0, handMid = null;
+function handLayout() {
+  handRAF = 0;
+  if (!hand || !fanMQ || !fanMQ.matches) return;
+  var hr = hand.getBoundingClientRect(), cx = hr.left + hr.width / 2, best = null, bestD = 1e9;
+  Array.prototype.forEach.call(hand.children, function (li) {
+    var r = li.getBoundingClientRect(), w = r.width || 1;
+    var d = ((r.left + r.right) / 2 - cx) / (w * 0.58);
+    var ad = Math.min(Math.abs(d), 6);
+    li.style.setProperty('--r', (Math.max(-6, Math.min(6, d)) * 8) + 'deg');
+    li.style.setProperty('--y', (ad * ad * w * 0.05 - Math.max(0, 1 - ad) * w * 0.14) + 'px');
+    li.style.setProperty('--s', (1 + Math.max(0, 1 - ad) * 0.08).toFixed(3));
+    li.style.setProperty('--z', String(100 - Math.round(ad * 10)));
+    if (Math.abs(d) < bestD) { bestD = Math.abs(d); best = li; }
+  });
+  if (best && best !== handMid) {
+    if (handMid) handMid.classList.remove('on');
+    handMid = best; best.classList.add('on');
+    var cap = $('lp-hand-cap');
+    if (cap) { cap.textContent = best.querySelector('b').textContent; var sm = document.createElement('small'); sm.textContent = 'Tap it to see your year in this look.'; cap.appendChild(sm); }
+  }
+}
+function handTo(li, smooth) {
+  var hr = hand.getBoundingClientRect(), r = li.getBoundingClientRect();
+  var x = hand.scrollLeft + (r.left + r.right) / 2 - (hr.left + hr.right) / 2;
+  if (smooth) hand.scrollTo({ left: x, behavior: 'smooth' }); else hand.scrollLeft = x;
+}
+function handQueue() { if (!handRAF) handRAF = requestAnimationFrame(handLayout); }
+if (hand) {
+  hand.addEventListener('scroll', handQueue, { passive: true });
+  window.addEventListener('resize', handQueue);
+  var mid = hand.children[Math.floor(hand.children.length / 2)];
+  var centre = function () { if (fanMQ && fanMQ.matches && mid) handTo(mid, false); handLayout(); };
+  if (document.readyState === 'complete') centre(); else window.addEventListener('load', centre);
+  setTimeout(centre, 60);
+}
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('.lp-hand a.lp-look');
+  if (!a || !fanMQ || !fanMQ.matches) return;
+  var li = a.parentNode;
+  if (li === handMid) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  handTo(li, true);
+}, true);
 document.addEventListener('click', function (e) {
   var a = e.target.closest && e.target.closest('a[data-lp-open]');
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;

@@ -8,86 +8,142 @@
 <style>
 @font-face{font-family:Geist;src:url(assets/geist.woff2) format("woff2");font-weight:400 800}
 @font-face{font-family:"Bricolage Grotesque";src:url(assets/bricolage.woff2) format("woff2");font-weight:500 800}
-:root{--bg:#0B0A10;--fg:#F1EEF7;--mut:#A9A3B8;--line:rgba(255,255,255,.12);--acc:#D4F26A;--panel:rgba(255,255,255,.06)}
+:root{--pg:#0B0A10;--pf:#F6F3FA;--mut:color-mix(in srgb,var(--pf) 66%,transparent);--soft:color-mix(in srgb,var(--pf) 12%,transparent);
+ /* --k: one size unit for every control, from the screen (and below, from the card), so nothing is fixed-size */
+ --k:clamp(6px,min(.62vw,1svh),14px);--gut:clamp(16px,2.4vw,64px)}
+/* The viewer, Wrapped-style: the page takes the current card's colour (--pg/--pf, set by the script), giant type,
+   no boxes. Big screens: the card fills the height on the left, everything else beside it. Phones: a story
+   (bar, full-width card, quiet action bar, then styles). .vw carries data-view (watch, story or all). */
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:var(--pg);color:var(--pf);font:16px/1.45 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background-color .5s,color .5s}
 button{font:inherit;color:inherit;cursor:pointer}
-.glow{position:fixed;inset:-20% -10% auto;height:70vh;background:radial-gradient(40% 50% at 30% 40%,rgba(182,166,255,.28),transparent 70%),radial-gradient(35% 45% at 70% 30%,rgba(61,245,160,.18),transparent 70%);filter:blur(30px);pointer-events:none;z-index:0}
-header{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:28px 20px 8px;display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-h1{margin:0;font:800 clamp(34px,6vw,56px)/1 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.02em}
-h1 em{font-style:normal;color:var(--acc)}
-.sub{margin:8px 0 0;color:var(--mut)}
-.tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
-.tabs button{border:0;background:none;padding:8px 16px;border-radius:999px;font-weight:600;color:var(--mut)}
-.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
-main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:16px 20px 64px}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .view[hidden]{display:none!important}
-/* watch + story share the 9:16 frame */
-.stagewrap{display:grid;grid-template-columns:minmax(0,auto) 280px;gap:32px;justify-content:center;align-items:center}
-.frame{position:relative;height:min(78vh,820px);aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px var(--line)}
+.vw main{display:contents}
+.vw{min-height:100svh;padding:var(--gut);display:grid;grid-template-columns:minmax(0,1fr);align-content:start;row-gap:calc(var(--k) * 2.6);
+ grid-template-areas:"head" "looks" "all" "foot"}
+.vw header{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:calc(var(--k) * 2) calc(var(--k) * 3);flex-wrap:wrap}
+.vw h1{margin:0;font:800 clamp(30px,calc(var(--k) * 6.4),104px)/.9 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.04em}
+.vw h1 em{font-style:normal}
+.sub{margin:calc(var(--k) * 1.1) 0 0;color:var(--mut);font-size:clamp(13px,calc(var(--k) * 1.7),24px)}
+.htools{display:flex;align-items:center;gap:calc(var(--k) * 3)}
+.tabs{display:inline-flex;gap:calc(var(--k) * 2.6)}
+.tabs button{border:0;background:none;padding:calc(var(--k) * .6) 0;font:800 clamp(17px,calc(var(--k) * 2.6),40px)/1 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.02em;color:var(--pf);opacity:.5;border-bottom:max(2px,calc(var(--k) * .35)) solid transparent;transition:opacity .15s}
+.tabs button[aria-selected="true"]{opacity:1;border-bottom-color:currentColor}
+.htools .aw-make{height:clamp(40px,calc(var(--k) * 5.6),80px);padding:0 calc(var(--k) * 2.6);font-size:clamp(15px,calc(var(--k) * 2),28px)}
+/* the card: a 9:16 frame; its own controls size from it (cq units = % of the card) */
+.frame{position:relative;width:var(--cw,min(100%,420px));height:var(--ch,auto);aspect-ratio:9/16;border-radius:clamp(14px,calc(var(--k) * 2.4),32px);overflow:hidden;background:#000;container-type:size;
+ box-shadow:0 calc(var(--k) * 5) calc(var(--k) * 10) calc(var(--k) * -3) rgba(0,0,0,.5)}
 .frame video,.frame img,.frame .live{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.side h2{margin:0 0 6px;font:700 22px/1.2 "Bricolage Grotesque",Geist,sans-serif}
-.side p{margin:0 0 18px;color:var(--mut);font-size:14px}
-.acts{display:grid;gap:10px}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:600;text-decoration:none;color:var(--fg)}
-.btn.pri{background:var(--fg);color:var(--bg);border-color:transparent}
-.btn:hover{border-color:rgba(255,255,255,.35)}
-.btn svg{width:18px;height:18px}
-.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;transition:.25s;z-index:20;pointer-events:none}
-.toast.on{opacity:1;transform:translate(-50%,0)}
-/* story */
-.prog{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:3px;z-index:3}
-.prog i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
-.prog i b{display:block;height:100%;width:0;background:#fff}
-.prog i.done b{width:100%}
-.tap{position:absolute;top:0;bottom:0;width:35%;z-index:2;border:0;background:none}
-.tap.l{left:0}.tap.r{right:0;width:65%}
-.pause{position:absolute;right:12px;top:22px;z-index:4;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);display:grid;place-items:center}
-.count{color:var(--mut);font-size:13px;margin-top:10px}
-/* grid */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:22px}
-.tile{display:flex;flex-direction:column;gap:8px}
-.tile .th{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;border:0;padding:0;background:#000;box-shadow:0 0 0 1px var(--line)}
-.tile .th img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
-.tile .th:hover img{transform:scale(1.03)}
-.tile .nm{font-weight:600;font-size:14px;line-height:1.25}
-.tile .mini{display:flex;gap:6px}
-.tile .mini button,.tile .mini a{flex:1;height:32px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;font-weight:600;display:grid;place-items:center;color:var(--fg);text-decoration:none}
-.tile .mini :hover{border-color:rgba(255,255,255,.35)}
-.allbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;color:var(--mut)}
-footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mut);font-size:12.5px}
-/* styles row + live cards (templates/live.js) */
-.looks{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
-.looks.off{display:none}
-.looks button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13.5px;font-weight:600;color:var(--mut)}
-.looks button:hover{border-color:rgba(255,255,255,.35);color:var(--fg)}
-.looks button[aria-checked="true"]{background:var(--fg);color:var(--bg);border-color:transparent}
 .frame .live{overflow:hidden}
+.prog{position:absolute;left:3cqw;right:3cqw;top:2.6cqw;display:flex;gap:max(2px,.8cqw);z-index:3}
+.prog i{flex:1;height:max(2px,.75cqw);border-radius:2px;background:color-mix(in srgb,var(--pf) 28%,transparent);overflow:hidden}
+.prog i b{display:block;height:100%;width:0;background:var(--pf)}
+.prog i.done b{width:100%}
+.tap{position:absolute;top:0;bottom:0;width:35%;z-index:2;border:0;background:none;-webkit-tap-highlight-color:transparent}
+.tap.l{left:0}.tap.r{right:0;width:65%}
+.pause,.frame .aw-mute{position:absolute;top:6cqw;z-index:4;width:clamp(30px,10cqw,64px);height:clamp(30px,10cqw,64px);border-radius:50%;border:0;background:rgba(0,0,0,.4);color:#fff;display:grid;place-items:center}
+.pause{right:3cqw}
+.frame .aw-mute{right:calc(5cqw + clamp(30px,10cqw,64px))}
+.pause svg,.frame .aw-mute svg{width:45%;height:45%}
+.frame .aw-snd{bottom:9cqh;height:clamp(40px,13cqw,84px);padding:0 6cqw 0 4.4cqw;gap:2.4cqw;font-size:clamp(14px,5cqw,30px);max-width:86cqw;white-space:nowrap}
+.frame .aw-snd svg{width:clamp(16px,5.6cqw,34px);height:clamp(16px,5.6cqw,34px)}
+/* title, count, actions */
+.side h2{margin:0;font:800 clamp(40px,calc(var(--k) * 10),170px)/.9 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.045em;text-wrap:balance;overflow-wrap:break-word}
+.side .count{margin:calc(var(--k) * 1.8) 0 calc(var(--k) * 3.6);color:var(--mut);font:600 clamp(14px,calc(var(--k) * 1.9),28px)/1 Geist,sans-serif;font-variant-numeric:tabular-nums}
+.side p{color:var(--mut);font-size:clamp(14px,calc(var(--k) * 1.8),24px);max-width:36ch}
+.side .hint{margin:calc(var(--k) * 2.4) 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:calc(var(--k) * 1.2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:calc(var(--k) * 1.1);height:clamp(44px,calc(var(--k) * 6.8),100px);padding:0 calc(var(--k) * 2.8);border-radius:999px;border:0;background:var(--soft);
+ font-weight:700;font-size:clamp(15px,calc(var(--k) * 2.2),32px);text-decoration:none;color:var(--pf);white-space:nowrap;transition:background-color .15s,transform .2s cubic-bezier(.2,1.4,.4,1),box-shadow .2s}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--pf);color:var(--pg);padding:0 calc(var(--k) * 3.4);box-shadow:calc(var(--k) * .6) calc(var(--k) * .6) 0 color-mix(in srgb,var(--pg) 55%,#000)}
+.btn svg{width:clamp(18px,calc(var(--k) * 2.5),34px);height:clamp(18px,calc(var(--k) * 2.5),34px);flex:none}
+.vnote{margin:calc(var(--k) * 2.4) 0 0}
+.toast{position:fixed;left:50%;bottom:calc(var(--k) * 4);transform:translate(-50%,20px);opacity:0;background:var(--pf);color:var(--pg);padding:calc(var(--k) * 1.4) calc(var(--k) * 2.6);border-radius:999px;font-weight:700;font-size:clamp(14px,calc(var(--k) * 1.9),24px);transition:.25s;z-index:20;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* styles row (templates/live.js) */
+.looks{grid-area:looks;display:flex;gap:calc(var(--k) * .6);flex-wrap:wrap}
+.looks.off{display:none}
+.looks button{height:clamp(38px,calc(var(--k) * 5.2),76px);padding:0 calc(var(--k) * 1.7);border-radius:999px;border:0;background:none;font:700 clamp(15px,calc(var(--k) * 2),30px)/1 "Bricolage Grotesque",Geist,sans-serif;color:var(--pf);opacity:.62;transition:opacity .15s,background-color .15s}
+.looks button[aria-checked="true"]{opacity:1;background:var(--pf);color:var(--pg)}
 .lv{position:absolute;left:0;top:0;width:360px;height:640px;transform-origin:0 0}
 .lvbox{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #aw-export{position:fixed;left:-10000px;top:0;width:360px;height:640px;overflow:hidden;pointer-events:none}
-.vnote{margin:14px 0 0;font-size:13px;color:var(--mut)}
-@media (max-width:760px){
- .looks{flex-wrap:nowrap;overflow-x:auto;margin:0 -20px 14px;padding:0 20px;scrollbar-width:none}
- .looks button{flex:none}
- .stagewrap{grid-template-columns:1fr;gap:18px}
- .frame{height:auto;width:min(100%,420px);margin:0 auto}
- .side{text-align:center}.acts{grid-template-columns:1fr 1fr 1fr}.acts .btn{padding:0 10px;font-size:14px}
- .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
- header{padding-top:20px}
+/* all cards */
+#v-all{grid-area:all}
+.allbar{display:flex;justify-content:space-between;align-items:center;gap:calc(var(--k) * 2);margin:0 0 calc(var(--k) * 3.4);flex-wrap:wrap;color:var(--mut);font-size:clamp(14px,calc(var(--k) * 1.9),26px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,calc(var(--k) * 24),340px),1fr));gap:calc(var(--k) * 4.4) calc(var(--k) * 3)}
+.tile{display:flex;flex-direction:column;gap:calc(var(--k) * 1.2)}
+.tile .th{position:relative;aspect-ratio:9/16;border-radius:clamp(12px,calc(var(--k) * 2),28px);overflow:hidden;border:0;padding:0;background:#000;box-shadow:0 calc(var(--k) * 3) calc(var(--k) * 5) calc(var(--k) * -3) rgba(0,0,0,.6);transition:transform .3s cubic-bezier(.2,1.4,.4,1)}
+.tile .th img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .nm{font:800 clamp(16px,calc(var(--k) * 2.3),32px)/1.1 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.01em}
+.tile .mini{display:flex;gap:calc(var(--k) * 2)}
+.tile .mini button,.tile .mini a{padding:4px 0;border:0;background:none;font-size:clamp(14px,calc(var(--k) * 1.8),24px);font-weight:600;color:var(--mut);text-decoration:none}
+.tile .mini :hover{color:var(--pf);text-decoration:underline;text-underline-offset:4px}
+.vw footer{grid-area:foot;color:var(--mut);font-size:clamp(12px,calc(var(--k) * 1.5),20px)}
+/* big screens, story and watch: the card is as tall as the screen (or as wide as the screen allows), the rest beside it */
+@media (min-width:761px){
+ .vw:is([data-view="story"],[data-view="watch"]){--gap:clamp(28px,4vw,128px);
+  --ch:max(400px,min(calc(100svh - 2 * var(--gut)),calc((100vw - 2 * var(--gut) - var(--gap) - 300px) * 16 / 9)));
+  --cw:calc(var(--ch) * 9 / 16);--k:calc(var(--ch) / 100);
+  grid-template-columns:var(--cw) minmax(0,1fr);grid-template-rows:auto 1fr auto auto;column-gap:var(--gap);row-gap:calc(var(--k) * 3);
+  grid-template-areas:"card head" "card side" "card looks" "card foot"}
+ .vw:is([data-view="story"],[data-view="watch"]) .view:not([hidden]),.vw:is([data-view="story"],[data-view="watch"]) .stagewrap{display:contents}
+ .stagewrap>:first-child{grid-area:card;position:sticky;top:var(--gut);align-self:start}
+ .side{grid-area:side;align-self:center;padding:calc(var(--k) * 2) 0}
+ .side h2{font-size:clamp(40px,calc(var(--k) * 11),190px)}
 }
+/* phones: a story. Bar on top, the card as big as fits, a quiet action bar, then the styles and the rest */
+@media (max-width:760px){
+ .vw{padding:0;row-gap:0;--k:clamp(5px,1.6vw,8px);--tb:clamp(46px,13vw,60px);--ab:clamp(48px,14vw,64px);
+  grid-template-areas:"top" "head" "looks" "all" "foot"}
+ .vw header{display:contents}
+ .vw header>div:first-child{grid-area:head;padding:calc(var(--k) * 4) 5vw calc(var(--k) * 2)}
+ .vw h1{font-size:clamp(34px,11vw,64px)}
+ .htools{grid-area:top;height:var(--tb);padding:0 4vw 0 5vw;justify-content:space-between}
+ .tabs{gap:5vw}.tabs button{font-size:clamp(16px,5vw,22px)}
+ .htools .aw-make{height:clamp(34px,9.6vw,46px);padding:0 4vw;font-size:clamp(14px,4vw,17px)}
+ .looks{flex-wrap:nowrap;overflow-x:auto;padding:calc(var(--k) * 1) 3vw;scrollbar-width:none}
+ .looks::-webkit-scrollbar{display:none}
+ .looks button{flex:none;height:clamp(36px,10.4vw,46px);font-size:clamp(15px,4.4vw,18px);padding:0 4vw}
+ #v-all{padding:calc(var(--k) * 2) 4vw 0}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--k) * 4) 3.6vw}
+ .vw footer{padding:calc(var(--k) * 4) 5vw calc(var(--k) * 6)}
+ .vw:is([data-view="story"],[data-view="watch"]){--cw:min(100vw,calc((100svh - var(--tb) - var(--ab)) * 9 / 16));--ch:calc(var(--cw) * 16 / 9);
+  grid-template-areas:"top" "card" "side" "looks" "head" "foot"}
+ .vw:is([data-view="story"],[data-view="watch"]) .view:not([hidden]),.vw:is([data-view="story"],[data-view="watch"]) .stagewrap{display:contents}
+ .stagewrap>:first-child{grid-area:card;justify-self:center}
+ .frame{border-radius:clamp(0px,calc((100vw - var(--cw)) * 9),14px);box-shadow:none}
+ .side{grid-area:side;width:var(--cw);justify-self:center}
+ .side h2,.side>p:not(.vnote){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+ .vnote{padding:0 4vw calc(var(--k) * 2)}
+ .acts{flex-wrap:nowrap;gap:0;height:var(--ab)}
+ .acts .btn,.acts .btn.pri{flex:1;height:100%;padding:0 2vw;background:none;color:var(--pf);box-shadow:none;border-radius:0;font-size:clamp(14px,4.2vw,18px);gap:2vw}
+ .acts .btn:active{background:var(--soft);transform:none}
+ .acts .btn svg{width:clamp(18px,5.2vw,24px);height:clamp(18px,5.2vw,24px)}
+}
+/* hover only where there is a pointer that hovers, so a tapped button doesn't stay lit on phones */
+@media (hover:hover){
+ .tabs button:hover{opacity:.85}
+ .btn:hover{background:color-mix(in srgb,var(--pf) 20%,transparent)}
+ .btn.pri:hover{background:var(--pf);transform:translate(-2px,-2px);box-shadow:calc(var(--k) * .9) calc(var(--k) * .9) 0 color-mix(in srgb,var(--pg) 55%,#000)}
+ .looks button:hover{opacity:1;background:var(--soft)}
+ .tile .th:hover{transform:translateY(-6px) rotate(-1deg)}
+}
+@media (hover:hover) and (max-width:760px){.acts .btn:hover,.acts .btn.pri:hover{background:var(--soft);transform:none;box-shadow:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="glow" aria-hidden="true"></div>
+<div class="vw" id="vw">
 <header>
   <div><h1>Your <span id="yr">__YEAR__</span>, <em>wrapped.</em></h1><p class="sub" id="meta"></p></div>
-  <div class="tabs" role="tablist">
+  <div class="htools"><div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-v="watch">Watch</button>
     <button role="tab" aria-selected="false" data-v="story">Story</button>
     <button role="tab" aria-selected="false" data-v="all">All cards</button>
-  </div>
+  </div></div>
 </header>
 <main>
   <div class="looks" id="looks" role="radiogroup" aria-label="Card style" hidden></div>
@@ -115,25 +171,26 @@ footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px
           <button class="tap l" aria-label="Previous card"></button><button class="tap r" aria-label="Next card"></button>
           <button class="pause" id="spause" aria-label="Pause">ICON_PAUSE</button>
         </div>
-        <div class="count" id="scount" style="text-align:center"></div>
       </div>
       <div class="side">
         <h2 id="stitle"></h2>
-        <p>Tap the right side for the next card, the left side to go back. Arrow keys work too.</p>
+        <p class="count" id="scount"></p>
         <div class="acts">
           <button class="btn pri" data-save="cur">ICON_SAVE Save</button>
           <button class="btn" data-share="cur">ICON_SHARE Share</button>
           <button class="btn" data-send="cur">ICON_SEND Send</button>
         </div>
+        <p class="hint">Tap the card’s right side for the next one, the left to go back. Arrow keys and space work too.</p>
       </div>
     </div>
   </section>
   <section class="view" id="v-all" hidden>
-    <div class="allbar"><span id="allcount"></span><a class="btn" style="height:40px" id="saveall" href="__ZIP__" download>ICON_SAVE Save all cards (.zip)</a></div>
+    <div class="allbar"><span id="allcount"></span><a class="btn pri" id="saveall" href="__ZIP__" download>ICON_SAVE Save all cards (.zip)</a></div>
     <div class="grid" id="grid"></div>
   </section>
 </main>
 <footer id="foot">Made with Agents Wrapped, an unofficial fan project. Stats come from your own logs on this computer; nothing was uploaded.</footer>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!--aw:libs-->
 <script>
@@ -161,15 +218,21 @@ if(O.looks&&O.setLook){var lk=$('looks');lk.hidden=false;
 // ---- tabs
 var cur=0,timer=null,paused=false,t0=0,DUR=5000;
 document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){show(b.dataset.v)}});
-function show(v){document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.v===v)});
+function show(v){$('vw').setAttribute('data-view',v);document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.v===v)});
  ['watch','story','all'].forEach(function(x){if($('v-'+x))$('v-'+x).hidden=x!==v});
  if($('looks'))$('looks').classList.toggle('off',v==='watch');
- if(v!=='watch'&&$('vid'))$('vid').pause(); if(v==='story'){go(cur)}else stop(); if(!O.noHash)history.replaceState(null,'','#'+v); if(O.onView)O.onView(v);}
+ if(v!=='watch'&&$('vid'))$('vid').pause(); if(v==='story'){go(cur)}else{stop();paint(null);} if(!O.noHash)history.replaceState(null,'','#'+v); if(O.onView)O.onView(v);}
 // ---- story
 $('prog').innerHTML=CARDS.map(function(){return '<i><b></b></i>'}).join('');
 function stop(){cancelAnimationFrame(timer);timer=null;}
+// ---- the page takes the current card's colour (Wrapped's full-bleed field); text flips dark on light cards
+function paint(bg){var R=document.documentElement.style,m=/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(bg||'');
+ if(!m){R.removeProperty('--pg');R.removeProperty('--pf');return;}
+ R.setProperty('--pg','rgb('+m[1]+','+m[2]+','+m[3]+')');R.setProperty('--pf',(.2126*m[1]+.7152*m[2]+.0722*m[3])/255>.62?'#111111':'#F6F3FA');}
+function paintImg(im){try{var cv=document.createElement('canvas');cv.width=cv.height=1;var x=cv.getContext('2d');x.drawImage(im,2,im.naturalHeight*.42,4,4,0,0,1,1);var d=x.getImageData(0,0,1,1).data;paint('rgb('+d[0]+','+d[1]+','+d[2]+')');}catch(e){paint(null);}}
+$('simg').onload=function(){if(!$('simg').hidden)paintImg(this);};
 function go(i){cur=(i+CARDS.length)%CARDS.length;var c=CARDS[cur],lv=isLive(c);$('simg').hidden=lv;$('slive').hidden=!lv;
- if(lv)O.mount($('slive'),c);else{$('slive').innerHTML='';$('simg').src=src(c);$('simg').alt=c.t;}$('stitle').textContent=c.t;$('scount').textContent=(cur+1)+' of '+CARDS.length;if(O.onCard)O.onCard(cur,c);
+ if(lv){O.mount($('slive'),c);var wc=$('slive').querySelector('.wc');paint(wc&&getComputedStyle(wc).backgroundColor);}else{$('slive').innerHTML='';$('simg').src=src(c);$('simg').alt=c.t;}$('stitle').textContent=c.t;$('scount').textContent=(cur+1)+' of '+CARDS.length;if(O.onCard)O.onCard(cur,c);
  var bars=$('prog').children;for(var j=0;j<bars.length;j++){bars[j].className=j<cur?'done':'';bars[j].firstChild.style.width=j<cur?'100%':'0';}
  var nx=CARDS[(cur+1)%CARDS.length];if(!isLive(nx)){var n=new Image();n.src=src(nx);}warm('cur');t0=performance.now();stop();if(!paused)tick();}
 function tick(){timer=requestAnimationFrame(function(now){var p=Math.min(1,(now-t0)/DUR);$('prog').children[cur].firstChild.style.width=(p*100)+'%';if(p>=1){if(cur<CARDS.length-1)go(cur+1);else{stop();if(O.onEnd)O.onEnd();}}else tick();});}
