@@ -1,0 +1,134 @@
+{
+  "note": "Links only. scripts/build.py downloads these into ~/.cache/agents-wrapped on first run. Nothing here is committed media; every item belongs to its owner and is used for a personal, non-commercial recap.",
+  "songs": {
+    "source": "iTunes Search API (30-second previews), resolved at build time",
+    "search": "https://itunes.apple.com/search?media=music&entity=song&limit=10&term={term}",
+    "chapters": {
+      "open": {
+        "title": "One More Time",
+        "artist": "Daft Punk",
+        "term": "One More Time Daft Punk",
+        "offset": 4
+      },
+      "stack": {
+        "title": "Stronger",
+        "artist": "Kanye West",
+        "term": "Stronger Kanye West",
+        "offset": 2
+      },
+      "habits": {
+        "title": "Oops!...I Did It Again",
+        "artist": "Britney Spears",
+        "term": "Oops I Did It Again Britney Spears",
+        "offset": 5
+      },
+      "end": {
+        "title": "Don't Stop Me Now",
+        "artist": "Queen",
+        "term": "Don't Stop Me Now Queen",
+        "offset": 6
+      }
+    },
+    "acts": {
+      "open": "open",
+      "when": "open",
+      "stack": "stack",
+      "rig": "stack",
+      "habits": "habits",
+      "words": "end",
+      "agent": "end",
+      "you": "end",
+      "end": "end"
+    }
+  },
+  "memes": {
+    "source": "imgflip meme templates, captioned by the renderer",
+    "boyfriend": {
+      "name": "Distracted Boyfriend",
+      "url": "https://i.imgflip.com/1ur9b0.jpg",
+      "w": 1200,
+      "h": 800
+    },
+    "skeleton": {
+      "name": "Waiting Skeleton",
+      "url": "https://i.imgflip.com/2fm6x.jpg",
+      "w": 298,
+      "h": 403
+    },
+    "pigeon": {
+      "name": "Is This a Pigeon",
+      "url": "https://i.imgflip.com/1o00in.jpg",
+      "w": 1587,
+      "h": 1425
+    },
+    "slap": {
+      "name": "Batman Slapping Robin",
+      "url": "https://i.imgflip.com/9ehk.jpg",
+      "w": 400,
+      "h": 387
+    },
+    "harold": {
+      "name": "Hide the Pain Harold",
+      "url": "https://i.imgflip.com/gk5el.jpg",
+      "w": 480,
+      "h": 601
+    }
+  },
+  "gifs": {
+    "source": "GIPHY",
+    "url": "https://media.giphy.com/media/{id}/giphy.gif",
+    "first": {
+      "id": "1JdfZjzfxh61tffHo8"
+    },
+    "3am": {
+      "id": "cUXpJ8itzgeYLrxU4Z"
+    },
+    "wasted": {
+      "id": "kspVl6FzbdblOMKRmM"
+    },
+    "groundhog": {
+      "id": "fuEbh3lzH1ryeIdikI"
+    },
+    "hits": {
+      "id": "MCvj5uXmA33LpgkGAK"
+    }
+  },
+  "photos": {
+    "source": "Openverse (Flickr, CC BY 2.0); the credit is printed on the card",
+    "place-kitchen-night": {
+      "url": "https://live.staticflickr.com/107/305970331_2fece378a9_b.jpg",
+      "credit": "Photo: joguldi · CC BY 2.0",
+      "page": "https://www.flickr.com/photos/55573153@N00/305970331"
+    },
+    "place-office-morning": {
+      "url": "https://live.staticflickr.com/65535/54566951505_d81c6a2dfe_b.jpg",
+      "credit": "Photo: nenadstojkovicart · CC BY 2.0",
+      "page": "https://www.flickr.com/photos/202846129@N03/54566951505"
+    },
+    "place-desk-day": {
+      "url": "https://live.staticflickr.com/4036/4349215297_826638c0f1_b.jpg",
+      "credit": "Photo: Vegan Feast Catering · CC BY 2.0",
+      "page": "https://www.flickr.com/photos/25128194@N02/4349215297"
+    },
+    "place-couch-evening": {
+      "url": "https://live.staticflickr.com/5624/30069455143_cf3ec3975f_b.jpg",
+      "credit": "Photo: r.nial.bradshaw · CC BY 2.0",
+      "page": "https://www.flickr.com/photos/33227787@N05/30069455143"
+    },
+    "voice": {
+      "url": "https://live.staticflickr.com/3174/2641110677_6be0c05507_b.jpg",
+      "credit": "Photo: sparetomato · CC BY 2.0",
+      "page": "https://www.flickr.com/photos/9266894@N02/2641110677"
+    }
+  },
+  "fonts": {
+    "css": "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&display=swap",
+    "subsets": [
+      "latin",
+      "latin-ext"
+    ]
+  },
+  "scripts": {
+    "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"
+  }
+}

@@ -1,0 +1,44 @@
+[
+ {
+  "id": "c1",
+  "title": "Rent prices",
+  "create_time": 1775093400,
+  "mapping": {
+   "n1": {
+    "message": {
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1775093400,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "rent prices in a big city?"
+      ]
+     },
+     "metadata": {}
+    }
+   },
+   "n2": {
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1775093460,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Great question! It depends."
+      ]
+     },
+     "metadata": {
+      "model_slug": "gpt-4o"
+     }
+    }
+   },
+   "n0": {
+    "message": null
+   }
+  }
+ }
+]

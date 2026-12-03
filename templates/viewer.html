@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Your __YEAR__, wrapped</title>
+<meta name="color-scheme" content="dark">
+<style>
+@font-face{font-family:Geist;src:url(assets/geist.woff2) format("woff2");font-weight:400 800}
+@font-face{font-family:Bricolage;src:url(assets/bricolage.woff2) format("woff2");font-weight:500 800}
+:root{--bg:#0B0A10;--fg:#F1EEF7;--mut:#A9A3B8;--line:rgba(255,255,255,.12);--acc:#D4F26A;--panel:rgba(255,255,255,.06)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.glow{position:fixed;inset:-20% -10% auto;height:70vh;background:radial-gradient(40% 50% at 30% 40%,rgba(182,166,255,.28),transparent 70%),radial-gradient(35% 45% at 70% 30%,rgba(61,245,160,.18),transparent 70%);filter:blur(30px);pointer-events:none;z-index:0}
+header{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:28px 20px 8px;display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{margin:0;font:800 clamp(34px,6vw,56px)/1 Bricolage,Geist,sans-serif;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--acc)}
+.sub{margin:8px 0 0;color:var(--mut)}
+.tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.tabs button{border:0;background:none;padding:8px 16px;border-radius:999px;font-weight:600;color:var(--mut)}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:16px 20px 64px}
+.view[hidden]{display:none!important}
+/* watch + story share the 9:16 frame */
+.stagewrap{display:grid;grid-template-columns:minmax(0,auto) 280px;gap:32px;justify-content:center;align-items:center}
+.frame{position:relative;height:min(78vh,820px);aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px var(--line)}
+.frame video,.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.side h2{margin:0 0 6px;font:700 22px/1.2 Bricolage,Geist,sans-serif}
+.side p{margin:0 0 18px;color:var(--mut);font-size:14px}
+.acts{display:grid;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:600;text-decoration:none;color:var(--fg)}
+.btn.pri{background:var(--fg);color:var(--bg);border-color:transparent}
+.btn:hover{border-color:rgba(255,255,255,.35)}
+.btn svg{width:18px;height:18px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;transition:.25s;z-index:20;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* story */
+.prog{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:3px;z-index:3}
+.prog i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.prog i b{display:block;height:100%;width:0;background:#fff}
+.prog i.done b{width:100%}
+.tap{position:absolute;top:0;bottom:0;width:35%;z-index:2;border:0;background:none}
+.tap.l{left:0}.tap.r{right:0;width:65%}
+.pause{position:absolute;right:12px;top:22px;z-index:4;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);display:grid;place-items:center}
+.count{color:var(--mut);font-size:13px;margin-top:10px}
+/* grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:22px}
+.tile{display:flex;flex-direction:column;gap:8px}
+.tile .th{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;border:0;padding:0;background:#000;box-shadow:0 0 0 1px var(--line)}
+.tile .th img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+.tile .th:hover img{transform:scale(1.03)}
+.tile .nm{font-weight:600;font-size:14px;line-height:1.25}
+.tile .mini{display:flex;gap:6px}
+.tile .mini button,.tile .mini a{flex:1;height:32px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;font-weight:600;display:grid;place-items:center;color:var(--fg);text-decoration:none}
+.tile .mini :hover{border-color:rgba(255,255,255,.35)}
+.allbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;color:var(--mut)}
+footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mut);font-size:12.5px}
+@media (max-width:760px){
+ .stagewrap{grid-template-columns:1fr;gap:18px}
+ .frame{height:auto;width:min(100%,420px);margin:0 auto}
+ .side{text-align:center}.acts{grid-template-columns:1fr 1fr 1fr}.acts .btn{padding:0 10px;font-size:14px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ header{padding-top:20px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<header>
+  <div><h1>Your __YEAR__, <em>wrapped.</em></h1><p class="sub" id="meta"></p></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-v="watch">Watch</button>
+    <button role="tab" aria-selected="false" data-v="story">Story</button>
+    <button role="tab" aria-selected="false" data-v="all">All cards</button>
+  </div>
+</header>
+<main>
+  <section class="view" id="v-watch">
+    <div class="stagewrap">
+      <div class="frame"><video id="vid" src="video/__VIDEO__" poster="cards/01-cover.png" controls playsinline preload="metadata"></video></div>
+      <div class="side">
+        <h2>The reel</h2>
+        <p>__REELTEXT__</p>
+        <div class="acts">
+          <a class="btn pri" href="video/__VIDEO__" download="__VIDEO__">ICON_SAVE Save</a>
+          <button class="btn" data-share="video">ICON_SHARE Share</button>
+          <button class="btn" data-send="video">ICON_SEND Send</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="view" id="v-story" hidden>
+    <div class="stagewrap">
+      <div>
+        <div class="frame" id="sframe">
+          <div class="prog" id="prog"></div>
+          <img id="simg" alt="">
+          <button class="tap l" aria-label="Previous card"></button><button class="tap r" aria-label="Next card"></button>
+          <button class="pause" id="spause" aria-label="Pause">ICON_PAUSE</button>
+        </div>
+        <div class="count" id="scount" style="text-align:center"></div>
+      </div>
+      <div class="side">
+        <h2 id="stitle"></h2>
+        <p>Tap the right side for the next card, the left side to go back. Arrow keys work too.</p>
+        <div class="acts">
+          <button class="btn pri" data-save="cur">ICON_SAVE Save</button>
+          <button class="btn" data-share="cur">ICON_SHARE Share</button>
+          <button class="btn" data-send="cur">ICON_SEND Send</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="view" id="v-all" hidden>
+    <div class="allbar"><span id="allcount"></span><a class="btn" style="height:40px" href="__ZIP__" download>ICON_SAVE Save all cards (.zip)</a></div>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<footer>Made with Agents Wrapped, an unofficial fan project. Stats come from your own logs on this computer; nothing was uploaded.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+var CARDS=__CARDS__, META=__META__, HAS_VIDEO=__HASVIDEO__;
+if(!HAS_VIDEO){document.querySelector('.tabs [data-v=watch]').remove();var vw=document.getElementById('v-watch');vw.parentNode.removeChild(vw);}
+var $=function(id){return document.getElementById(id)};
+$('meta').textContent=META;
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2200);}
+function src(c){return 'cards/'+c.f;}
+// ---- tabs
+var cur=0,timer=null,paused=false,t0=0,DUR=5000;
+document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){show(b.dataset.v)}});
+function show(v){document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.v===v)});
+ ['watch','story','all'].forEach(function(x){if($('v-'+x))$('v-'+x).hidden=x!==v});
+ if(v!=='watch'&&$('vid'))$('vid').pause(); if(v==='story'){go(cur)}else stop(); history.replaceState(null,'','#'+v);}
+// ---- story
+$('prog').innerHTML=CARDS.map(function(){return '<i><b></b></i>'}).join('');
+function stop(){cancelAnimationFrame(timer);timer=null;}
+function go(i){cur=(i+CARDS.length)%CARDS.length;var c=CARDS[cur];$('simg').src=src(c);$('simg').alt=c.t;$('stitle').textContent=c.t;$('scount').textContent=(cur+1)+' of '+CARDS.length;
+ var bars=$('prog').children;for(var j=0;j<bars.length;j++){bars[j].className=j<cur?'done':'';bars[j].firstChild.style.width=j<cur?'100%':'0';}
+ var n=new Image();n.src=src(CARDS[(cur+1)%CARDS.length]);warm('cur');t0=performance.now();stop();if(!paused)tick();}
+function tick(){timer=requestAnimationFrame(function(now){var p=Math.min(1,(now-t0)/DUR);$('prog').children[cur].firstChild.style.width=(p*100)+'%';if(p>=1){if(cur<CARDS.length-1)go(cur+1);else stop();}else tick();});}
+document.querySelector('.tap.l').onclick=function(){go(cur-1)};document.querySelector('.tap.r').onclick=function(){go(cur+1)};
+$('spause').onclick=function(){paused=!paused;this.innerHTML=paused?'ICON_PLAY':'ICON_PAUSE';this.setAttribute('aria-label',paused?'Play':'Pause');if(paused){stop()}else{var w=parseFloat($('prog').children[cur].firstChild.style.width)||0;t0=performance.now()-w/100*DUR;tick();}};
+document.addEventListener('keydown',function(e){if($('v-story').hidden)return;if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key===' '){e.preventDefault();$('spause').click();}});
+if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)DUR=8000;
+// ---- grid
+$('allcount').textContent=CARDS.length+' cards · 1080 × 1920 PNG, ready for Stories';
+$('grid').innerHTML=CARDS.map(function(c,i){return '<div class="tile"><button class="th" data-open="'+i+'" aria-label="Open '+c.t.replace(/"/g,'&quot;')+'"><img src="'+src(c)+'" alt="" loading="lazy"></button><div class="nm">'+c.t+'</div><div class="mini"><a href="'+src(c)+'" download="__PREFIX__-'+c.f+'">Save</a><button data-share="'+i+'">Share</button><button data-send="'+i+'">Send</button></div></div>';}).join('');
+$('grid').addEventListener('pointerover',function(e){var t=e.target.closest('.tile');if(t){var b=t.querySelector('[data-share]');if(b)warm(b.dataset.share);}});
+$('grid').addEventListener('focusin',function(e){var b=e.target.closest('.tile')&&e.target.closest('.tile').querySelector('[data-share]');if(b)warm(b.dataset.share);});
+$('grid').addEventListener('click',function(e){var b=e.target.closest('[data-open]');if(b){cur=+b.dataset.open;show('story');}});
+// ---- save / share / send
+function item(which){if(which==='video')return {url:'video/__VIDEO__',name:'__VIDEO__',type:'video/mp4',t:'My __YEAR__, wrapped'};
+ var c=CARDS[which==='cur'?cur:+which];return {url:src(c),name:'__PREFIX__-'+c.f,type:'image/png',t:c.t};}
+function save(it){var a=document.createElement('a');a.href=it.url;a.download=it.name;document.body.appendChild(a);a.click();a.remove();toast('Saved '+it.name);}
+var FC={};
+function getFile(it){if(!FC[it.url])FC[it.url]=fetch(it.url).then(function(r){if(!r.ok)throw new Error('fetch '+r.status);return r.blob()}).then(function(b){var f=new File([b],it.name,{type:it.type});FC[it.url].file=f;return f;});FC[it.url].catch(function(){delete FC[it.url]});return FC[it.url];}
+function warm(which){try{getFile(item(which))}catch(e){}}
+function share(it,msg){
+ var p=getFile(it),ready=p.file;
+ /* call share() inside the tap itself when the file is already loaded (Safari needs that) */
+ (ready?Promise.resolve(ready):p).then(function(f){
+   if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f],title:'My __YEAR__, wrapped',text:msg});
+   if(it.type==='image/png'&&navigator.clipboard&&window.ClipboardItem)return navigator.clipboard.write([new ClipboardItem({'image/png':f})]).then(function(){toast('Image copied. Paste it anywhere.')});
+   throw 0;
+ }).catch(function(e){if(e&&e.name==='AbortError')return;if(window.console)console.warn('share failed:',e);save(it);toast('Saved. Attach it to your post.');});}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-share],[data-send],[data-save]');if(!b)return;
+ if(b.dataset.save){save(item(b.dataset.save));return;}
+ if(b.dataset.share){share(item(b.dataset.share),'My __YEAR__ with AI agents, wrapped.');return;}
+ var it=item(b.dataset.send);
+ if(navigator.share){share(it,'Look what my AI year looked like.');return;}
+ save(it);location.href='mailto:?subject='+encodeURIComponent('My __YEAR__, wrapped')+'&body='+encodeURIComponent('Look what my AI year looked like. The file "'+it.name+'" just saved to your Downloads; attach it here.');});
+if(HAS_VIDEO)setTimeout(function(){warm('video')},1500);
+var first=(location.hash||'').slice(1).replace(/[^a-z]/g,'');if(['watch','story','all'].indexOf(first)<0||(!HAS_VIDEO&&first==='watch'))first=HAS_VIDEO?'watch':'story';show(first);
+</script>
+</body>
+</html>

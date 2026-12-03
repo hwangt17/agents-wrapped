@@ -1,0 +1,15 @@
+{"timestamp": "2026-03-06T22:00:00.000Z", "type": "session_meta", "payload": {"id": "019a0000-0000-7000-8000-000000000001", "cwd": "/home/demo/api-v2", "originator": "codex-tui", "source": "cli"}}
+{"timestamp": "2026-03-06T22:00:00.000Z", "type": "turn_context", "payload": {"model": "gpt-5.5", "approval_policy": "never", "collaboration_mode": {"mode": "default"}}}
+{"timestamp": "2026-03-06T22:02:00.000Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "UserMessage", "id": "u0", "content": [{"type": "text", "text": "refactor the retry loop"}]}}}
+{"timestamp": "2026-03-06T22:02:30.000Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "AgentMessage", "id": "a0", "content": [{"type": "text", "text": "Good catch, done."}]}}}
+{"timestamp": "2026-03-06T22:02:31.000Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 1000, "cached_input_tokens": 800, "output_tokens": 100}}, "rate_limits": {"primary": {"used_percent": 10}}}}
+{"timestamp": "2026-03-06T22:02:32.000Z", "type": "event_msg", "payload": {"type": "task_complete"}}
+{"timestamp": "2026-03-06T22:04:00.000Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "UserMessage", "id": "u1", "content": [{"type": "text", "text": "still failing, fix it"}]}}}
+{"timestamp": "2026-03-06T22:04:30.000Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "AgentMessage", "id": "a1", "content": [{"type": "text", "text": "Good catch, done."}]}}}
+{"timestamp": "2026-03-06T22:04:31.000Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 2000, "cached_input_tokens": 1600, "output_tokens": 200}}, "rate_limits": {"primary": {"used_percent": 10}}}}
+{"timestamp": "2026-03-06T22:04:32.000Z", "type": "event_msg", "payload": {"type": "task_complete"}}
+{"timestamp": "2026-03-06T22:06:00.000Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "UserMessage", "id": "u2", "content": [{"type": "text", "text": "looks good"}]}}}
+{"timestamp": "2026-03-06T22:06:30.000Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "AgentMessage", "id": "a2", "content": [{"type": "text", "text": "Good catch, done."}]}}}
+{"timestamp": "2026-03-06T22:06:31.000Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 3000, "cached_input_tokens": 2400, "output_tokens": 300}}, "rate_limits": {"primary": {"used_percent": 10}}}}
+{"timestamp": "2026-03-06T22:06:32.000Z", "type": "event_msg", "payload": {"type": "task_complete"}}
+{"timestamp": "2026-03-06T22:07:00.000Z", "type": "event_msg", "payload": {"type": "turn_aborted", "reason": "interrupted", "duration_ms": 1500}}

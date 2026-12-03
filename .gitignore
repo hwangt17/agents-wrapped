@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+.hyperframes/
+out/
+*.mp4
+*.m4a
+*.gif
+digest.json
+stats.json
+!examples/sample-stats.json
+llm.json
+!examples/sample-llm.json
