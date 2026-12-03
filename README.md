@@ -111,7 +111,7 @@ Your agent asks which one you want, and you can switch on the page afterwards. T
 
 ## Is it private?
 
-Yes. Everything runs on your computer. The cards show nicknames for your projects and paraphrases of your prompts, never the raw text or file paths. Look before you post anyway.
+Yes. In Claude Code and Codex it runs on your computer and reads your local history (Claude Code, Codex, and Cursor or Gemini CLI if you have them). In ChatGPT and Claude.ai, your export goes only to the chat you attach it to, which already has your history. We never see any of it: there's no server, and the link to your cards carries counts and short lines, not your prompts. The cards show nicknames for your projects and paraphrases of your prompts, never the raw text or file paths. Look before you post anyway.
 
 ## ChatGPT and Claude.ai
 

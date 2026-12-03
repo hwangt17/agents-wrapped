@@ -162,7 +162,7 @@ def main(argv=None):
     if not args.quiet:
         print("agents-wrapped collect: %d in %.1fs" % (args.year, time.time() - t0))
         src = stats.get("sources") or {}
-        for key in ("claude_code", "codex", "chatgpt_export", "claude_export"):
+        for key in ("claude_code", "codex", "cursor", "gemini_cli", "chatgpt_export", "claude_export", "gemini_export", "grok_export"):
             d = src.get(key)
             if d is None:
                 print("  %-15s not found" % key)

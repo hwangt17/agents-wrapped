@@ -11,7 +11,7 @@
 'use strict';
 var SONGS = (window.AW_MEDIA || {}).songs || {}, CH = SONGS.chapters || {}, ACTS = SONGS.acts || {};
 var el = null, on = false, muted = false, curKey = 'cover', playing = null, view = 'story', userPaused = false, ended = false, timer = null, fadeId = 0;
-var VOL = 0.85; /* as the local reel player (~/Pages/wrapped/cards.html playAct) */
+var VOL = 0.85; /* same level as the video reel */
 
 function ok() { return Object.keys(CH).length > 0; }
 function actOf(k) {

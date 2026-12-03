@@ -40,6 +40,11 @@ SOURCE_KEY = "cursor"
 TOOL = "Cursor"
 
 
+
+def _n(v):
+    """A count from Cursor's data, or 0 when it is missing or not a number."""
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+
 def user_dir(home):
     cands = [os.path.join(home, "Library", "Application Support", "Cursor", "User"),
              os.path.join(home, ".config", "Cursor", "User"),
@@ -233,8 +238,8 @@ class _Reader(object):
                     tok = src["tokens"].setdefault(model, {
                         "input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "web_searches": 0,
                         "cost_input": 0.0, "cost_output": 0.0, "cost_cache": 0.0, "cost_web": 0.0, "priced": False})
-                    tok["input"] += tc.get("inputTokens") or 0
-                    tok["output"] += tc.get("outputTokens") or 0
+                    tok["input"] += _n(tc.get("inputTokens"))
+                    tok["output"] += _n(tc.get("outputTokens"))
         act.finish()
         if act.first is None or not n:
             return
@@ -256,8 +261,8 @@ class _Reader(object):
             if not isinstance(d, dict) or not str(d.get("date") or key.rsplit(".", 1)[-1]).startswith(y):
                 continue
             found = True
-            agent += d.get("composerAcceptedLines") or 0
-            tab += d.get("tabAcceptedLines") or 0
+            agent += _n(d.get("composerAcceptedLines"))
+            tab += _n(d.get("tabAcceptedLines"))
         if found:
             self.src["coverage"]["ai_lines"] = {"agent_accepted": agent, "tab_accepted": tab}
 
