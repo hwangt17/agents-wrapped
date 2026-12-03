@@ -34,7 +34,7 @@ body.landing > .glow{display:none}
 .lp-m1{min-height:100svh;padding:34px 0 44px;background:var(--violet);display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;
   --ch:clamp(320px,47svh,560px);--cw:calc(var(--ch) * 9 / 16)}
 .lp-h1{margin:0 14px;font:800 clamp(52px,15.4vw,128px)/.84 var(--d);letter-spacing:-.04em;color:var(--acid);text-wrap:balance}
-.lp-fan{position:relative;width:100%;height:var(--ch);margin:26px 0 46px}
+.lp-fan{position:relative;width:100%;height:var(--ch);margin:26px 0 30px}
 .lp-fan .lp-c{position:absolute;left:50%;top:0;width:var(--cw);margin-left:calc(var(--cw) / -2);transition:transform .45s var(--pop)}
 .lp-c-main{z-index:5;box-shadow:0 40px 80px -24px rgba(10,6,30,.75)}
 .lp-c-l1{z-index:4;transform:translateX(-58%) translateY(5%) rotate(-8deg) scale(.86)}
@@ -46,7 +46,7 @@ body.landing > .glow{display:none}
 .lp-c-l2:hover{transform:translateX(-110%) translateY(9%) rotate(-17deg) scale(.76)}
 .lp-c-r2:hover{transform:translateX(110%) translateY(9%) rotate(17deg) scale(.76)}
 .lp-deck{position:absolute;inset:0}
-/* the main card lets its play pill hang over the bottom edge; the deck keeps the rounded clip */
+/* the main card's deck keeps the rounded clip */
 .lp-c-main{overflow:visible}
 .lp-c-main>.lp-deck{border-radius:inherit;overflow:hidden}
 .lp-prog{position:absolute;z-index:2;left:4%;right:4%;top:2.4%;display:flex;gap:3px}
@@ -64,8 +64,8 @@ body.landing > .glow{display:none}
 /* the hero card's play pill sizes itself to the card it sits on (cq units = % of the card's width),
    so it never fills the card edge to edge on any screen */
 .lp-play{container-type:inline-size}
-.lp-play{padding:0!important}
-.lp-play-pill{--ph:clamp(34px,16cqw,46px);height:var(--ph);margin-bottom:calc(var(--ph) / -2);max-width:80cqw;padding:0 clamp(13px,7cqw,20px) 0 clamp(10px,5cqw,15px);
+.lp-play{padding:0 0 7%!important;border-radius:inherit;background:linear-gradient(to top,rgba(5,3,14,.62),rgba(5,3,14,0) 30%)!important}
+.lp-play-pill{--ph:clamp(34px,16cqw,46px);height:var(--ph);max-width:80cqw;padding:0 clamp(13px,7cqw,20px) 0 clamp(10px,5cqw,15px);
   gap:clamp(5px,2.6cqw,8px);font-size:clamp(12px,6.4cqw,16px)}
 .lp-play-pill svg{width:clamp(13px,6.4cqw,18px);height:clamp(13px,6.4cqw,18px)}
 @keyframes lpPulse{0%{box-shadow:0 14px 34px -8px rgba(0,0,0,.55),0 0 0 0 rgba(212,242,106,.6)}70%,100%{box-shadow:0 14px 34px -8px rgba(0,0,0,.55),0 0 0 18px rgba(212,242,106,0)}}
@@ -142,6 +142,17 @@ body.landing > .glow{display:none}
 .lp-rail>li:nth-child(odd) .lp-c{transform:rotate(-1.6deg)}
 .lp-rail>li:nth-child(even) .lp-c{transform:rotate(1.6deg)}
 .lp-rail .lp-c:hover{transform:translateY(-8px) rotate(0) scale(1.02)}
+/* cards grid hover (mouse only): the card you point at pops like a sticker (straightens, jumps, hard
+   brown offset shadow like the Make yours button) and the rest of the deck steps back */
+@media (hover:hover) and (pointer:fine){
+  .lp-rail>li{position:relative;transition:filter .3s var(--ease),transform .35s var(--pop)}
+  .lp-rail:has(.lp-c:hover)>li:not(:hover){filter:grayscale(.55) brightness(.94);transform:scale(.95)}
+  .lp-rail>li:hover{z-index:3}
+  .lp-rail>li:nth-child(odd) .lp-c:hover{transform:translateY(-14px) rotate(2.5deg) scale(1.08)}
+  .lp-rail>li:nth-child(even) .lp-c:hover{transform:translateY(-14px) rotate(-2.5deg) scale(1.08)}
+  .lp-rail .lp-c:hover{box-shadow:10px 12px 0 var(--brown),0 30px 50px -24px rgba(23,19,10,.6)}
+  .lp-rail .lp-c:active{transform:translateY(-6px) scale(1.03)!important;box-shadow:4px 5px 0 var(--brown)}
+}
 .lp-go-dark{background:var(--brown);color:var(--yellow)!important;box-shadow:5px 5px 0 var(--orange)}
 .lp-go-dark:hover{box-shadow:7px 7px 0 var(--orange)}
 .lp-go-dark:active{box-shadow:2px 2px 0 var(--orange)}
