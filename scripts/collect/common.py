@@ -139,7 +139,7 @@ def new_source(key, tool):
         # interrupts: {ts, secs, next}
         "interrupts": [],
         "replies": Counter(),        # model id -> assistant replies
-        "switches": [],              # timestamps of user-visible model switches
+        "switches": [],              # (timestamp, new model) of user-visible model switches
         "tokens": {},                # model id -> token counters
         "skills": Counter(),         # skill name -> tool calls seen
         "skill_first": {},           # skill name -> earliest ts

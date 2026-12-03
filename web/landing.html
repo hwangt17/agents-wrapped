@@ -1,0 +1,172 @@
+<link rel="stylesheet" href="landing.css">
+<div id="landing" class="lp">
+  <p class="lp-err" id="aw-error" role="alert" hidden></p>
+
+  <!-- 1. the moment -->
+  <section class="lp-m1" aria-labelledby="lp-title">
+    <h1 class="lp-h1" id="lp-title">Your year with AI,<br> wrapped.</h1>
+    <div class="lp-fan">
+      <a class="lp-c lp-c-l2" href="?look=poster&amp;card=hours#example" data-lp-open data-card="hours" data-look="poster" aria-label="Open the example at the hours card"><img src="landing/poster-hours.webp" width="360" height="640" alt="" decoding="async"></a>
+      <a class="lp-c lp-c-l1" href="?look=poster&amp;card=3am#example" data-lp-open data-card="3am" data-look="poster" aria-label="Open the example at the 3am card"><img src="landing/poster-3am.webp" width="360" height="640" alt="" decoding="async"></a>
+      <div class="lp-c lp-c-main">
+        <div class="lp-deck" id="lp-deck" data-card="cover" data-look="glow"><img src="landing/glow-cover.webp" width="360" height="640" alt="" decoding="async"></div>
+        <div class="lp-prog" id="lp-prog" aria-hidden="true"></div>
+        <button class="lp-play" id="lp-play" type="button" aria-label="Play the example with sound">
+          <span class="lp-play-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Play with sound</span>
+        </button>
+      </div>
+      <a class="lp-c lp-c-r1" href="?look=poster&amp;card=models#example" data-lp-open data-card="models" data-look="poster" aria-label="Open the example at the model loyalty card"><img src="landing/poster-models.webp" width="360" height="640" alt="" decoding="async"></a>
+      <a class="lp-c lp-c-r2" href="?look=poster&amp;card=roast#example" data-lp-open data-card="roast" data-look="poster" aria-label="Open the example at the roast card"><img src="landing/poster-roast.webp" width="360" height="640" alt="" decoding="async"></a>
+    </div>
+    <p class="lp-sub">Story cards about you and your AI, with music. From Claude Code, Codex, ChatGPT or Claude.ai.</p>
+    <div class="lp-act">
+      <a class="lp-go" href="#lp-pick" data-lp-scroll>Make yours</a>
+      <a class="lp-ghlink" href="https://github.com/hwangt17/agents-wrapped" target="_blank" rel="noopener">Free and open source on GitHub</a>
+    </div>
+  </section>
+
+  <!-- 2. where do you talk to AI? -->
+  <section class="lp-m2" id="lp-pick" aria-labelledby="lp-pick-h" tabindex="-1">
+    <h2 class="lp-h2" id="lp-pick-h">Where do you talk to AI?</h2>
+    <div class="lp-picks" role="group" aria-labelledby="lp-pick-h">
+      <button class="lp-pick" type="button" aria-pressed="false" aria-controls="lp-path-cc" data-path="cc">Claude Code</button>
+      <button class="lp-pick" type="button" aria-pressed="false" aria-controls="lp-path-cx" data-path="cx">Codex</button>
+      <button class="lp-pick" type="button" aria-pressed="false" aria-controls="lp-path-gcli" data-path="gcli">Gemini CLI</button>
+      <button class="lp-pick" type="button" aria-pressed="false" aria-controls="lp-path-cur" data-path="cur">Cursor</button>
+      <button class="lp-pick" type="button" aria-pressed="false" aria-controls="lp-path-gpt" data-path="gpt">ChatGPT</button>
+      <button class="lp-pick" type="button" aria-pressed="false" aria-controls="lp-path-cai" data-path="cai">Claude.ai</button>
+      <button class="lp-pick" type="button" aria-pressed="false" aria-controls="lp-path-gem" data-path="gem">Gemini</button>
+      <button class="lp-pick" type="button" aria-pressed="false" aria-controls="lp-path-grok" data-path="grok">Grok</button>
+      <button class="lp-pick lp-pick-else" type="button" aria-pressed="false" aria-controls="lp-path-else" data-path="else">Something else</button>
+    </div>
+
+    <div class="lp-path" id="lp-path-cc" role="region" aria-label="Claude Code" tabindex="-1" hidden>
+      <p class="lp-say">Paste this:</p>
+      <div class="lp-prompt"><code id="aw-prompt">Make my Agents Wrapped: <span class="lp-nw">https://github.com/</span><wbr><span class="lp-nw">hwangt17/</span><wbr><span class="lp-nw">agents-wrapped</span></code><button class="lp-copy" id="aw-copy" type="button">Copy</button></div>
+      <p class="lp-then">Pick a style when it asks. About 10 minutes later your Wrapped opens, cards plus a 60-second video.</p>
+      <p class="lp-small">Don’t have it? <a href="https://claude.com/claude-code" target="_blank" rel="noopener">Get Claude Code</a></p>
+      <details class="lp-keep">
+        <summary>Keep it installed</summary>
+        <div class="lp-prompt lp-prompt-sh"><code id="lp-install-cc"><span class="lp-nw">curl -fsSL </span><wbr><span class="lp-nw">https://raw.githubusercontent.com/</span><wbr><span class="lp-nw">hwangt17/</span><wbr><span class="lp-nw">agents-wrapped/</span><wbr><span class="lp-nw">main/</span><wbr><span class="lp-nw">install.sh | sh</span></code><button class="lp-copy" type="button" data-lp-copy="lp-install-cc">Copy</button></div>
+        <p class="lp-small">Then say “make my agents wrapped” any time.</p>
+      </details>
+    </div>
+
+    <div class="lp-path" id="lp-path-cx" role="region" aria-label="Codex" tabindex="-1" hidden>
+      <p class="lp-say">Paste this:</p>
+      <div class="lp-prompt"><code id="lp-prompt-cx">Make my Agents Wrapped: <span class="lp-nw">https://github.com/</span><wbr><span class="lp-nw">hwangt17/</span><wbr><span class="lp-nw">agents-wrapped</span></code><button class="lp-copy" type="button" data-lp-copy="lp-prompt-cx">Copy</button></div>
+      <p class="lp-then">Pick a style when it asks. About 10 minutes later your Wrapped opens, cards plus a 60-second video.</p>
+      <p class="lp-small">Don’t have it? <a href="https://github.com/openai/codex" target="_blank" rel="noopener">Get Codex</a></p>
+      <details class="lp-keep">
+        <summary>Keep it installed</summary>
+        <div class="lp-prompt lp-prompt-sh"><code id="lp-install-cx"><span class="lp-nw">curl -fsSL </span><wbr><span class="lp-nw">https://raw.githubusercontent.com/</span><wbr><span class="lp-nw">hwangt17/</span><wbr><span class="lp-nw">agents-wrapped/</span><wbr><span class="lp-nw">main/</span><wbr><span class="lp-nw">install.sh | sh</span></code><button class="lp-copy" type="button" data-lp-copy="lp-install-cx">Copy</button></div>
+        <p class="lp-small">Then say “make my agents wrapped” any time.</p>
+      </details>
+    </div>
+
+    <div class="lp-path" id="lp-path-gcli" role="region" aria-label="Gemini CLI" tabindex="-1" hidden>
+      <p class="lp-say lp-say-big">Coming very soon.</p>
+      <p class="lp-then">Gemini CLI support is almost ready. Meanwhile, the quick version works in <button class="lp-inline" type="button" data-lp-go="gpt">ChatGPT</button> or <button class="lp-inline" type="button" data-lp-go="cai">Claude.ai</button> with no export.</p>
+      <p class="lp-small"><a href="https://github.com/hwangt17/agents-wrapped" target="_blank" rel="noopener">Star it on GitHub to hear when it lands</a></p>
+    </div>
+
+    <div class="lp-path" id="lp-path-cur" role="region" aria-label="Cursor" tabindex="-1" hidden>
+      <p class="lp-say lp-say-big">Coming very soon.</p>
+      <p class="lp-then">Cursor support is almost ready. Meanwhile, the quick version works in <button class="lp-inline" type="button" data-lp-go="gpt">ChatGPT</button> or <button class="lp-inline" type="button" data-lp-go="cai">Claude.ai</button> with no export.</p>
+      <p class="lp-small"><a href="https://github.com/hwangt17/agents-wrapped" target="_blank" rel="noopener">Star it on GitHub to hear when it lands</a></p>
+    </div>
+
+    <div class="lp-path" id="lp-path-gpt" role="region" aria-label="ChatGPT" tabindex="-1" hidden>
+      <ol class="lp-steps">
+        <li><a class="lp-ext" href="https://chatgpt.com/settings/data-controls" target="_blank" rel="noopener">Export your ChatGPT data</a><span class="lp-wait">It’s emailed to you and can take a few days.</span></li>
+        <li>When the email comes, download the zip, attach it to a new chat, and paste this:
+          <div class="lp-prompt"><code id="lp-prompt-gpt">Make my Agents Wrapped: <span class="lp-nw">https://github.com/</span><wbr><span class="lp-nw">hwangt17/</span><wbr><span class="lp-nw">agents-wrapped</span></code><button class="lp-copy" type="button" data-lp-copy="lp-prompt-gpt">Copy</button></div>
+        </li>
+        <li>Make sure code is on (it usually is).</li>
+      </ol>
+      <p class="lp-quick"><b>Can’t wait?</b> Send the prompt with no zip for a quick version now.</p>
+    </div>
+
+    <div class="lp-path" id="lp-path-cai" role="region" aria-label="Claude.ai" tabindex="-1" hidden>
+      <ol class="lp-steps">
+        <li><a class="lp-ext" href="https://claude.ai/new#settings/data-privacy-controls" target="_blank" rel="noopener">Export your Claude data</a><span class="lp-wait">Emailed to you, usually a few hours, up to 12.</span></li>
+        <li>The email gives you a list of files. Download the one named <b>conversations</b>, attach it to a new chat, and paste this:
+          <div class="lp-prompt"><code id="lp-prompt-cai">Make my Agents Wrapped: <span class="lp-nw">https://github.com/</span><wbr><span class="lp-nw">hwangt17/</span><wbr><span class="lp-nw">agents-wrapped</span></code><button class="lp-copy" type="button" data-lp-copy="lp-prompt-cai">Copy</button></div>
+        </li>
+        <li>Turn on Code execution in Settings → Capabilities first.</li>
+      </ol>
+      <p class="lp-quick"><b>Can’t wait?</b> Send the prompt with no zip for a quick version now.</p>
+    </div>
+
+    <div class="lp-path" id="lp-path-gem" role="region" aria-label="Gemini" tabindex="-1" hidden>
+      <p class="lp-say lp-say-big">Coming very soon.</p>
+      <p class="lp-then">Gemini support is almost ready. Meanwhile, the quick version works in <button class="lp-inline" type="button" data-lp-go="gpt">ChatGPT</button> or <button class="lp-inline" type="button" data-lp-go="cai">Claude.ai</button> with no export.</p>
+      <p class="lp-small"><a href="https://github.com/hwangt17/agents-wrapped" target="_blank" rel="noopener">Star it on GitHub to hear when it lands</a></p>
+    </div>
+
+    <div class="lp-path" id="lp-path-grok" role="region" aria-label="Grok" tabindex="-1" hidden>
+      <p class="lp-say lp-say-big">Coming very soon.</p>
+      <p class="lp-then">Grok support is almost ready. Meanwhile, the quick version works in <button class="lp-inline" type="button" data-lp-go="gpt">ChatGPT</button> or <button class="lp-inline" type="button" data-lp-go="cai">Claude.ai</button> with no export.</p>
+      <p class="lp-small"><a href="https://github.com/hwangt17/agents-wrapped" target="_blank" rel="noopener">Star it on GitHub to hear when it lands</a></p>
+    </div>
+
+    <div class="lp-path" id="lp-path-else" role="region" aria-label="Something else" tabindex="-1" hidden>
+      <p class="lp-say lp-say-big">Not yet.</p>
+      <p class="lp-then">Copilot, Windsurf and friends aren’t in yet. Meanwhile, the quick version works in <button class="lp-inline" type="button" data-lp-go="gpt">ChatGPT</button> or <button class="lp-inline" type="button" data-lp-go="cai">Claude.ai</button> with no export.</p>
+      <p class="lp-small"><a href="https://github.com/hwangt17/agents-wrapped" target="_blank" rel="noopener">Follow along on GitHub</a></p>
+    </div>
+
+    <label class="lp-drop" id="aw-drop"><input type="file" id="aw-file" accept=".json,application/json">Got a file from your chat instead of a link? <u>Drop it here.</u></label>
+  </section>
+
+  <!-- 3. the cards -->
+  <section class="lp-m3" id="lp-cards" aria-labelledby="lp-cards-h">
+    <div class="lp-head">
+      <h2 class="lp-h2" id="lp-cards-h">How many times did you hit Esc?</h2>
+      <p class="lp-lede">Up to 40 cards know. Tap one.</p>
+    </div>
+    <ul class="lp-rail" id="lp-rail" aria-label="Cards from the example year">
+      <li><a class="lp-c" href="?card=cover#example" data-lp-open data-card="cover" aria-label="Cover card"><img src="landing/glow-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=hours#example" data-lp-open data-card="hours" aria-label="Hours together"><img src="landing/glow-hours.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=3am#example" data-lp-open data-card="3am" aria-label="3am questions"><img src="landing/glow-3am.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=models#example" data-lp-open data-card="models" aria-label="Model loyalty"><img src="landing/glow-models.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=esc#example" data-lp-open data-card="esc" aria-label="Times you hit Esc"><img src="landing/glow-esc.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=army#example" data-lp-open data-card="army" aria-label="Your agent army"><img src="landing/glow-army.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=receipt#example" data-lp-open data-card="receipt" aria-label="The receipt"><img src="landing/glow-receipt.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=phrases#example" data-lp-open data-card="phrases" aria-label="Things your agent kept saying"><img src="landing/glow-phrases.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=roast#example" data-lp-open data-card="roast" aria-label="Roast and toast"><img src="landing/glow-roast.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+      <li><a class="lp-c" href="?card=summary#example" data-lp-open data-card="summary" aria-label="Your year in one card"><img src="landing/glow-summary.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></a></li>
+    </ul>
+    <a class="lp-go lp-go-dark" href="#example" data-lp-open>Open the example</a>
+  </section>
+
+  <!-- 4. the looks -->
+  <section class="lp-m4" id="lp-looks" aria-labelledby="lp-looks-h">
+    <div class="lp-head">
+      <h2 class="lp-h2" id="lp-looks-h">Nine looks. Same you.</h2>
+      <p class="lp-lede">Tap one to see the whole year in it.</p>
+    </div>
+    <ul class="lp-hand" aria-label="The nine looks">
+      <li><a class="lp-look" href="#example" data-lp-open data-look="glow"><span class="lp-c" data-card="cover" data-look="glow"><img src="landing/glow-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>Glow</b></a></li>
+      <li><a class="lp-look" href="?look=poster#example" data-lp-open data-look="poster"><span class="lp-c" data-card="cover" data-look="poster"><img src="landing/poster-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>Poster</b></a></li>
+      <li><a class="lp-look" href="?look=term#example" data-lp-open data-look="term"><span class="lp-c" data-card="cover" data-look="term"><img src="landing/term-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>Terminal</b></a></li>
+      <li><a class="lp-look" href="?look=edit#example" data-lp-open data-look="edit"><span class="lp-c" data-card="cover" data-look="edit"><img src="landing/edit-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>Editorial</b></a></li>
+      <li><a class="lp-look" href="?look=b-claude#example" data-lp-open data-look="b-claude"><span class="lp-c" data-card="cover" data-look="b-claude"><img src="landing/b-claude-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>Claude</b></a></li>
+      <li><a class="lp-look" href="?look=b-chatgpt#example" data-lp-open data-look="b-chatgpt"><span class="lp-c" data-card="cover" data-look="b-chatgpt"><img src="landing/b-chatgpt-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>ChatGPT</b></a></li>
+      <li><a class="lp-look" href="?look=b-codex#example" data-lp-open data-look="b-codex"><span class="lp-c" data-card="cover" data-look="b-codex"><img src="landing/b-codex-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>Codex</b></a></li>
+      <li><a class="lp-look" href="?look=b-gemini#example" data-lp-open data-look="b-gemini"><span class="lp-c" data-card="cover" data-look="b-gemini"><img src="landing/b-gemini-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>Gemini</b></a></li>
+      <li><a class="lp-look" href="?look=b-grok#example" data-lp-open data-look="b-grok"><span class="lp-c" data-card="cover" data-look="b-grok"><img src="landing/b-grok-cover.webp" width="360" height="640" alt="" loading="lazy" decoding="async"></span><b>Grok</b></a></li>
+    </ul>
+  </section>
+
+  <!-- 5. privacy + the end -->
+  <section class="lp-m5" aria-label="Privacy">
+    <p class="lp-bye">We never see your data.</p>
+    <a class="lp-gh" href="https://github.com/hwangt17/agents-wrapped" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Star it on GitHub</a>
+    <p class="lp-legal">An unofficial fan project, MIT licensed. Not affiliated with Spotify, Anthropic, OpenAI, Google or xAI. The example is made-up data.</p>
+  </section>
+</div>
+<a class="aw-make" id="aw-make" href="./?pick=1" hidden>Make yours</a>
+<div class="lp-live" id="lp-live" role="status" aria-live="polite"></div>
+<div id="aw-export" aria-hidden="true"></div>
+<script src="landing.js" defer></script>

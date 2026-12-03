@@ -19,7 +19,9 @@ function esc(s) {
 function num(v) { return typeof v === 'number' && isFinite(v); }
 function has(v) { return num(v) && v > 0; } /* a count worth a card */
 function arr(v) { return Array.isArray(v) ? v : []; }
-function get(o, path) { var p = path.split('.'); for (var i = 0; i < p.length; i++) { if (o == null) return null; o = o[p[i]]; } return o == null ? null : o; }
+/* own keys only: the data comes from a link anyone can make, so never read through to Object.prototype */
+function own(o, k) { return o != null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null; }
+function get(o, path) { var p = path.split('.'); for (var i = 0; i < p.length; i++) { o = own(o, p[i]); if (o == null) return null; } return o; }
 /* 1234567 -> "1,234,567"; keeps given decimals */
 function fmt(n, dec) {
   if (!num(n)) return esc(n);
@@ -60,13 +62,145 @@ function reEsc(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 /* words that are common in project names but say nothing about whose project it is */
 var COMMONW = ('apps website site page pages landing image images server client frontend backend mobile android web3 docs data tools tool core admin dashboard folder untitled main blog notes test tests demo config configs setup scripts script stuff playground sandbox example examples template templates starter project projects repo personal work home desktop downloads documents code source new old copy final draft '
   + 'game games chat store shop audio video photo photos music agent agents skill skills plugin plugins prompt prompts').split(' ').reduce(function (o, w) { o[w] = 1; return o; }, {});
-/* name -> its distinctive words (4+ letters, not common), so "acme-website" is also caught as "acme" */
+/* everyday English words of 6+ letters (the most common ~1,000 plus dev words), never scrubbed on their own */
+var COMMON6 = ('ability absence absolute abstract academic academy accept access accident account accounts accuracy accurate '
+  + 'achieve acquire across action actions active activity actress actual actually addition address adopted '
+  + 'advance advanced adverse advice affect afford afraid against agency agenda agents aircraft airline alliance '
+  + 'almost already although always amazing amount analysis analytics ancient android animal announce annual '
+  + 'another answer anthropic anxiety anybody anyone anything anyway anywhere apparent appear applied approach '
+  + 'approval archive archives arduino argument around arrange arrival arrive article articles artist aspect '
+  + 'assembly assets assignment assignments assistant assume attack attempt attend attention attitude audience '
+  + 'author automatic automation autumn avenue average awesome backend background backup backups balance banking '
+  + 'barely barrier bathroom battery battle beautiful beauty became because become becoming bedroom before '
+  + 'beginning behind believe belong benefit better between beyond bicycle bigger billing billion biology birthday '
+  + 'bitbucket bitter blanket blogpost boilerplate booking bookings bootstrap border bottle bottom bought '
+  + 'brainstorm branch bridge bright broken brother browser budget bugfix builder building bundler burden business '
+  + 'button cabinet calculate calendar camera campaign cancel cannot canvas capable capacity capital captain '
+  + 'caption career careful carrier castle catalog category caught center central centre century ceremony certain '
+  + 'certainly chairman chamber champion chance change channel chapter character charge charity chatbot chatgpt '
+  + 'checker checklist checkout cheese chemical chicken children chocolate choice choose christmas chrome chronic '
+  + 'church circle circuit circular citizen classic claude client clients climate clinical closed closer closing '
+  + 'clothes cluster coffee collect collection college colonial colors column combat combine comfort coming '
+  + 'command commands comment common community company compare compete compiler complete completely complex '
+  + 'component components computer concept concern concrete condition conduct conference confident config configs '
+  + 'confirm conflict congress connect connection conscious consent consider consist console constant consulting '
+  + 'consumer contact contain content contest context continue contract contrast control conversation convert '
+  + 'convince copywriting corner correct cotton council counter countries country couple courage course courses '
+  + 'cousin coverage covered crawler create creation creative creature credit criminal crisis critical cronjob '
+  + 'crucial cultural culture curious current currently custom customer customers damage dancing danger dashboard '
+  + 'database dataset daughter dealer dealing debate debugging decade december decide decision decline decrease '
+  + 'default defeat defend defense deficit define definite definition degree deliver delivery demand democracy '
+  + 'democrat density department depend deploy deployment deposit depression deputy describe desert design '
+  + 'designer designs desire desktop despite destroy detail detailed determine develop developer development '
+  + 'device devices diabetes dialogue diamond differ different difficult digital dinner direct direction director '
+  + 'disabled discount discover discuss discussion disease disorder display distance distant distinct distribution '
+  + 'district diverse divided dividend django docker doctor document dollar domain domains domestic dominant '
+  + 'dotfiles double download downloads dramatic drawing driver duration during dynamic easily eating economic '
+  + 'economy edition editor educated education effect effective efficient effort eighth either election electric '
+  + 'electronic elegant element elephant elevator eleven emails embedded embrace emerge emergency emerging emotion '
+  + 'emphasis empire employ employee employer employment enable encourage ending energy engine engineer '
+  + 'engineering enhance enormous enough ensure entertainment entire entity entrance envelope environment episode '
+  + 'equally equals equation equipment escape especially establish estate estimate ethnic evaluate evening events '
+  + 'everybody everyone everything evidence evident evolution examine example examples excellent except excess '
+  + 'exchange excited exciting exclude execute executive exercise exhibit existence existing expand expect '
+  + 'expected expense expensive experience experiment experiments expert explain explanation explicit explore '
+  + 'export exports exposure express expression extend extension extensions extent external extreme fabric '
+  + 'facility facing factor factory faculty failure fairly fallen familiar family famous farmer fashion father '
+  + 'favour feature features february federal feedback feeling fellow female festival fiction fifteen figure '
+  + 'filter finally finance financial finding finger finish firebase firefox firmware fiscal fishing fitness '
+  + 'fixtures flight flower follow following football forecast foreign forest forever forget formal format '
+  + 'formatter former formerly formula fortune forward foster founder fourth fragment framework freedom freeze '
+  + 'frequent frequently friend friendly frontend frontier frozen fullstack function functional further future '
+  + 'galaxy gallery garden gateway gather gemini gender general generate generous genetic gentle genuine gesture '
+  + 'getting github gitlab global golden government gradually graduate graphic graphql greatly ground growing '
+  + 'growth guarantee guidance guideline guilty habitat handle handling happen happiness hardly hardware harmony '
+  + 'headline health healthy hearing heaven heavily height helpdesk helper helpers helpful heritage heroku herself '
+  + 'hidden highly highway himself historical history holder holiday homework honest horror hospital hosting '
+  + 'hotfix household housing however hundred hunger hunter hunting husband identity ignore illegal images imagine '
+  + 'impact import important imports impossible improve improvement incident include including income increase '
+  + 'increasingly indeed independent indicate individual industrial industry infinite influence informal '
+  + 'information initial initiative injury innocent inside insight insist install installer instance instant '
+  + 'instead instruction insurance integration intelligence intend intense interest interesting interface interim '
+  + 'internal internet interval interview introduction inventory invest investment investor invoice invoices '
+  + 'involved iphone island itself jacket javascript journal journey judgment junior justice keyboard killer '
+  + 'kitchen knowledge kubernetes laboratory labour lambda landing landscape language laravel largely latest '
+  + 'latter launch launcher lawyer layout layouts leader leadership leading league learned leather lecture legacy '
+  + 'legend legislation length lesson lessons letter libraries library license likely limited linter liquid listen '
+  + 'listing literature little living location logger logging logout losing lovely luxury machine magazine mailer '
+  + 'mainly maintain majority making manage management manager manner manufacturer marble margin marine market '
+  + 'marketing marriage married massive master material matter maximum meaning meanwhile measure medical medicine '
+  + 'medium meeting member membership memory mental mentally mention merchant merely message method metrics '
+  + 'microservice microservices middle midnight migration migrations military million mineral minimum minister '
+  + 'minority minute mirror mission mistake mistral mixture mobile mockup mockups models moderate modern module '
+  + 'modules molecule moment momentum mongodb monitor monitoring monkey monorepo morning mortgage mostly mother '
+  + 'motion mountain movement moving multiple murder museum musical myself mystery narrow nation national native '
+  + 'natural nature nearby nearly needle negative neither nervous netlify network neutral newsletter newspaper '
+  + 'nextjs nineteen nobody nonetheless normal normally northern notebook notebooks nothing notice notifier '
+  + 'november nuclear number numerous object objective observe obstacle obtain obvious obviously occasion occupied '
+  + 'offense offering office officer official ongoing online openai opening operate operation operator opinion '
+  + 'opponent opportunity opposite option optional orange orders ordinary organic organization organize origin '
+  + 'original others otherwise ourselves outcome output outside overall overcome oxygen package packages painful '
+  + 'painted painting palace parallel parent parking parser particle particular particularly partly partner '
+  + 'passage passion passport patience patient pattern payment payments penalty pension people pepper percent '
+  + 'percentage perfect perform performance perhaps period permanent permit person personal personality '
+  + 'perspective philosophy photograph photos phrase physician picture pipeline pipelines planet planner plastic '
+  + 'player playground please pleased pleasure plenty plugin plugins pocket poetry police policy political '
+  + 'politics pollution popular population portfolio portion position positive possibility possible postgres '
+  + 'potato potential poverty powder powerful practical practice praise precise predict prefer preference '
+  + 'preferences pregnant premium preparation prepare presence present presentation president pressure pretty '
+  + 'prevent preview previous primary prince princess principle printer priorities priority prison prisoner '
+  + 'privacy private probably problem procedure process produce producer product production products professional '
+  + 'professor profile profiles profit profound program programming progress project promise proper properly '
+  + 'property proposal prospect protect protection protein protest protocol prototype prototypes provide provider '
+  + 'province psychology public publication publish punishment purchase purple purpose pursue puzzle python '
+  + 'qualified quality quarter question queues quickly racing radical random rapidly rarely raspberry rather '
+  + 'rating rational reaction reader reading reality really reason receive received recent recently recommend '
+  + 'record recorder recover recovery reduce refactor reference reflect reform regarding region regional register '
+  + 'regular regulation relate related relation relationship relative release releases relevant reliable relief '
+  + 'religion religious remain remaining remains remember reminder reminders remote removal remove repair repeat '
+  + 'replace report reporter reports representative republic reputation request require requirement rescue '
+  + 'research reserve resident resist resistance resolution resolve resort resource respect respond response '
+  + 'responsible restaurant restore result results resume retail retain retirement return reveal revenue reverse '
+  + 'review revolution reward riding rising robots robust rocket router rubber ruling runner running safari safety '
+  + 'salary sample samples sandbox satellite satisfy saving scanner schedule scheduler schema schemas scheme '
+  + 'scholar school science scientist scraper scratch scratchpad screen script scripts search season second secret '
+  + 'secretary secrets section sector secure segment select selection seller senior sensor sensors sentence '
+  + 'sentiment separate sequence series serious server serverless servers service services session setting '
+  + 'settings settle settlement several severe shadow shared shareholder shelter shooting shopping shortly should '
+  + 'shoulder sidewalk signal significant signin signup silence silent silver similar similarly simple simply '
+  + 'single sister sitting situation sketch sketches slight slightly smooth social society socket sockets software '
+  + 'soldier solely solution somebody someone something sometimes somewhat somewhere sounds source southern '
+  + 'speaker special specialist specific speech spending spirit sponsor spread spreadsheet spring sprites sqlite '
+  + 'square stable staging standard starter starting startup statement static station statistics status steady '
+  + 'stolen storage strain strange strategic strategy stream streams street strength stress stretch strict strike '
+  + 'striking string stripe stroke strong strongly structure struggle student studies studio styles stylesheet '
+  + 'subject submit substance subtitle succeed success successful sudden suffer sufficient suggest suggestion '
+  + 'suitable summaries summary summer summit supabase superior supplier supply support supporter suppose supreme '
+  + 'surely surface surgery surprise surprised survey survival survive suspect sustain svelte sweeping switch '
+  + 'symbol symptom system tables tackle talent target taught teacher teaching technical technique technology '
+  + 'teenager telephone telescope temperature template templates temple tender tennis terminal territory tester '
+  + 'testing thanks theater themes therapy therefore thesis thinking thirty though thought thousand thread threat '
+  + 'throat through throughout ticket tickets timber tissue together tokens tomorrow tonight totally tourist '
+  + 'toward tracing tracker tracking tradition traffic training transcribe transcript transcripts transfer '
+  + 'transition translate translation translator transport travel treatment treaty tribal trouble tunnel tutorial '
+  + 'tutorials twelve twenty twilio typescript typical typically ubuntu unable understand understanding '
+  + 'unfortunately uniform unique united unittest universe university unknown unless unlike unlikely unusual '
+  + 'update updater upgrade upload uploads useful utilities utility vacation valley valuable variable variation '
+  + 'varied variety various vegetable vehicle vendor vendors venture vercel version versus vertical veteran victim '
+  + 'victory videos viewer village violence violent virtual visible vision visitor visual visualization volatile '
+  + 'volume waiting walker walking warning wealth weather webapp webhook webhooks website websites wedding weekend '
+  + 'weekly weight welcome welfare western whatever whenever whereas wherever whether widget widgets willing '
+  + 'window windows winner winter wireframe withdraw within without witness wonder wonderful wooden worker workers '
+  + 'workflow workflows working worldwide writer writing written yellow yourself ').trim().split(' ').reduce(function (o, w) { o[w] = 1; return o; }, {});
+/* name -> its distinctive words (6+ letters, not everyday words), so "acmecorp-website" is also caught as "acmecorp".
+   The full name is always scrubbed (namesRe); a single word only when it can't be an ordinary word. */
 function nameTokens(n) {
-  return String(n).split(/[\s_\-.]+/).filter(function (t) { t = t.toLowerCase(); return t.length >= 4 && !GENERIC[t] && !COMMONW[t] && !/^\d+$/.test(t); });
+  return String(n).split(/[\s_\-.]+/).filter(function (t) { t = t.toLowerCase(); return t.length >= 6 && !own(GENERIC, t) && !own(COMMONW, t) && !own(COMMON6, t) && !/^\d+$/.test(t); });
 }
 /* a regex that finds any real project name (any spacing of - _ and blanks) or a distinctive word from one */
 function namesRe(names) {
-  var ok = names.filter(function (n) { n = String(n || '').trim(); return n.length >= 3 && n !== '~' && !GENERIC[n.toLowerCase()]; });
+  /* capped (40 names, 60 characters, 6 words each) and built from escaped literals only, so matching stays linear */
+  var ok = names.filter(function (n) { n = String(n || '').trim(); return n.length >= 3 && n.length <= 60 && n.split(/[\s_\-]+/).length <= 6 && n !== '~' && !own(GENERIC, n.toLowerCase()); }).slice(0, 40);
   var parts = ok.map(function (n) { return String(n).trim().split(/[\s_\-]+/).filter(Boolean).map(reEsc).join('[\\s_\\-]*'); });
   ok.forEach(function (n) { nameTokens(n).forEach(function (t) { var e = reEsc(t); if (parts.indexOf(e) < 0) parts.push(e); }); });
   parts.sort(function (x, y) { return y.length - x.length; });
@@ -130,12 +264,12 @@ function cols(rows, unit) {
   return '<div class="colbars">' + rows.map(function (a) { return '<div><b>' + a[1] + (unit || '') + '</b><i style="--h:' + a[2] + '%"></i><span>' + a[0] + '</span></div>'; }).join('') + '</div>';
 }
 function heat(days, year) {
-  var vals = Object.keys(days || {}).map(function (k) { return days[k]; }).filter(num).sort(function (a, b) { return a - b; });
+  var vals = Object.keys(days || {}).map(function (k) { return own(days, k); }).filter(num).sort(function (a, b) { return a - b; });
   var ref = vals.length ? vals[Math.floor((vals.length - 1) * .9)] || vals[vals.length - 1] : 1, h = '';
   MON.forEach(function (m, r) {
     h += '<u>' + m + '</u>';
     for (var d = 0; d < 31; d++) {
-      var key = year + '-' + ('0' + (r + 1)).slice(-2) + '-' + ('0' + (d + 1)).slice(-2), n = days[key];
+      var key = year + '-' + ('0' + (r + 1)).slice(-2) + '-' + ('0' + (d + 1)).slice(-2), n = own(days, key);
       var v = num(n) && n > 0 ? Math.max(.18, Math.min(1, n / (ref || 1))) : 0;
       h += '<i style="--v:' + Math.round(v * 100) + '%"></i>';
     }
@@ -150,7 +284,8 @@ function MEME(M, k, labels) {
   labels.forEach(function (l, i) {
     var lines = String(l[0]).split('\n'), bub = l[4] === 'bub', mx = Math.max.apply(null, lines.map(function (t) { return t.length; }).concat([1])),
       fs = Math.min(l[3] * W / 100, (l[5] || (bub ? 44 : 90)) * W / 100 / (mx * (bub ? .62 : .5))), y0 = l[2] * H / 100 - (lines.length - 1) * fs * .55;
-    s += '<text class="' + (bub ? 'mt mb' : 'mt') + '" style="--j:' + i + '" x="' + (l[1] * W / 100).toFixed(1) + '" y="' + y0.toFixed(1) + '" font-size="' + fs.toFixed(1) + '" text-anchor="middle" dominant-baseline="middle"' + (bub ? '' : ' stroke-width="' + (fs / 9).toFixed(1) + '" paint-order="stroke" stroke-linejoin="round"') + '>' +
+    /* the colours and fonts are also presentation attributes, so in-browser PNG export (html-to-image) keeps them */
+    s += '<text class="' + (bub ? 'mt mb' : 'mt') + '" style="--j:' + i + '"' + (bub ? ' fill="#111" stroke="none" font-family="Arial,Helvetica,sans-serif" font-weight="800"' : ' fill="#fff" stroke="#000" font-family="Impact,\'Arial Black\',sans-serif"') + ' x="' + (l[1] * W / 100).toFixed(1) + '" y="' + y0.toFixed(1) + '" font-size="' + fs.toFixed(1) + '" text-anchor="middle" dominant-baseline="middle"' + (bub ? '' : ' stroke-width="' + (fs / 9).toFixed(1) + '" paint-order="stroke" stroke-linejoin="round"') + '>' +
       lines.map(function (t, j) { return '<tspan x="' + (l[1] * W / 100).toFixed(1) + '" dy="' + (j ? fs * 1.08 : 0).toFixed(1) + '">' + esc(t) + '</tspan>'; }).join('') + '</text>';
   });
   return '<svg class="meme" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Meme">' + s + '</svg>';
@@ -183,8 +318,10 @@ var CARDS = [
   ['cloud', 'words', 4, 'Your words'], ['hits', 'words', 5, 'Greatest hits'], ['receipts', 'words', 6, 'The little things'], ['lazy', 'words', 1, 'The laziness curve'], ['lang', 'words', 2, 'Language switch'],
   ['phrases', 'agent', 3, 'Its catchphrases'], ['caught', 'agent', 4, 'Caught it making things up'], ['diary', 'agent', 5, 'Your agent’s diary'],
   ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your year in session titles'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
-  ['summary', 'end', 6, 'Your summary']
+  ['summary', 'end', 6, 'Your summary'], ['more', 'end', 3, 'Get the full stats']
 ];
+/* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats */
+var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'book', 'roast', 'more'];
 var ACTS = ['open', 'when', 'stack', 'rig', 'habits', 'words', 'agent', 'you', 'end'];
 var CORE = ['cover', 'hours', 'clock', 'genres', 'skills', 'models', 'level', 'wasted', 'esc', 'rage', 'receipts', 'phrases', 'type', 'roast', 'summary'];
 var WILD = ['first', '3am', 'ghost', 'groundhog', 'caught'];
@@ -202,7 +339,8 @@ var F = {};
 F.cover = function (S, L, X) {
   var r = S.range || {}, y = X.year;
   var k = r.from && r.to ? esc(dShort(r.from)) + ' – ' + esc(dShort(r.to)) + (num(r.days) ? ' · ' + times(r.days, 'day') : '') : esc(y);
-  var tools = arr(S.tools).map(esc).join(' · ');
+  var tools = X.quick ? 'Quick edition · from what your AI already knows about you' : arr(S.tools).map(esc).join(' · ');
+  if (X.quick) k = 'Quick edition';
   return '<p class="k">' + k + '</p>' + SP + '<p class="big" style="font-size:17cqw;line-height:.95">Your<br>' + esc(y) + ',<br>wrapped.</p>' + SP + (tools ? '<p class="sub">' + tools + '</p>' : '') + X.foot;
 };
 
@@ -263,6 +401,13 @@ F.heat = function (S, L, X) {
 };
 
 F['3am'] = function (S, L, X) {
+  if (X.quick) {
+    /* no times in the quick edition: just the 3am energy */
+    var v = arr(L.three_am).map(function (i) { return typeof i === 'string' ? i : i && i.text; }).filter(function (t) { return typeof t === 'string' && t; }).slice(0, 4);
+    if (!v.length) return null;
+    return '<p class="k">Your 3am energy</p><div class="cnt">' + v.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' +
+      art(GIF(X.M, '3am', ''), 1) + '<p class="sub">' + line(L, '3am', 'Nobody makes good decisions at 3am.') + '</p>' + X.foot;
+  }
   var items = arr(L.three_am).length ? arr(L.three_am).filter(function (i) { return i && i.text; }) : safeList(get(S, 'night.items'), X, 'text');
   items = items.slice(0, 4); if (!items.length) return null;
   var c3 = items.filter(function (i) { return /^0?3:/.test(i.time || ''); })[0] || items[0];
@@ -275,7 +420,7 @@ F['3am'] = function (S, L, X) {
 F.genres = function (S, L, X) {
   var g = arr(L.genres).filter(function (x) { return x && x.name; }).slice(0, 5); if (!g.length) return null;
   var sub = L.genre_surprise ? 'The genre you didn’t know you had: <b>' + esc(L.genre_surprise) + '</b>.' : line(L, 'genres', 'Mostly ' + esc(g[0].name).toLowerCase() + '.');
-  return '<p class="k">Your top task genres</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' + X.foot;
+  return '<p class="k">Your top task genres' + (X.quick ? ' (our guess)' : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' + X.foot;
 };
 
 F.projects = function (S, L, X) {
@@ -303,16 +448,24 @@ F.mcp = function (S, L, X) {
   return '<p class="k">Your top MCP servers</p><p class="h s">The band behind your year</p>' + rk(m.map(function (x) { return {name: esc(x.name), em: num(x.calls) ? fmt(x.calls) : ''}; })) + SP + X.foot;
 };
 
-var CLAUDE_FAM = /^(opus|sonnet|haiku|claude)/i;
+/* Model family of a models.top name: every Claude model (Opus, Sonnet, Haiku, Fable, Mythos) is one family. */
+function family(n) { n = String(n || '').toLowerCase(); return /^(opus|sonnet|haiku|fable|mythos|claude)/.test(n) ? 'claude' : /^(gpt|o\d|codex|chatgpt)/.test(n) ? 'gpt' : /^gemini/.test(n) ? 'gemini' : /^grok/.test(n) ? 'grok' : n; }
 F.models = function (S, L, X) {
   var mo = S.models || {}, top = arr(mo.top).filter(function (x) { return x && x.name && num(x.share); }); var t = topModel(S);
   if (!t || !num(t.share)) return null;
   var colors = [A, 'var(--c-fg)', 'var(--c-acc2)', 'var(--c-panel)'], parts = top.slice(0, 4).map(function (x, i) { return [x.share, colors[i], esc(x.name) + ' ' + fmt(x.share) + '%']; });
   var others = top.filter(function (x) { return x !== t && x.name !== 'others'; });
-  var side = others.filter(function (x) { return CLAUDE_FAM.test(t.name) !== CLAUDE_FAM.test(x.name); })[0] || others[0];
-  var meme = side ? MEME(X.M, 'boyfriend', [[String(side.name).toUpperCase() + (num(mo.switches_after_midnight) && mo.switches_after_midnight > 0 ? '\nAT 2AM' : ''), 24, 78, 6], ['ME', 57, 30, 6.5], [String(t.name).toUpperCase(), 82, 62, 6.5]]) : null;
-  var sw = mo.switches, fb = num(sw) && sw > 0 ? 'You switched ' + fmt(sw) + ' time' + (sw === 1 ? '' : 's') + (num(mo.switches_after_midnight) && mo.switches_after_midnight === sw ? '. Always after midnight.' : '.') : 'Loyal all year.';
-  return '<p class="k">Model loyalty</p><p class="big m">' + fmt(t.share) + '%</p><p class="h s">' + esc(t.name) + ', your ride-or-die</p>' + stack(parts) + legend(parts) + art(meme) + '<p class="sub">' + line(L, 'models', fb) + '</p>' + X.foot;
+  /* the "distracted boyfriend" only for a real rival (another model family); "at 2am" only when the
+     after-midnight switches went to that family (models.after_midnight_to) */
+  var rivals = others.filter(function (x) { return family(x.name) !== family(t.name); });
+  var night = mo.after_midnight_to && family(mo.after_midnight_to) !== family(t.name) && num(mo.switches_after_midnight) && mo.switches_after_midnight > 0 ? mo.after_midnight_to : null;
+  var side = night ? (rivals.filter(function (x) { return family(x.name) === family(night); })[0] || {name: night}) : rivals[0];
+  var meme = side ? MEME(X.M, 'boyfriend', [[String(side.name).toUpperCase() + (night ? '\nAT 2AM' : ''), 24, 78, 6], ['ME', 57, 30, 6.5], [String(t.name).toUpperCase(), 82, 62, 6.5]]) : null;
+  var sw = mo.switches, fb = num(sw) && sw > 0 ? 'You switched models ' + fmt(sw) + ' time' + (sw === 1 ? '' : 's') + (night && mo.switches_after_midnight === sw ? ', always after midnight.' : '.') : (side ? 'Mostly ' + esc(t.name) + ', with a side of ' + esc(side.name) + '.' : 'Loyal all year.');
+  /* a "cheated" line from llm.json only stands when there's a real rival to cheat with */
+  var own = typeof L.lines === 'object' && L.lines && L.lines.models;
+  var sub = own && /cheat|2 ?am|after midnight/i.test(own) && !night ? fb : line(L, 'models', fb);
+  return '<p class="k">Model loyalty</p><p class="big m">' + fmt(t.share) + '%</p><p class="h s">' + esc(t.name) + ', your ride-or-die</p>' + stack(parts) + legend(parts) + art(meme) + '<p class="sub">' + sub + '</p>' + X.foot;
 };
 
 F.army = function (S, L, X) {
@@ -435,18 +588,24 @@ F.rage = function (S, L, X) {
     var a = P[Math.max(0, i - 1)], b = P[i], e = P[i + 1], f = P[Math.min(n - 1, i + 2)];
     d += ' C' + (b[0] + (e[0] - a[0]) / 6).toFixed(1) + ' ' + (b[1] + (e[1] - a[1]) / 6).toFixed(1) + ' ' + (e[0] - (f[0] - b[0]) / 6).toFixed(1) + ' ' + (e[1] - (f[1] - b[1]) / 6).toFixed(1) + ' ' + e[0].toFixed(1) + ' ' + e[1].toFixed(1);
   }
-  var fr = c.map(function (v) { return Math.max(0, p0 - v) / span; }), q = P;
-  var pick = function (th, lo) { for (var j = lo; j < n - 1; j++) if (fr[j] >= th) return j; return Math.min(n - 2, lo); };
-  var i1 = pick(.19, 1), i2 = Math.max(i1 + 1, pick(.6, i1 + 1)); if (i2 >= n - 1) i2 = n - 2; if (i1 >= i2) i1 = Math.max(1, i2 - 1);
+  /* labels go in story order along x (polite -> hmm, no -> that's wrong -> WHY), at a third, two thirds and the
+     end of the session, on a rising ladder so they read in order even on a jagged curve; WHY sits above the top */
+  var q = P, i1 = Math.max(1, Math.round((n - 1) / 3)), i2 = Math.min(n - 2, Math.max(i1 + 1, Math.round(2 * (n - 1) / 3)));
+  var top = Math.min.apply(null, P.map(function (p) { return p[1]; })), y0 = Math.min(210, q[0][1] + 14), yW = Math.max(12, top - 10);
+  var yl = function (f) { return y0 + (yW - y0) * f; };
   var dot = function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4" fill="var(--c-acc)"/>'; };
   var tx = function (x, y, anchor, t, w) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + anchor + '"' + (w ? ' font-weight="800"' : '') + '>' + t + '</text>'; };
+  var tick = function (p, y) { var gap = y - p[1]; return Math.abs(gap) < 16 ? '' : '<line x1="' + p[0].toFixed(1) + '" y1="' + (p[1] + (gap > 0 ? 5 : -5)).toFixed(1) + '" x2="' + p[0].toFixed(1) + '" y2="' + (y + (gap > 0 ? -11 : 4)).toFixed(1) + '" stroke="var(--c-acc)" stroke-width="1" opacity=".45"/>'; };
+  var clampX = function (x) { return Math.max(40, Math.min(160, x)); };
   var mins = num(r.session_minutes) ? r.session_minutes : null;
   /* "ends in caps" only if you really shouted: ALL CAPS + "that's wrong" in 1%+ of prompts */
   var cn = S.counters || {}, pr = get(S, 'totals.prompts'), lo2 = (num(cn.all_caps) ? cn.all_caps : 0) + (num(cn.thats_wrong) ? cn.thats_wrong : 0);
   var loud = num(pr) && pr > 0 ? lo2 / pr >= .01 : lo2 >= 20;
   var svg = '<svg class="chart rage" viewBox="0 0 200 230" aria-hidden="true"><path d="' + d + '" fill="none" stroke="var(--c-acc)" stroke-width="3.5" stroke-linecap="round"/>' +
-    dot(q[0]) + tx(q[0][0] + 8, Math.min(210, q[0][1] + 14), 'start', '“could you please…”') + dot(q[i1]) + tx(Math.max(q[i1][0] + 12, 104), Math.min(212, q[i1][1] + 16), 'start', '“hmm, no”') +
-    dot(q[i2]) + tx(q[i2][0] - 10, q[i2][1] - 6, 'end', '“that’s wrong”') + dot(q[n - 1]) + tx(Math.min(194, q[n - 1][0] + 4), Math.max(9, q[n - 1][1] - 10), 'end', '“WHY”', 1) +
+    dot(q[0]) + tx(q[0][0] + 2, y0, 'start', '“could you please…”') +
+    dot(q[i1]) + tick(q[i1], yl(1 / 3)) + tx(clampX(q[i1][0]), yl(1 / 3), 'middle', '“hmm, no”') +
+    dot(q[i2]) + tick(q[i2], yl(2 / 3)) + tx(clampX(q[i2][0]), yl(2 / 3), 'middle', '“that’s wrong”') +
+    dot(q[n - 1]) + tx(Math.min(194, q[n - 1][0] + 4), yW, 'end', '“WHY”', 1) +
     '<text x="10" y="222" opacity=".6" text-anchor="start">min 0</text>' + (mins ? '<text x="190" y="222" opacity=".6" text-anchor="end">min ' + fmt(mins) + '</text>' : '') + '</svg>';
   var fb = num(r.please_drop) && num(r.drop_after_minute) ? 'Your “please” rate drops ' + fmt(r.please_drop) + '% after minute ' + fmt(r.drop_after_minute) + '.' : 'Politeness has a half-life.';
   return '<p class="k">Your average ' + (mins ? fmt(mins) + '-minute ' : 'long ') + 'session</p><p class="h s">' + head(L, 'rage', loud ? 'Starts polite. Ends in caps.' : 'Starts polite. Ends in two words.') + '</p>' + svg + '<p class="sub">' + line(L, 'rage', fb) + '</p>' + X.foot;
@@ -459,10 +618,17 @@ F.voice = function (S, L, X) {
     art(PH(X.M, 'voice')) + '<p class="sub">' + line(L, 'voice', 'Your neighbours have heard things.') + '</p>' + X.foot;
 };
 
-/* your most-used words: the agent's list (L.words), else the safe ones from the stats */
+/* your most-used words: the agent's vetted list (L.words). Without it, only habit words from a fixed list,
+   never arbitrary tokens from the prompts (those can be names, companies, places). */
+var HABIT = ('actually wait fix please pls just again why hmm ok okay quick real really still maybe sure yes yeah yep no nope '
+  + 'now try check look thanks thank sorry hey help work works working same broken error bug simple instead basically literally '
+  + 'honestly perfect great nice cool continue go do fine good better wrong right more less also only first next done again '
+  + 'make add remove change update test run build ship deploy undo revert retry explain rewrite shorter longer cleaner faster '
+  + 'lol wtf ugh oops damn').split(' ').concat(['real quick', 'one more', 'one more thing', 'go ahead', 'do it', 'try again'])
+  .reduce(function (o, w) { o[w] = 1; return o; }, {});
 function words(S, L, X) {
-  var lw = arr(L.words).filter(function (x) { return x && x.w && num(x.n); });
-  return lw.length ? lw : safeList(S.words, X, 'w').filter(function (x) { return num(x.n); });
+  var lw = arr(L.words).filter(function (x) { return x && typeof x.w === 'string' && x.w && num(x.n); });
+  return lw.length ? lw : arr(S.words).filter(function (x) { return x && typeof x.w === 'string' && own(HABIT, x.w.toLowerCase()) && num(x.n); });
 }
 F.cloud = function (S, L, X) {
   var w = words(S, L, X).slice(0, 14); if (w.length < 3) return null;
@@ -485,7 +651,7 @@ F.hits = function (S, L, X) {
 
 F.receipts = function (S, L, X) {
   var c = S.counters || {}, b23 = c.please_before_23;
-  var T = [[c.please, 'times you said please', b23 === true ? 'Mostly before 11pm.' : b23 === false ? 'Mostly after 11pm.' : ''], [c.wtf, 'times you said wtf', b23 === true ? 'Mostly after.' : ''],
+  var T = [[c.please, 'times you said please', b23 === true ? 'Mostly before 11pm.' : b23 === false ? 'Mostly after 11pm.' : ''], [c.wtf, 'times you said wtf', c.wtf_after_23 === true ? 'Mostly after 11pm.' : ''],
     [c.no, 'times you said “no”', 'It kept trying.'], [c.perfect, 'times you said “perfect”', 'It lives for those.'], [c.thats_wrong, 'times you said “that’s wrong”', 'Fair.'], [c.all_caps, 'prompts in ALL CAPS', 'We heard you.']].filter(function (x) { return num(x[0]); });
   if (T.length < 2) return null;
   T.forEach(function (x) { if (x[0] === 1) x[1] = x[1].replace(/^times /, 'time ').replace(/^prompts /, 'prompt '); });
@@ -555,7 +721,10 @@ F.titles = function (S, L, X) {
 
 var AX = [['swarm', 'solo', 'swarm'], ['night', 'day', 'night'], ['trusts', 'checks', 'trusts'], ['brief', 'essay', 'brief']];
 F.type = function (S, L, X) {
-  var t = S.type || {}, ax = t.axes || {}, code = String(t.code || ''); if (code.length !== 4) return null;
+  var t = S.type || {}, ax = t.axes || {}, code = String(t.code || '');
+  /* quick edition: the agent's guess at the 4 letters (L.type_code), no axes */
+  if (X.quick) { t = {}; ax = {}; code = /^[WS][ND][TC][BE]$/.test(String(L.type_code || '').toUpperCase()) ? String(L.type_code).toUpperCase() : ''; }
+  if (code.length !== 4) return null;
   var codeH = '<div class="code">' + AX.map(function (a, i) { var v = ax[a[0]]; return '<div><b>' + esc(code[i]) + '</b><small>' + (num(v) && v < 50 ? a[1] : a[2]) + '</small></div>'; }).join('') + '</div>';
   var axes = '<div class="axes">' + AX.filter(function (a) { return num(ax[a[0]]); }).map(function (a) { return '<p><span>' + a[1] + '</span><i style="--x:' + ax[a[0]] + '%"></i><span>' + a[2] + '</span></p>'; }).join('') + '</div>';
   var sc = null;
@@ -577,7 +746,7 @@ var PLACES = {
   'couch-evening': ['The couch, after dinner', '18-24', 'between 6pm and midnight']
 };
 F.place = function (S, L, X) {
-  var kind = get(S, 'place.kind'), P = PLACES[kind], title = get(L, 'lines.place') || (P && P[0]); if (!title || !P) return null;
+  var kind = get(S, 'place.kind'), P = own(PLACES, kind), title = get(L, 'lines.place') || (P && P[0]); if (!title || !P) return null;
   var share = get(S, 'clock.buckets.' + P[1]);
   var why = L.place_why || (num(share) && share > 0 ? 'Because ' + fmt(share) + '% of your prompts landed ' + P[2] + '.' : '');
   var ph = PH(X.M, 'place-' + kind);
@@ -592,6 +761,12 @@ F.book = function (S, L, X) {
 F.roast = function (S, L, X) {
   if (!L.roast) return null;
   return '<p class="k">We asked your agent to be honest</p><div class="split"><div><b>Roast</b><p>' + esc(L.roast) + '</p></div>' + (L.toast ? '<div><b>Toast</b><p>' + esc(L.toast) + '</p></div>' : '') + '</div>' + X.foot;
+};
+
+F.more = function (S, L, X) {
+  if (!X.quick) return null;
+  return '<p class="k">That was the quick edition</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Attach your export for the full stats.</p>' + SP +
+    '<p class="sub">Your hours, your real 3am questions, your streaks, your model loyalty. Send the same prompt with your export zip.</p>' + X.foot;
 };
 
 F.summary = function (S, L, X) {
@@ -623,13 +798,14 @@ function privacy(S, L) {
   var names = arr(S.projects).map(function (p) { return p && p.name; }).filter(Boolean);
   if (get(S, 'first.project')) names.push(S.first.project);
   var X = {pre: namesRe(names)}, map = L.projects && typeof L.projects === 'object' && !Array.isArray(L.projects) ? L.projects : {}, gen = {}, k = 0;
-  arr(S.projects).forEach(function (p) { if (p && p.name && p.name !== '~' && !gen[p.name]) gen[p.name] = 'project ' + (++k); });
+  arr(S.projects).forEach(function (p) { if (p && p.name && p.name !== '~' && !own(gen, p.name)) gen[p.name] = 'project ' + (++k); });
   X.alias = function (name) {
-    var a = pickL(map[name]);
+    var a = pickL(own(map, name));
     if (a && X.pre) { X.pre.lastIndex = 0; if (X.pre.test(a)) a = null; }
-    return a || (name === '~' ? 'home folder' : gen[name] || 'a project');
+    return a || (name === '~' ? 'home folder' : own(gen, name) || 'a project');
   };
   var scrub = function (v, top) {
+    if (typeof v === 'string') v = v.slice(0, 400); /* no llm text needs more; caps the work below */
     if (typeof v === 'string') return X.pre ? v.replace(X.pre, function (m, pre, nm) { var hit = names.filter(function (n) { return squash(n) === squash(nm); })[0] || names.filter(function (n) { return nameTokens(n).some(function (t) { return t.toLowerCase() === nm.toLowerCase(); }); })[0]; return pre + X.alias(hit || nm); }) : v;
     if (Array.isArray(v)) return v.map(function (x) { return scrub(x); });
     if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (kk) { o[kk] = top && kk === 'projects' ? v[kk] : scrub(v[kk]); }); return o; }
@@ -640,11 +816,19 @@ function privacy(S, L) {
 }
 function build(S, L, opt) {
   S = S || {}; L = L || {}; opt = opt || {};
-  var year = S.year || (S.range && ymd(S.range.to) ? ymd(S.range.to)[0] : new Date().getFullYear());
+  var year = /^\d{4}$/.test(String(S.year)) ? +S.year : (S.range && ymd(S.range.to) ? ymd(S.range.to)[0] : new Date().getFullYear());
+  if (opt.quick) {
+    /* no stats at all, and no number in any text: the quick edition is all words */
+    S = {year: S.year};
+    var nod = function (v) { if (typeof v === 'string') return /\d/.test(v) ? undefined : v; if (Array.isArray(v)) return v.map(nod).filter(function (x) { return x !== undefined; });
+      if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { if (k === 'share' || k === 'time' || k === 'n') return; var x = nod(v[k]); if (x !== undefined) o[k] = x; }); return o; } return typeof v === 'number' ? undefined : v; };
+    L = nod(L) || {};
+  }
   var X = privacy(S, L);
-  L = X.L; X.year = year; X.M = opt.media || {}; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + String(year).slice(-2) + '</span><span>@you</span></div>';
+  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@you</span></div>';
   var out = [];
   CARDS.forEach(function (c) {
+    if (X.quick && QUICK.indexOf(c[0]) < 0) return;
     var html = null;
     try { html = F[c[0]](S, L, X); } catch (e) { html = null; if (opt.debug) throw e; }
     if (html) out.push({k: c[0], act: c[1], pal: c[2], t: c[3], dur: dur(c[0]), html: '<div class="wc" data-pal="' + c[2] + '">' + html + '</div>'});
@@ -660,6 +844,6 @@ function reel(cards) {
   return cards.filter(function (c) { return keys.indexOf(c.k) > -1; });
 }
 
-var API = {build: build, reel: reel, CARDS: CARDS, ACTS: ACTS, CORE: CORE, WILD: WILD, POOL: POOL, PLACES: PLACES, esc: esc, fmt: fmt, safeText: safeText};
+var API = {build: build, reel: reel, CARDS: CARDS, QUICK: QUICK, ACTS: ACTS, CORE: CORE, WILD: WILD, POOL: POOL, PLACES: PLACES, esc: esc, fmt: fmt, safeText: safeText};
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.AgentsWrapped = API;
 })(typeof window !== 'undefined' ? window : this);

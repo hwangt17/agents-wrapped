@@ -1,0 +1,323 @@
+# Agents Wrapped in ChatGPT or Claude.ai
+
+For the chat model. The person asked for their Agents Wrapped, usually with their ChatGPT or Claude.ai export zip
+attached. You give back **one link** that opens their story cards. There is no video in the chat edition.
+
+**No zip attached?** Don't just ask for it. After step 0, do the quick edition (section Q at the end) unless they'd
+rather wait.
+
+Follow these steps in order. Keep your messages to the person short.
+
+## 0. Check you can run code
+
+You need code execution (a Python sandbox) to read the zip.
+If you can't run code, stop and tell the person how to turn it on, then to send the prompt again:
+
+- **ChatGPT:** code runs by default on most plans. If it's off, start a new chat with a model that can analyze files.
+- **Claude.ai:** Settings → Capabilities (or Features) → turn on **Code execution and file creation**.
+
+If no zip is attached, go to section Q. The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
+
+## 1. Ask one question (two parts)
+
+Once code runs and the zip is there, ask once, as a short numbered list:
+
+**Which style?**
+
+1. **Glow** (default): dark, with soft colour glows
+2. **Poster**: big bold type, flat colours
+3. **Terminal**: amber on black, like a shell window
+4. **Editorial**: magazine look, cream paper and red
+5. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
+
+**And which city's time are you on?** (so the 3am cards are really 3am)
+
+Map the style to its name: Glow `glow`, Poster `poster`, Terminal `term`, Editorial `edit`, Claude `b-claude`,
+ChatGPT `b-chatgpt`, Codex `b-codex`, Gemini `b-gemini`, Grok `b-grok`. Answers in their own words ("dark", "like a
+magazine"): pick the closest. No answer or "you pick": `glow`.
+Turn the city into an IANA time zone (`America/New_York`, `Europe/Paris`, `Asia/Tokyo`); no answer: `UTC`.
+The year is the current year unless they ask for another.
+
+## 2. Compute the stats
+
+**ChatGPT: go straight to path B** (its sandbox has no internet). **Claude.ai and others: try path A**; if the
+download fails or times out, use path B.
+
+**Path A, the script.** Run:
+
+```
+curl -sLO https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/chat/wrapped_chat.py
+python3 wrapped_chat.py export.zip --tz America/New_York --stats-out stats.json --digest-out digest.json
+```
+
+Use the real zip path, and always pass `--tz` with the time zone from step 1 (`UTC` if they didn't say). It prints the export type and the counts. Read `digest.json` (redacted samples)
+for step 3. Never show stats.json or digest.json to the person.
+
+**Path B, no internet.** Run this block exactly. Change only the first line.
+It fills the same counted cards as the script. Two things it leaves out, on purpose: model switches (exports don't
+record them) and your words cloud, which comes from `llm.words` in step 3. The cards that need text (first prompt,
+3am questions, greatest hits and others) come from your llm fields in step 3, which you write from the conversations
+yourself. It loads `conversations.json` in one go; that's fine for exports up to a few hundred MB.
+
+```python
+ZIP, YEAR, TZ = "export.zip", 2026, "UTC"  # <- the attached zip, the year, the person's time zone
+# Agents Wrapped chat fallback (same definitions as docs/STATS.md). Do not edit below this line.
+import base64, datetime, json, os, re, time, zipfile, zlib
+from collections import Counter, defaultdict
+os.environ["TZ"] = TZ; time.tzset(); lt = time.localtime; D = lambda o: o if isinstance(o, dict) else {}
+def ts_of(v):
+    if isinstance(v, (int, float)): return v / 1000.0 if v > 1e12 else float(v)
+    try: return datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+    except ValueError: return None
+def shares(c):
+    t = float(sum(c)); raw = [100.0 * x / t if t else 0 for x in c]; out = [int(r) for r in raw]
+    for i in sorted(range(len(c)), key=lambda i: raw[i] - out[i], reverse=True)[:(100 - sum(out)) if t else 0]: out[i] += 1
+    return out
+PASTE = re.compile(r"\[(?:Pasted text|Image|Pasted image)[^\]]*\]", re.I)
+CODE = re.compile(r"[{};=<>|]|^\s{2,}\S|^\s*(?:at |File \"|Traceback|\$ |>>> |#include|def |function |import |from |const |let |var |class |return )|\d{2}:\d{2}:\d{2}|Error|Exception|^\s*[-+] ")
+def paste_kind(text, att):
+    typed = PASTE.sub(" ", text)
+    if att or typed != text: return "paste_words" if len(re.findall(r"\w+", typed)) >= 3 else "paste_only"
+    lines = [l for l in text.splitlines() if l.strip()]
+    if len(lines) >= 4 and sum(1 for l in lines if CODE.search(l)) >= max(3, 0.5 * len(lines)):
+        return "paste_words" if [l for l in lines if not CODE.search(l) and len(l.split()) >= 3] else "paste_only"
+    return "words_only"
+PHR = [(r"you(?:'|’)re absolutely right", "You're absolutely right"), (r"you(?:'|’)re right", "You're right"), (r"great question", "Great question"),
+       (r"good catch", "Good catch"), (r"i apologi[sz]e for the confusion", "I apologize for the confusion"), (r"let me check", "Let me check"),
+       (r"let me (?:take a )?look", "Let me look"), (r"i see the (?:issue|problem)", "I see the issue"), (r"now i understand", "Now I understand"),
+       (r"perfect!", "Perfect!"), (r"excellent!", "Excellent!"), (r"you(?:'|’)re correct", "You're correct"), (r"i(?:'|’)ll help you", "I'll help you"), (r"should (?:now )?work", "should work now")]
+CAUGHT = [r"(?:does ?n[o']?t|did ?n[o']?t|does not) exist", r"made (?:that|it|this|those|these) up|making (?:that|it|things) up", r"\bnot a real\b|\bisn'?t (?:a )?real\b", r"hallucinat",
+          r"\bno such (?:file|command|flag|option|function|method)", r"\byou invented\b|\bthere is no such\b", r"없는 (?:파일|함수|명령|옵션)|지어(?:냈|내)"]
+NOT_CAUGHT = (r"\bmake sure\b|\bdon'?t\b|\bdo not\b|\bavoid\b|\b(?:not|no|stop|never) hallucinat|double[- ]?check|\bverify\b|\bensure\b|"
+              r"\b(?:check|audit|review|qa|scan|look) (?:for|to see|if|whether|and|your|the|all|it)\b|하지 ?마|하지 ?말")
+z = zipfile.ZipFile(ZIP); convs = json.load(z.open(next(n for n in z.namelist() if n.endswith("conversations.json"))))
+start, end = time.mktime((YEAR, 1, 1, 0, 0, 0, 0, 0, -1)), time.mktime((YEAR + 1, 1, 1, 0, 0, 0, 0, 0, -1))
+now = min(time.time(), end - 1); P, sess, replies, phrases, tool = [], {}, Counter(), Counter(), None
+for i, c in enumerate(convs if isinstance(convs, list) else []):
+    c, items = D(c), []
+    if isinstance(c.get("mapping"), dict):
+        tool = "ChatGPT"
+        for node in c["mapping"].values():
+            m = D(D(node).get("message"))
+            if not m or D(m.get("metadata")).get("is_visually_hidden_from_conversation"): continue
+            ct = D(m.get("content")); parts = ct.get("parts") if isinstance(ct.get("parts"), list) else None
+            if parts is None: texts, att = ([ct["text"]] if isinstance(ct.get("text"), str) else []), 0
+            else:
+                texts = [p if isinstance(p, str) else p["text"] for p in parts if isinstance(p, str) or (isinstance(p, dict) and isinstance(p.get("text"), str))]
+                att = sum(1 for p in parts if isinstance(p, dict) and not isinstance(p.get("text"), str))
+            items.append((ts_of(m.get("create_time")) or ts_of(c.get("create_time")), D(m.get("author")).get("role"), "\n".join(t for t in texts if t).strip(), att,
+                          ct.get("content_type") in (None, "text", "multimodal_text"), D(m.get("metadata")).get("model_slug")))
+    elif isinstance(c.get("chat_messages"), list):
+        tool = "Claude.ai"
+        for m in c["chat_messages"]:
+            m = D(m); text = m.get("text").strip() if isinstance(m.get("text"), str) else ""
+            if not text and isinstance(m.get("content"), list): text = "\n".join(x["text"] for x in m["content"] if isinstance(x, dict) and x.get("type") == "text" and isinstance(x.get("text"), str)).strip()
+            items.append((ts_of(m.get("created_at")) or ts_of(c.get("created_at")), {"human": "user", "assistant": "assistant"}.get(m.get("sender")), text,
+                          len(m.get("attachments") or []) + len(m.get("files") or []), True, None))
+    items = sorted((x for x in items if x[0] and start <= x[0] < end), key=lambda x: x[0])
+    ps = [x[0] for x in items if x[1] == "user" and x[4] and (x[2] or x[3])]
+    for x in items:
+        if x[1] == "user" and x[4] and (x[2] or x[3]): P.append({"ts": x[0], "s": i, "text": x[2], "att": x[3], "first": x[0] == ps[0]})
+        elif x[1] == "assistant" and x[2]:
+            if tool == "ChatGPT": replies[x[5] or "chatgpt"] += 1
+            low = x[2][:20000].lower()
+            for rx, label in PHR: phrases[label] += len(re.findall(rx, low))
+    if ps: sess[i] = {"first": items[0][0], "last_reply": max([x[0] for x in items if x[1] == "assistant" and x[0] >= ps[-1]] or [None], key=lambda v: v or 0)}
+P.sort(key=lambda p: p["ts"]); S = {"year": YEAR, "tools": [tool] if tool else []}; words = lambda t: len(re.findall(r"\S+", PASTE.sub(" ", t)))
+if P:
+    f = datetime.date.fromtimestamp(min([v["first"] for v in sess.values()] + [P[0]["ts"]])); e = min(datetime.date.fromtimestamp(now), datetime.date(YEAR, 12, 31))
+    S["range"] = {"from": f.isoformat(), "to": e.isoformat(), "days": (e - f).days + 1}
+    T = [p for p in P if p["text"]]
+    if T: S["first"] = {"time": time.strftime("%H:%M", lt(T[0]["ts"])), "date": time.strftime("%Y-%m-%d", lt(T[0]["ts"])), "tool": tool}
+    by = defaultdict(list); [by[p["s"]].append(p) for p in P]; total, month, longest = 0.0, [0.0] * 12, None
+    for sid, ps in by.items():
+        seg, s0 = 0.0, ps[0]["ts"]
+        for k, p in enumerate(ps):
+            gap = ps[k + 1]["ts"] - p["ts"] if k + 1 < len(ps) else None; lr = sess[sid]["last_reply"]
+            cr = min(max(0.0, gap), 600) if gap is not None else (min(max(0.0, lr - p["ts"]), 600) if lr else 0.0)
+            total += cr; month[lt(p["ts"]).tm_mon - 1] += cr; seg += cr
+            if gap is None or gap > 1800:
+                if longest is None or seg > longest[0]: longest = (seg, s0)
+                seg = 0.0; s0 = ps[k + 1]["ts"] if gap is not None else s0
+    S["totals"] = {"hours": int(round(total / 3600)), "prompts": len(P), "sessions": len(sess), "hours_by_month": [int(round(x / 3600)) for x in month]}
+    hourly = [0] * 24; cell = Counter()
+    for p in P: t = lt(p["ts"]); hourly[t.tm_hour] += 1; cell[(t.tm_wday, t.tm_hour)] += 1
+    sh = shares([sum(hourly[6:12]), sum(hourly[12:18]), sum(hourly[18:24]), sum(hourly[0:6])]); (dw, hr), _ = cell.most_common(1)[0]
+    S["clock"] = {"buckets": dict(zip(["6-12", "12-18", "18-24", "0-6"], sh)), "hourly": hourly, "peak": {"dow": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][dw], "hour": hr}}
+    days = Counter(time.strftime("%Y-%m-%d", lt(p["ts"])) for p in P); ds = sorted(datetime.date.fromisoformat(d) for d in days); best = run = 1; bend = ds[0]; brk = 0
+    for a, b in zip(ds, ds[1:]):
+        run = run + 1 if (b - a).days == 1 else 1; brk = brk if (b - a).days == 1 else max(brk, (b - a).days - 1)
+        if run > best: best, bend = run, b
+    S["heat"] = {"days": dict(sorted(days.items())), "streak": best, "streak_end": bend.isoformat(), "longest_break": brk,
+                 "longest_session": {"minutes": int(round(longest[0] / 60)), "date": time.strftime("%Y-%m-%d", lt(longest[1]))} if longest else None}
+    nb = [0, 0, 0, 0]
+    for p in P:
+        if 1 <= lt(p["ts"]).tm_hour <= 4: nb[lt(p["ts"]).tm_hour - 1] += 1
+    S["night"] = {"count": sum(nb), "by_hour": nb}
+    fam = Counter()
+    for m, n in replies.items():
+        ml = m.lower(); fam[next((v for k, v in (("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("fable", "Fable"), ("mythos", "Mythos"), ("gemini", "Gemini")) if k in ml),
+                                 "GPT" if re.match(r"^(?:gpt|o\d|codex|chatgpt|text-davinci)", ml) else "Claude" if ml.startswith("claude") else "others")] += n
+    if fam:
+        top = [(k, v) for k, v in fam.most_common() if k != "others"][:3]; rest = sum(v for k, v in fam.items() if k not in dict(top)); rows = top + ([("others", rest)] if rest else [])
+        S["models"] = {"top": [{"name": k, "share": s} for (k, _), s in zip(rows, shares([v for _, v in rows])) if s > 0], "switches": 0, "switches_after_midnight": 0}
+    one = [ps[0]["ts"] for ps in by.values() if len(ps) == 1]
+    S["ghost"] = {"count": len(one), "longest_wait_days": int((now - min(one)) // 86400) if one else None}
+    pk = Counter(paste_kind(p["text"], p["att"]) for p in P); S["paste"] = dict(zip(["paste_only", "paste_words", "words_only"], shares([pk["paste_only"], pk["paste_words"], pk["words_only"]])))
+    rx = {"please": r"\b(?:please|pls|plz)\b|제발|부탁", "wtf": r"\bwtf\b|what the f|\bffs\b", "no": r"^\s*(?:no+|nope|nah)\b|^\s*아니", "perfect": r"\bperfect\b|완벽",
+          "thats_wrong": r"\bthat'?s (?:wrong|not right|incorrect)|\bthat is (?:wrong|not right)|\byou(?:'re| are) wrong|틀렸"}
+    S["counters"] = {k: sum(1 for p in T if re.search(r, p["text"], re.I)) for k, r in rx.items()}
+    wb = [[0, 0] for _ in range(12)]; pm = [0] * 12
+    for p in T:
+        mo = lt(p["ts"]).tm_mon - 1; pm[mo] += 1
+        if paste_kind(p["text"], p["att"]) == "words_only": wb[mo][0] += words(p["text"]); wb[mo][1] += 1
+    S["lazy"] = {"words_by_month": [int(round(a / float(n))) if n else None for a, n in wb], "prompts_by_month": pm}
+    S["hits"] = {"longest_words": max(words(p["text"]) for p in T)} if T else None
+    S["phrases"] = [{"text": k, "n": v} for k, v in phrases.most_common(6) if v] or None
+    S["caught"] = {"count": sum(1 for p in T if words(p["text"]) <= 60 and not p["first"] and not re.search(NOT_CAUGHT, p["text"], re.I) and any(re.search(r, p["text"], re.I) for r in CAUGHT))}
+    S["place"] = {"kind": {"0-6": "kitchen-night", "6-12": "office-morning", "12-18": "desk-day", "18-24": "couch-evening"}[max(["6-12", "12-18", "18-24", "0-6"], key=lambda k: S["clock"]["buckets"][k])]}
+KEEP = {"year": None, "range": None, "tools": None, "clock": None, "paste": None, "counters": None, "lazy": None, "phrases": None, "place": None, "first": ("time", "date", "tool"),
+        "totals": None, "heat": None, "night": ("count", "by_hour"), "models": None, "ghost": ("count", "longest_wait_days"), "hits": ("longest_words",), "caught": ("count",)}
+def wrapped_link(stats, llm, look="glow"):
+    s = {k: (v if KEEP[k] is None else {f: v[f] for f in KEEP[k] if f in v}) for k, v in json.loads(json.dumps(stats)).items() if k in KEEP and v is not None}; h = s.get("heat")
+    if h and h.get("days"):
+        d0 = datetime.date.fromisoformat(min(h["days"])); d1 = datetime.date.fromisoformat(max(h["days"]))
+        h["d"] = [d0.isoformat(), [h["days"].get((d0 + datetime.timedelta(i)).isoformat(), 0) for i in range((d1 - d0).days + 1)]]; del h["days"]
+    strip = lambda o: {k: strip(v) for k, v in o.items() if v is not None} if isinstance(o, dict) else [strip(v) for v in o] if isinstance(o, list) else o
+    payload = {"v": 1, "s": strip(s), "l": strip(llm)}
+    out = "/mnt/data/my-agents-wrapped.json" if os.path.isdir("/mnt/data") else "my-agents-wrapped.json"
+    with open(out, "w") as fh: json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+    c = zlib.compressobj(9, zlib.DEFLATED, -15); raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+    q = "?look=" + look if look in ("poster", "term", "edit", "b-claude", "b-chatgpt", "b-codex", "b-gemini", "b-grok") else ""
+    return "https://agents-wrapped.vercel.app/" + q + "#v1." + base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode().rstrip("=")
+print(tool, YEAR, "prompts:", len(P), "conversations:", len(sess), "time zone:", time.strftime("%z"))
+```
+
+## 3. Write the llm fields
+
+Read the person's conversations (`digest.json` in path A; in path B, read `conversations.json` from the zip yourself)
+and write a Python dict `llm`. The full rules are in SKILL.md step 3 ("Write the funny parts"), with a complete example
+in examples/sample-llm.json. If you can open them, follow them:
+
+- https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/SKILL.md
+- https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/examples/sample-llm.json
+
+If you can't, this is enough. Every field is optional: leave out what you can't fill well, and that card is skipped or
+uses a plain line. Unknown keys are ignored.
+
+```
+llm = {
+  "titles": ["Fix flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 conversation titles, paraphrased; leave out if they're all "New chat"
+  "first": {"text": "fix the build pls"},          # the year's first prompt, at most 8 words, paraphrased if it's private
+  "three_am": [{"time": "02:14", "text": "Why is prod down"}],  # up to 4 prompts sent 01:00-04:59, their real local time, short
+  "hits_shortest": "y",                            # the shortest prompt (one or two words are fine as they are)
+  "hits": [{"text": "continue", "n": 41}],          # prompts they typed again and again, with real counts (only if n >= 2)
+  "words": [{"w": "actually", "n": 212}, {"w": "quick", "n": 98}],  # 6-12 habit words they use a lot, real counts; never a name, company, place or sensitive word
+  "genres": [{"name": "Debugging", "share": 31}, {"name": "Writing", "share": 24}],  # 3-5 kinds of task, shares add up to about 100
+  "genre_surprise": "Renaming things",             # a funny niche genre
+  "type_name": "The Night Owl",                    # a 2-3 word title for them
+  "diary": ["Day 3. They said please. I think we'll be friends.", "..."],  # 3 short entries from the AI's side
+  "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"months": "Apr–Jun", "name": "..."}],  # 3-6 eras
+  "book": {"title": "Forty Ways to Say “Fix It”", "blurb": "A novel in 412 prompts."},
+  "place_why": "Because you prompt after midnight a lot.",
+  "roast": "Two or three short sentences, teasing but kind, built on real numbers.",
+  "toast": "One warm sentence.",
+}
+```
+
+Chat edition notes:
+
+- Skip the coding-only fields: `skill_card`, `groundhog`, `esc_after`, `priciest`, `voice_sample`, `projects`.
+- Use the real numbers from the stats you computed; never invent a count.
+- `words`: count them yourself in their prompts. Only everyday habit words ("actually", "quick", "again", "why"),
+  never a name, a company, a place or anything from the sensitive list below. The link carries no words of its own.
+- Every text is short, and paraphrased when it's private.
+- **Sensitive topics never appear, not even paraphrased or as a joke:** real names of people; banks or other
+  financial institutions; tax; property, addresses and unit numbers; health; legal matters; salaries or money
+  amounts tied to a person; client or company names. Leave a field out rather than risk it.
+
+## 4. Make the link
+
+Path A: save `llm` as `llm.json`, then run
+
+```
+python3 wrapped_chat.py --stats stats.json --llm llm.json --look <style> --pack my-agents-wrapped.json
+```
+
+(`<style>` is the name from step 1, such as `term`; leave `--look` out for Glow.)
+
+Path B: run `print(wrapped_link(S, llm, "<style>"))` with the style name from step 1. If your sandbox forgot `S`
+since step 2, run the step 2 block again first (it also writes `my-agents-wrapped.json`).
+
+Copy the link **exactly as the code printed it**, in one piece. Never type it, shorten it or rebuild it yourself.
+
+## 5. Reply
+
+Reply with a short message:
+
+1. The link, as one clickable link: `[Open your Agents Wrapped](<the link>)`.
+2. One line: "Your stats live only in this link. Nothing was uploaded."
+3. Offer `my-agents-wrapped.json` (path B wrote it to `/mnt/data/` when that folder exists) as a download link. If the link doesn't open, they can drop that file on https://agents-wrapped.vercel.app.
+4. One line: they can save each card as an image and share it, and switch styles on the page if they change their mind.
+
+Don't paste stats, tables or the digest into the chat.
+
+## Q. Quick edition (no export yet)
+
+When there's no zip, offer this in one short message:
+
+> Your export takes a few hours (Claude.ai) to a few days (ChatGPT). Want a quick Wrapped now from what I already
+> know about you, with the full stats once the export arrives?
+
+If they say yes, ask the style question from step 1 (no time zone needed), unless their answer already named a style.
+
+Then write `llm` from **only** what you already have: your memory or saved facts about them, and, in Claude.ai, past-chat
+search if it's on. Don't ask them questions to fill it in, and don't invent: fewer items is fine, and a field you
+can't fill from what you know stays out. Only these fields:
+
+```
+llm = {
+  "roast": "Two or three short sentences, teasing but kind.",
+  "toast": "One warm sentence.",
+  "type_name": "The Night Owl",           # a 2-3 word title
+  "type_code": "SNCE",                    # 4 letters: S solo (one chat at a time) or W swarm (many at once), D day or N night,
+                                          # C checks every answer or T trusts it, E long essay prompts or B brief ones
+  "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "..."}],  # 2-6 eras; "months" only if you know roughly when
+  "diary": ["They asked me to rename everything. Again.", "..."],  # 3 short entries from the AI's side
+  "book": {"title": "Forty Ways to Say Fix It", "blurb": "A novel in too many prompts."},
+  "titles": ["Fix the flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 typical chat titles
+  "genres": [{"name": "Debugging"}, {"name": "Writing"}, {"name": "Trip planning"}],  # 3-5 kinds of task, no percentages
+  "genre_surprise": "Renaming things",
+  "three_am": ["Can cats eat grapes", "Is it too late to learn piano"],  # the 3am vibe: 2-4 short questions, no times
+}
+```
+
+Rules for the quick edition:
+
+- **No numbers anywhere:** no hours, counts, money, percentages, times or dates. Any text with a digit in it is dropped.
+- The same tone, privacy rules and sensitive-topics list as step 3.
+- If you know too little about them, say so in one line and suggest waiting for the export instead.
+
+Make the link in the same code cell as `llm` (define `llm` first; `<style>` is the name from step 1, `glow` for Glow;
+2026 is the current year):
+
+```python
+import base64, json, re, zlib
+def quick_link(llm, year=2026, look="glow"):
+    keep = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book", "roast", "toast")
+    def nod(v):
+        if isinstance(v, str): return None if re.search(r"\d", v) else v
+        if isinstance(v, list): return [x for x in (nod(x) for x in v) if x not in (None, {}, [])]
+        if isinstance(v, dict): return {k: y for k, y in ((k, nod(x)) for k, x in v.items() if k not in ("share", "time", "n")) if y not in (None, {}, [])}
+        return None
+    l = {k: nod(llm[k]) for k in keep if k in llm}; l = {k: v for k, v in l.items() if v not in (None, {}, [])}
+    raw = json.dumps({"v": 1, "q": 1, "s": {"year": year}, "l": l}, ensure_ascii=False, separators=(",", ":")).encode()
+    c = zlib.compressobj(9, zlib.DEFLATED, -15); q = "?look=" + look if look != "glow" else ""
+    return "https://agents-wrapped.vercel.app/" + q + "#v1." + base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode().rstrip("=")
+print(quick_link(llm, 2026, "<style>"))
+```
+
+Reply as in step 5, with two changes: line 2 becomes "Your Wrapped lives only in this link. Nothing was uploaded.",
+and say it's the quick edition, and that they can send the same prompt with their export
+zip later for the full stats (ChatGPT: https://chatgpt.com/settings/data-controls → Export data; Claude.ai:
+https://claude.ai/new#settings/data-privacy-controls → Export data). There is no `my-agents-wrapped.json` to offer.
