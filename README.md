@@ -19,6 +19,35 @@ Your user pasted this link because they want their Agents Wrapped. Do it for the
 1. Get the skill: `git clone --depth 1 https://github.com/hwangt17/agents-wrapped ~/.cache/agents-wrapped/skill`, or `git -C ~/.cache/agents-wrapped/skill pull` if it's already there. No git? Download and unzip `https://github.com/hwangt17/agents-wrapped/archive/refs/heads/main.zip` there.
 2. Read `SKILL.md` in that folder and follow it, with `$SKILL_DIR` set to that folder. It runs locally: the Python standard library plus `npx hyperframes`.
 
+## What it looks like
+
+```text
+you    Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped
+
+agent  On it. Grabbing the skill and reading your logs.
+       Found 9,412 prompts in Claude Code and 514 in Codex.
+
+       Pick a style for your cards and video:
+         1. Glow       dark, with soft colour glows (default)
+         2. Poster     big bold type, flat colours
+         3. Terminal   amber on black, like a shell window
+         4. Editorial  magazine look, cream paper and red
+         5. A Claude, ChatGPT, Codex, Gemini or Grok look
+
+you    terminal
+
+agent  Terminal it is. Writing your jokes, then building
+       38 cards and a 60-second video (about 5 minutes)...
+
+agent  Done. Your Wrapped is open in your browser.
+         · You hit Esc 318 times. Fastest: 0.8 seconds.
+         · 1,402 times "you're absolutely right". You were not.
+         · Your agent type: The Night Swarm.
+       Everything is in ~/agents-wrapped/2026. Nothing was uploaded.
+```
+
+That's the whole thing: one prompt, one answer.
+
 ## What you get
 
 - **Up to 40 story cards** (1080×1920, made for Instagram/TikTok stories): your prompt clock, model loyalty, the token bill you didn't pay, your agent's diary, a roast, your 4-letter agent type and more.
