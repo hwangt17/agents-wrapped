@@ -25,16 +25,16 @@ Once code runs and the zip is there, ask once, as a short numbered list:
 **Which style?**
 
 1. **Glow** (default): dark, with soft colour glows
-2. **Poster**: big bold type, flat colours
-3. **Terminal**: amber on black, like a shell window
-4. **Editorial**: magazine look, cream paper and red
-5. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
-6. **Recap**: a year-end video recap: red and pastel, big condensed caps, oval titles
+2. **Recap**: a year-end video recap: red and pastel, big condensed caps, oval titles
+3. **Poster**: big bold type, flat colours
+4. **Terminal**: amber on black, like a shell window
+5. **Editorial**: magazine look, cream paper and red
+6. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
 
 **And which city's time are you on?** (so the 3am cards are really 3am)
 
-Map the style to its name: Glow `glow`, Poster `poster`, Terminal `term`, Editorial `edit`, Claude `b-claude`,
-ChatGPT `b-chatgpt`, Codex `b-codex`, Gemini `b-gemini`, Grok `b-grok`, Recap `recap`. Answers in their own words ("dark", "like a
+Map the style to its name: Glow `glow`, Recap `recap`, Poster `poster`, Terminal `term`, Editorial `edit`, Claude `b-claude`,
+ChatGPT `b-chatgpt`, Codex `b-codex`, Gemini `b-gemini`, Grok `b-grok`. Answers in their own words ("dark", "like a
 magazine"): pick the closest. No answer or "you pick": `glow`.
 Turn the city into an IANA time zone (`America/New_York`, `Europe/Paris`, `Asia/Tokyo`); no answer: `UTC`.
 The year is the current year unless they ask for another.

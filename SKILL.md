@@ -21,11 +21,11 @@ The user should only have to type one prompt and answer one question (the style)
 **Then ask one question, right after their first prompt: which style?** This is the only question you ask. Use your multiple-choice tool if you have one, otherwise a short numbered list. Show the picture of all styles if you can: https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/docs/demo/styles.png
 
 1. **Glow** (default): dark, with soft colour glows
-2. **Poster**: big bold type, flat colours
-3. **Terminal**: amber on black, like a shell window
-4. **Editorial**: magazine look, cream paper and red
-5. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
-6. **Recap**: a year-end video recap: red and pastel, big condensed caps, oval titles
+2. **Recap**: a year-end video recap: red and pastel, big condensed caps, oval titles
+3. **Poster**: big bold type, flat colours
+4. **Terminal**: amber on black, like a shell window
+5. **Editorial**: magazine look, cream paper and red
+6. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
 
 They can also answer in their own words ("dark", "like a magazine"); pick the closest. If they don't answer or say "you pick", use Glow. Map the answer to `--look` in step 4. If you can run commands in the background, start step 2 before asking, so no time is lost while they decide.
 
@@ -91,9 +91,8 @@ python3 "$SKILL_DIR/scripts/build.py" --stats ~/agents-wrapped/data/stats.json -
 
 Add `--look <name>` for the style they picked in step 1 (Glow needs no flag):
 - default: glow
-- Poster → `poster`, Terminal → `term`, Editorial → `edit`
+- Recap → `recap`, Poster → `poster`, Terminal → `term`, Editorial → `edit`
 - Claude → `b-claude`, ChatGPT → `b-chatgpt`, Codex → `b-codex`, Gemini → `b-gemini`, Grok → `b-grok`
-- Recap → `recap`
 
 Add `--no-video` for cards only. The first run downloads the songs, memes, GIFs and fonts (links in `media/manifest.json`) and takes a few minutes.
 
