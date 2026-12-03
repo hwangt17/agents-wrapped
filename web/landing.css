@@ -70,6 +70,8 @@ body.landing > .glow{display:none}
 .lp-play-pill svg{width:clamp(13px,6.4cqw,18px);height:clamp(13px,6.4cqw,18px)}
 @keyframes lpPulse{0%{box-shadow:0 14px 34px -8px rgba(0,0,0,.55),0 0 0 0 rgba(212,242,106,.6)}70%,100%{box-shadow:0 14px 34px -8px rgba(0,0,0,.55),0 0 0 18px rgba(212,242,106,0)}}
 .lp-sub{margin:0 22px 22px;max-width:30ch;font:500 18px/1.35 var(--t);color:rgba(255,255,255,.9);text-wrap:balance}
+.lp-sub b{display:block;margin-bottom:6px;font:800 1.45em/1.05 var(--d);letter-spacing:-.02em;color:#fff}
+.lp-sub em{font-style:normal;font-weight:800;color:var(--acid)}
 .lp-act{display:flex;flex-direction:column;align-items:center;gap:16px}
 .lp-go{display:inline-flex;align-items:center;justify-content:center;height:60px;padding:0 36px;border-radius:999px;background:var(--acid);color:var(--brown)!important;
   font:800 21px/1 var(--d);letter-spacing:-.01em;text-decoration:none;box-shadow:5px 5px 0 var(--brown);transition:transform .15s var(--ease),box-shadow .15s var(--ease)}
@@ -170,7 +172,7 @@ body.landing > .glow{display:none}
 
 /* ---------- 5. privacy + the end ---------- */
 .lp-m5{background:var(--ink);padding:110px 20px 44px;text-align:center}
-.lp-bye{margin:0 auto 40px;max-width:13ch;font:800 clamp(42px,10.4vw,108px)/.9 var(--d);letter-spacing:-.04em;color:var(--fg);text-wrap:balance}
+.lp-bye{margin:0 auto 40px;max-width:15ch;font:800 clamp(42px,10.4vw,108px)/.9 var(--d);letter-spacing:-.04em;color:var(--fg);text-wrap:balance}
 .lp-gh{display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 28px;border-radius:999px;background:var(--fg);color:var(--ink)!important;font:700 17px/1 var(--t);text-decoration:none;
   transition:transform .2s var(--pop)}
 .lp-gh svg{width:20px;height:20px}
