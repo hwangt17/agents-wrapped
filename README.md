@@ -4,21 +4,19 @@
 
 Your hours with Claude Code and Codex, your 3am questions, how often you hit Esc, every "you're absolutely right": turned into story cards and a 60-second video with music, ready to post.
 
-## How to get yours
+## Get yours: nothing to install
 
-**1. Install it** (paste into your terminal):
+Paste this into **Claude Code** or **Codex**:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/install.sh | sh
+```
+Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped
 ```
 
-**2. Ask your agent** (Claude Code or Codex):
-
-> make my agents wrapped
-
-That's it. About 5 minutes later a page opens with your video and cards, each with Save, Share and Send.
+That's it. Your agent grabs the skill, reads your logs, writes the jokes and builds everything. About 5 minutes later a page opens with your video and cards, each with Save, Share and Send.
 
 You need [Node 22+](https://nodejs.org) and Python 3 on your computer; most Macs already have Python. If something's missing, your agent will tell you what to install.
+
+<sub>Want it saved for next time? Run `curl -fsSL https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/install.sh | sh` once, then just say "make my agents wrapped".</sub>
 
 ## What you get
 
@@ -44,6 +42,16 @@ Chat apps keep your history online, so download it first and tell your agent whe
 - **Claude Code only keeps full logs for 30 days** by default, so cards about tokens, models and tools cover those days. Prompts and times cover the whole year. For a full year next time, add `"cleanupPeriodDays": 400` to `~/.claude/settings.json`.
 - **Cards with no data are skipped**, never made up.
 - **Want a different style?** Ask for one of these: *poster*, *terminal*, *editorial*, or a *Claude*, *ChatGPT*, *Codex*, *Gemini* or *Grok* look.
+
+<details>
+<summary>For AI agents: how to run this from the link</summary>
+
+If your user pasted this repo's link and asked for their Agents Wrapped:
+
+1. Get the skill: `git clone --depth 1 https://github.com/hwangt17/agents-wrapped ~/.cache/agents-wrapped/skill`, or `git -C ~/.cache/agents-wrapped/skill pull` if it's already there. No git? Download and unzip `https://github.com/hwangt17/agents-wrapped/archive/refs/heads/main.zip` to the same place.
+2. Read `SKILL.md` in that folder and follow it, with `$SKILL_DIR` set to that folder. Everything runs locally; the scripts use only the Python standard library and `npx hyperframes`.
+
+</details>
 
 <details>
 <summary>Install by hand, or run without an agent</summary>
