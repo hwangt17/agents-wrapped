@@ -334,7 +334,7 @@ var CARDS = [
   ['trust', 'habits', 1, 'Trust meter'], ['patience', 'habits', 2, 'Patience'], ['esc', 'habits', 3, 'The Esc key'], ['ghost', 'habits', 4, 'Ghosted sessions'], ['paste', 'habits', 5, 'The paste reflex'], ['groundhog', 'habits', 6, 'Groundhog bug'], ['rage', 'habits', 2, 'Rage curve'], ['voice', 'habits', 3, 'Voice prompts'],
   ['cloud', 'words', 4, 'Your words'], ['hits', 'words', 5, 'Greatest hits'], ['receipts', 'words', 6, 'The little things'], ['lazy', 'words', 1, 'The laziness curve'], ['lang', 'words', 2, 'Language switch'],
   ['phrases', 'agent', 3, 'Its catchphrases'], ['caught', 'agent', 4, 'Caught it making things up'], ['diary', 'agent', 5, 'Your agent’s diary'],
-  ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your year in session titles'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
+  ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your session titles'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
   ['summary', 'end', 6, 'Your summary'], ['more', 'end', 3, 'Get the full stats']
 ];
 /* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats */
