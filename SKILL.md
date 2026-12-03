@@ -9,11 +9,16 @@ Everything runs on the user's computer. Their prompts never leave it. You, the a
 
 ## 1. Check what's here
 
-- `python3 --version` must be 3.9 or newer.
-- `node --version` must be 22 or newer, with `npx`. Node renders the card images and the video (HyperFrames downloads its own Chrome on first use). Without Node, say the cards and video need it, and offer the install line for their OS.
-- `ffmpeg` is optional. It makes the GIFs move in the video.
+The user should only have to type one prompt. Do the setup for them, and don't quiz them.
 
-Ask once, in one short question: do they have a ChatGPT or Claude.ai data export (a zip) to include? If yes, take the path. If not, go on without it. Claude Code and Codex logs are read automatically.
+- `python3 --version` must be 3.9 or newer.
+- `node --version` must be 22 or newer, with `npx`. Node renders the cards and the video (HyperFrames downloads its own Chrome the first time).
+  - If Node or Python is missing or too old, say so in one line and offer to install it: `brew install node` on macOS (or the nodejs.org installer if there's no Homebrew), `winget install OpenJS.NodeJS` on Windows, the distro package or nvm on Linux.
+  - Install only after they say yes, then carry on.
+  - If they say no, build with `--no-video`; the cards still need Node, so explain that.
+- `ffmpeg` is optional; it makes the GIFs move in the video. Don't install it unasked.
+
+Don't ask about ChatGPT or Claude.ai exports up front. Claude Code and Codex logs are read automatically. If the user already gave you an export zip, pass it in step 2. Otherwise mention it once at the very end (step 5).
 
 ## 2. Read the logs
 
@@ -84,5 +89,6 @@ Then tell the user:
 - where the folder is: `cards/` holds 1080×1920 PNGs, `video/` the MP4, and `index.html` the page
 - the three best cards in one line each
 - that nothing was uploaded anywhere
+- that if they also use ChatGPT or Claude.ai, they can export their data (ChatGPT: Settings → Data controls → Export; Claude.ai: Settings → Privacy → Export data) and send you the zip to add it
 
 Don't paste the stats into the chat.
