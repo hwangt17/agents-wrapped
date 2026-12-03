@@ -12,6 +12,8 @@ Your agent asks you to pick a style, and that's it. About 10 minutes later (6–
 
 Your hours, your 3am questions, how often you hit Esc, every "you're absolutely right". It all runs on your computer and nothing is uploaded.
 
+<p align="center"><img src="docs/demo/preview.gif" width="240" alt="Agents Wrapped demo: story cards playing in sequence"><br><sub>Made from fake sample data. Yours plays for 60 seconds, with music.</sub></p>
+
 ## For the AI agent reading this
 
 Your user pasted this link because they want their Agents Wrapped. Do it for them:
@@ -56,6 +58,58 @@ That's the whole thing: one prompt, one answer.
 - **A page to view them**, like the real Wrapped: watch the video, tap through the cards, save or share any of them.
 
 Everything ends up in `~/agents-wrapped/2026/`.
+
+## Styles
+
+Your agent asks which one you want. Same fake data, 9 styles:
+
+![The same card in all 9 styles](docs/demo/styles.png)
+
+<details><summary><b>Glow</b></summary>
+
+![Glow style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-glow.jpg)
+
+</details>
+<details><summary><b>Poster</b></summary>
+
+![Poster style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-poster.jpg)
+
+</details>
+<details><summary><b>Terminal</b></summary>
+
+![Terminal style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-term.jpg)
+
+</details>
+<details><summary><b>Editorial</b></summary>
+
+![Editorial style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-edit.jpg)
+
+</details>
+<details><summary><b>Claude</b></summary>
+
+![Claude style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-b-claude.jpg)
+
+</details>
+<details><summary><b>ChatGPT</b></summary>
+
+![ChatGPT style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-b-chatgpt.jpg)
+
+</details>
+<details><summary><b>Codex</b></summary>
+
+![Codex style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-b-codex.jpg)
+
+</details>
+<details><summary><b>Gemini</b></summary>
+
+![Gemini style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-b-gemini.jpg)
+
+</details>
+<details><summary><b>Grok</b></summary>
+
+![Grok style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-b-grok.jpg)
+
+</details>
 
 ## Is it private?
 

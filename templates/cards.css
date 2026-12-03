@@ -136,7 +136,7 @@
 [data-look="term"] .wc[data-pal="2"],[data-look="term"] .wc[data-pal="5"]{--c-acc:#7FE0FF;--c-acc2:#FFB000}
 [data-look="term"] .wc::before{content:"● ● ●   ~/" var(--aw-year,"") " — wrapped";position:absolute;top:0;left:0;right:0;padding:2.6cqw 4cqw;font:500 3cqw 'Geist Mono',monospace;color:#8A867C;background:#171815;border-bottom:.3cqw solid #2A2B27}
 [data-look="term"] .wc::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 .6cqw,rgba(255,255,255,.025) .6cqw 1.2cqw)}
-[data-look="term"] .wc .h::before{content:"$ ";color:var(--c-acc)}
+[data-look="term"] .wc .h::before{content:"> ";color:var(--c-acc)}
 [data-look="term"] .wc .big{font-size:21cqw}
 /* Editorial: off-white, big serif numbers, one red */
 [data-look="edit"] .wc{--c-bg:#F6F4EE;--c-fg:#111111;--c-acc:#E5322D;--c-acc2:#111111;--c-on:#FFFFFF;--c-panel:#EAE6DC;

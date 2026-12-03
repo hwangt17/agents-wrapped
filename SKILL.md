@@ -18,7 +18,7 @@ The user should only have to type one prompt and answer one question (the style)
   - If they say no, build with `--no-video`; the cards still need Node, so explain that.
 - `ffmpeg` is optional; it makes the GIFs move in the video. Don't install it unasked.
 
-**Then ask one question, right after their first prompt: which style?** This is the only question you ask. Use your multiple-choice tool if you have one, otherwise a short numbered list.
+**Then ask one question, right after their first prompt: which style?** This is the only question you ask. Use your multiple-choice tool if you have one, otherwise a short numbered list. If you can show images, show this picture of all 9 styles: https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/docs/demo/styles.png
 
 1. **Glow** (default): dark, with soft colour glows
 2. **Poster**: big bold type, flat colours
