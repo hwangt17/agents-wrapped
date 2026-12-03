@@ -20,7 +20,7 @@ import time
 import zlib
 
 # templates/cards.css styles; the page reads ?look= (web/app.js keeps the same list)
-LOOKS = ["glow", "poster", "term", "edit", "b-claude", "b-chatgpt", "b-codex", "b-gemini", "b-grok", "recap"]
+LOOKS = ["glow", "recap", "poster", "term", "edit", "b-claude", "b-chatgpt", "b-codex", "b-gemini", "b-grok"]
 BASE = "https://agents-wrapped.vercel.app/"
 
 # What chat data can't tell: Claude Code features, the agent army, the rig.

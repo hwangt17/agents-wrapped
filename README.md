@@ -68,6 +68,11 @@ Your agent asks which one you want, and you can switch on the page afterwards. T
 ![Glow style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-glow.jpg)
 
 </details>
+<details><summary><b>Recap</b></summary>
+
+![Recap style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-recap.jpg)
+
+</details>
 <details><summary><b>Poster</b></summary>
 
 ![Poster style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-poster.jpg)
@@ -108,11 +113,6 @@ Your agent asks which one you want, and you can switch on the page afterwards. T
 ![Grok style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-b-grok.jpg)
 
 </details>
-<details><summary><b>Recap</b></summary>
-
-![Recap style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-recap.jpg)
-
-</details>
 
 ## Is it private?
 
@@ -135,7 +135,7 @@ Chat apps keep your history online, so download it first and tell your agent whe
   - Ask for cards only (no video) and the build takes about 20 seconds.
   - ChatGPT and Claude.ai exports arrive by email. Claude.ai takes a few hours (up to 12); ChatGPT warns it can take a few days. Ask for them early.
 - **Cards with no data are skipped**, never made up.
-- **Styles:** Glow, Poster, Terminal, Editorial, Recap (a nod to a year-end video recap), or a Claude, ChatGPT, Codex, Gemini or Grok look. Your agent asks which one you want at the start.
+- **Styles:** Glow, Recap (a nod to a year-end video recap), Poster, Terminal, Editorial, or a Claude, ChatGPT, Codex, Gemini or Grok look. Your agent asks which one you want at the start.
 
 ## For the AI agent reading this
 
