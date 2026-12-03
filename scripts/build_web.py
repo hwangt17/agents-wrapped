@@ -61,19 +61,23 @@ def page(build):
     m = re.search(r'<script>\n(/\* The viewer\..*?)</script>\n?', h, re.S)
     viewer_js = m.group(1)
     h = h.replace(m.group(0), '')
+    # and its styles to viewer.css, so the page carries no inline <style> either
+    m = re.search(r'<style>\n?(.*?)</style>\n?', h, re.S)
+    viewer_css = m.group(1)
+    h = h.replace(m.group(0), '<link rel="stylesheet" href="viewer.css">\n')
     head = ('<meta name="description" content="Spotify Wrapped, but for your year with ChatGPT, Claude and other AI agents.">\n'
             '<meta name="referrer" content="no-referrer">\n'
             '<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
-            '<link rel="stylesheet" href="cards.css">\n<style>%s</style>\n<link rel="stylesheet" href="web.css">\n') % build.PAGE_CSS.strip()
+            '<link rel="stylesheet" href="cards.css">\n<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="web.css">\n')
     h = h.replace('</head>', head + '</head>', 1)
     h = h.replace('<body>', '<body class="landing">\n' + read(WEB, 'landing.html'), 1)
     tail = ('<script src="viewer.js"></script>\n<script src="vendor/html-to-image.js"></script>\n<script src="media.js"></script>\n'
             '<script src="cards.js"></script>\n<script src="live.js"></script>\n<script src="sound.js"></script>\n<script src="app.js"></script>\n')
     h = h.replace('</body>', tail + '</body>', 1)
     assert '__' not in h.replace('__proto__', ''), 'unfilled placeholder'
-    assert '<script>' not in h and 'video/' not in h, 'inline script or video link left in the page'
-    return h, viewer_js
+    assert '<script>' not in h and '<style' not in h and 'video/' not in h, 'inline script, style or video link left in the page'
+    return h, viewer_js, viewer_css
 
 
 SONG_CACHE = os.path.join(os.path.expanduser('~'), '.cache', 'agents-wrapped', 'web-songs.json')
@@ -149,11 +153,15 @@ def main():
     if os.path.isdir(out):
         shutil.rmtree(out)
     os.makedirs(os.path.join(out, 'vendor'))
-    html, viewer_js = page(build)
+    html, viewer_js, viewer_css = page(build)
     with open(os.path.join(out, 'index.html'), 'w', encoding='utf-8') as fh:
         fh.write(html)
     with open(os.path.join(out, 'viewer.js'), 'w', encoding='utf-8') as fh:
         fh.write('/* templates/viewer.html, the viewer script (moved out of the page for the CSP) */\n' + viewer_js)
+    with open(os.path.join(out, 'viewer.css'), 'w', encoding='utf-8') as fh:
+        fh.write('/* templates/viewer.html, the viewer styles (moved out of the page) */\n' + viewer_css)
+    with open(os.path.join(out, 'page.css'), 'w', encoding='utf-8') as fh:
+        fh.write('/* scripts/build.py PAGE_CSS: live cards on a page */\n' + build.PAGE_CSS.strip() + '\n')
     for src, dst in ((('templates', 'cards.js'), 'cards.js'), (('templates', 'cards.css'), 'cards.css'), (('templates', 'live.js'), 'live.js'),
                      (('web', 'app.js'), 'app.js'), (('web', 'sound.js'), 'sound.js'), (('web', 'web.css'), 'web.css'),
                      (('web', 'landing.css'), 'landing.css'), (('web', 'landing.js'), 'landing.js'),

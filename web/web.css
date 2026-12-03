@@ -1,5 +1,5 @@
 /* web edition: the landing page and live cards. The viewer's own styles come from templates/viewer.html. */
-body.landing header, body.landing main, body.landing footer{display:none}
+body.landing .vw{display:none}
 body.wrapped #landing{display:none}
 /* the landing page itself is styled by landing.css */
 #saveall{cursor:pointer}
