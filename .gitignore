@@ -12,3 +12,4 @@ stats.json
 !examples/sample-stats.json
 llm.json
 !examples/sample-llm.json
+!docs/demo/preview.gif
