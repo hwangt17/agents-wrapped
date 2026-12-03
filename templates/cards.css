@@ -47,13 +47,14 @@
 .wc .cal b{font:var(--c-hw) 4.4cqw/1.05 var(--c-hfont)}
 .wc .cal div:nth-child(3n+1){background:var(--c-acc);color:var(--c-on)}
 /* receipt */
-.wc .rcpt{background:#FBFAF6;color:#141414;font:500 3.5cqw/1.5 'Geist Mono',monospace;padding:5cqw 5cqw 7cqw;margin:1cqw -1cqw 0;flex:1;
+/* a column that may shrink, so the footer under it stays on the card: the barcode gives way first */
+.wc .rcpt{background:#FBFAF6;color:#141414;font:500 3.5cqw/1.5 'Geist Mono',monospace;padding:5cqw 5cqw 6cqw;margin:1cqw -1cqw 0;flex:1;min-height:0;display:flex;flex-direction:column;
   -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 3cqw) no-repeat,radial-gradient(2.2cqw at 50% 100%,transparent 98%,#000) bottom/5cqw 3.1cqw repeat-x;
   mask:linear-gradient(#000 0 0) top/100% calc(100% - 3cqw) no-repeat,radial-gradient(2.2cqw at 50% 100%,transparent 98%,#000) bottom/5cqw 3.1cqw repeat-x}
 .wc .rcpt .c{text-align:center}.wc .rcpt hr{border:0;border-top:.5cqw dashed #999;margin:2cqw 0}
 .wc .rcpt p{margin:0;display:flex;justify-content:space-between;gap:2cqw}
 .wc .rcpt .tot{font-weight:700;font-size:4.6cqw}
-.wc .rcpt .bc{height:9cqw;margin-top:3cqw;background:repeating-linear-gradient(90deg,#141414 0 .6cqw,transparent .6cqw 1.2cqw,#141414 1.2cqw 2.4cqw,transparent 2.4cqw 3cqw)}
+.wc .rcpt .bc{height:auto;flex:0 1 9cqw;min-height:3cqw;margin-top:3cqw;background:repeating-linear-gradient(90deg,#141414 0 .6cqw,transparent .6cqw 1.2cqw,#141414 1.2cqw 2.4cqw,transparent 2.4cqw 3cqw)}
 /* word cloud */
 .wc .cloud{display:flex;flex-wrap:wrap;align-items:baseline;gap:1cqw 3cqw;margin:2cqw 0;line-height:1}
 .wc .cloud span{font:var(--c-hw) calc(var(--s)*1cqw)/1 var(--c-hfont)}
