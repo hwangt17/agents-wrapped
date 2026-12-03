@@ -143,7 +143,7 @@ if P:
         for k, p in enumerate(ps):
             gap = ps[k + 1]["ts"] - p["ts"] if k + 1 < len(ps) else None; lr = sess[sid]["last_reply"]
             cr = min(max(0.0, gap), 600) if gap is not None else (min(max(0.0, lr - p["ts"]), 600) if lr else 0.0)
-            if cr > 0: iv.append((p["ts"], p["ts"] + cr))
+            if cr > 0: iv.append((p["ts"], min(p["ts"] + cr, end)))
             seg += cr
             if gap is None or gap > 1800:
                 if longest is None or seg > longest[0]: longest = (seg, s0)

@@ -152,7 +152,7 @@ class _Reader(object):
         self.task_types = {}
         self.user_skills = set()
         self.prompt_skills = set()  # lower-case names whose "/name ..." is a prompt (skills, custom commands)
-        self.seen_users = set()     # uuids of user lines already read (resumed sessions copy them)
+        self.seen_users = {}        # uuids of user lines already read (resumed sessions copy them) -> its turn
         self.history_sessions = set()
         self.last_words = 0
 
@@ -168,6 +168,8 @@ class _Reader(object):
         n = 0
         cmds = 0
         pseudo = {}
+        mine = []           # this file's prompts: commands are told apart once project commands are known
+        proj_paths = set()
         for o in common.iter_jsonl(path):
             ts = parse_ts(o.get("timestamp"))
             if not self.in_year(ts):
@@ -197,13 +199,12 @@ class _Reader(object):
                     else:
                         n_paste += 1
             n_img += len(re.findall(r"\[Image #\d+\]", text))
-            cmd = common.is_bare_command(text) or self.is_command_line(text)
-            if cmd:
-                cmds += 1
-            src["prompts"].append({
-                "ts": ts, "text": text, "session": sid, "project": proj,
-                "pasted": n_paste, "images": n_img, "cmd": cmd,
-            })
+            if isinstance(proj_path, str) and proj_path:
+                proj_paths.add(proj_path)
+            rec = {"ts": ts, "text": text, "session": sid, "project": proj,
+                   "pasted": n_paste, "images": n_img, "cmd": False}
+            src["prompts"].append(rec)
+            mine.append(rec)
             self.history_sessions.add(sid)
             n += 1
             low = text.strip().lower()
@@ -224,6 +225,19 @@ class _Reader(object):
                         src["skill_first"][name] = ts
             if proj_path and re.search(r"[/\\](?:\.claude[/\\])?worktrees[/\\]", proj_path):
                 mark_feature(src, "Worktrees", ts)
+        # a project's own commands and skills ("/deploy staging") are prompts too
+        for pp in proj_paths:
+            pdir = os.path.join(pp, ".claude")
+            if not os.path.isdir(pdir):
+                continue
+            for f in glob.glob(os.path.join(pdir, "commands", "**", "*.md"), recursive=True):
+                self.prompt_skills.add(os.path.splitext(os.path.basename(f))[0].lower())
+            for f in glob.glob(os.path.join(pdir, "skills", "*", "SKILL.md")):
+                self.prompt_skills.add(os.path.basename(os.path.dirname(f)).lower())
+        for rec in mine:
+            rec["cmd"] = bool(common.is_bare_command(rec["text"]) or self.is_command_line(rec["text"]))
+            if rec["cmd"]:
+                cmds += 1
         src["coverage"]["history_prompts"] = n
         src["coverage"]["commands"] = cmds
         return n
@@ -497,12 +511,16 @@ class _Reader(object):
                 # a resumed session copies the earlier turns: read each user line once
                 uid = o.get("uuid")
                 dup = False
+                hu = None
                 if uid:
                     hu = hash(uid)
                     if hu in self.seen_users:
                         dup = True
+                        first = self.seen_users[hu]
+                        if first is not None:
+                            first["solo"] = False   # its session was resumed, so it went on
                     else:
-                        self.seen_users.add(hu)
+                        self.seen_users[hu] = None
                 if o.get("turnOrigin") == "scheduled":
                     mark_feature(src, "Runs while you sleep", ts)
                 _org = o.get("origin")
@@ -565,6 +583,8 @@ class _Reader(object):
                 n_human += 1
                 if not dup:
                     turns.append(cur)
+                    if hu is not None:
+                        self.seen_users[hu] = cur
                 # a copied turn still moves the reading position (waits and Esc timing), uncounted
                 cur_open = True
                 last_human = ts

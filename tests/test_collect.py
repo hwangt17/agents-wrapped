@@ -250,11 +250,63 @@ class EdgeCasesTest(unittest.TestCase):
     def test_resumed_session_and_ghosted(self):
         s = self.collect("cc")
         cc = s["sources"]["claude_code"]
-        self.assertEqual(cc["transcript_turns"], 10)           # 8 + 1 new in the resumed file + 1
+        self.assertEqual(cc["transcript_turns"], 12)           # 8 + 1 new in the resumed file + 1 + 1 + 1 new
         self.assertEqual(s["esc"]["count"], 1)                 # the copied interrupt isn't counted again
-        # 10 replies: 1 cut off, 1 the only reply of a one-prompt session; the resumed session's
-        # one new turn and the long session's last reply are not ghosted
-        self.assertEqual(s["wasted"], {"kept": 80, "interrupted": 10, "ghosted": 10, "cost": 20})
+        # 12 replies: 1 cut off, 1 the only reply of a one-prompt session; the resumed session's
+        # one new turn and the long session's last reply are not ghosted, and neither is the one-prompt
+        # session 6666… that 7777… resumed later (read first, so it must be un-ghosted afterwards)
+        self.assertEqual(s["wasted"], {"kept": 83, "interrupted": 9, "ghosted": 8, "cost": 20})
+
+    def test_project_commands_are_prompts(self):
+        # "/deploy staging" is a command of the project itself (<project>/.claude/commands), so it's a prompt
+        import shutil
+        home = tempfile.mkdtemp()
+        try:
+            proj = os.path.join(home, "work", "shop")
+            os.makedirs(os.path.join(proj, ".claude", "commands"))
+            with open(os.path.join(proj, ".claude", "commands", "deploy.md"), "w") as fh:
+                fh.write("Deploy $ARGUMENTS\n")
+            os.makedirs(os.path.join(home, ".claude"))
+            with open(os.path.join(home, ".claude", "history.jsonl"), "w") as fh:
+                for i, t in enumerate(["/deploy staging", "/model opus", "add a footer"]):
+                    fh.write(json.dumps({"display": t, "pastedContents": {}, "timestamp": 1775120400000 + i * 60000,
+                                         "project": proj, "sessionId": "h1"}) + "\n")
+            with tempfile.TemporaryDirectory() as out:
+                s, d = run_collect(home, out)
+            self.assertEqual(s["sources"]["claude_code"]["commands"], 1)      # only /model opus
+            self.assertIn("/deploy staging", [p["text"] for p in d["earliest_prompts"]])
+        finally:
+            shutil.rmtree(home)
+
+    def test_hours_stop_at_year_end(self):
+        # a prompt two minutes before New Year covers two minutes of this year, none of next January
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        old_tz = os.environ.get("TZ")
+        os.environ["TZ"] = "UTC"
+        import time
+        time.tzset()
+        try:
+            from collect import common, metrics
+            import calendar
+            start, end = calendar.timegm((2026, 1, 1, 0, 0, 0)), calendar.timegm((2027, 1, 1, 0, 0, 0))
+            src = common.new_source("claude_code", "Claude Code")
+            for ts in (end - 120 - 300, end - 120):
+                src["prompts"].append({"ts": ts, "text": "go on", "session": "s1", "project": None,
+                                       "pasted": 0, "images": 0, "cmd": False})
+            src["sessions"]["s1"] = {"first": end - 420, "last": end - 120, "active": 300, "spans": [],
+                                     "prompts": 2, "title": None, "project": None,
+                                     "last_turn": (end - 120, end + 480)}
+            ht = metrics.Builder([src], 2026, start, end, end - 1, None, []).human_time()
+            self.assertEqual(ht["total"], 420)                  # 5 min to the next prompt + 2 min to midnight
+            self.assertEqual(ht["by_month"][0], 0)
+            self.assertEqual(ht["by_month"][11], 420)
+        finally:
+            sys.path.pop(0)
+            if old_tz is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old_tz
+            time.tzset()
 
     def test_default_year(self):
         import datetime

@@ -339,7 +339,8 @@ class Builder(object):
                     if lt and lt[1] is not None and abs(lt[0] - p["ts"]) <= 10:
                         credit = min(max(0.0, lt[1] - p["ts"]), HUMAN_CAP)
                 if credit > 0:
-                    spans.append((p["ts"], p["ts"] + credit))
+                    # inside the year only: a prompt at 23:58 on 31 Dec adds nothing to next January
+                    spans.append((p["ts"], min(p["ts"] + credit, self.end) if self.end else p["ts"] + credit))
                 seg += credit
                 if gap is None or gap > SPLIT_GAP:
                     if longest is None or seg > longest[0]:
