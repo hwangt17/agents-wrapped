@@ -43,6 +43,13 @@ s t d ll re ve m o y let need want see now new file files not
 BUG_RX = re.compile(r"\b(?:error|errors|bug|bugs|broken|break(?:s|ing)?|fail(?:s|ed|ing|ure)?|"
                     r"crash(?:es|ed|ing)?|not working|doesn'?t work|isn'?t working|wrong|issue)\b|"
                     r"에러|오류|버그|안\s?돼|안\s?되|실패|깨[지졌]", re.I)
+# everyday words that ride along in bug reports but never name a bug
+BUG_PLAIN = frozenset("""
+check sure please thanks thank okay fine good great work works working worked help still again same just
+really think know look looks looking make sure maybe also every always never something anything thing things
+should could would doesn't isn't wasn't won't can't didn't happen happens happened right wrong correct actually
+now here there what why how when where which fix fixed fixing try tried trying
+""".split())
 STUCK_RX = re.compile(r"\b(?:still|again|same (?:issue|error|problem)|keeps?)\b|여전히|또\s|아직", re.I)
 PLEASE_RX = re.compile(r"\b(?:please|pls|plz)\b|제발|부탁", re.I)
 WTF_RX = re.compile(r"\bwtf\b|what the f|\bffs\b", re.I)
@@ -161,7 +168,7 @@ def paste_kind(p):
 def family(model):
     m = (model or "").lower()
     for key, name in (("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"),
-                      ("fable", "Fable"), ("mythos", "Mythos"), ("gemini", "Gemini")):
+                      ("fable", "Fable"), ("mythos", "Mythos"), ("gemini", "Gemini"), ("grok", "Grok")):
         if key in m:
             return name
     if re.match(r"^(?:gpt|o\d|codex|chatgpt|text-davinci)", m):
@@ -480,10 +487,14 @@ class Builder(object):
         other = sum(v for k, v in fam.items() if k not in dict(top))
         rows = top + ([("others", other)] if other else [])
         sh = _shares([v for _, v in rows])
-        sw = sorted(t for s in self.sources for t in s["switches"])
+        sw = sorted(x if isinstance(x, tuple) else (x, None) for s in self.sources for x in s["switches"])
+        night = [m for t, m in sw if 0 <= _lt(t).tm_hour < 6]
+        # The model family most switched TO after midnight, so the card can name who you cheated with.
+        to = Counter(family(m) for m in night if m and m != "<synthetic>").most_common(1)
         return {"top": [{"name": k, "share": p} for (k, _), p in zip(rows, sh) if p > 0],
                 "switches": len(sw),
-                "switches_after_midnight": sum(1 for t in sw if 0 <= _lt(t).tm_hour < 6)}
+                "switches_after_midnight": len(night),
+                "after_midnight_to": to[0][0] if to and to[0][0] != "others" else None}
 
     def parallel(self):
         evs = []
@@ -682,8 +693,12 @@ class Builder(object):
         sample = {}
         n = 0
         oldest = None
+        # Gemini app chats are rebuilt from time gaps, so a "one-message chat" there means nothing.
+        clustered = set(k for _, k, v in self.sessions if v.get("clustered"))
+        if self.by_session and all(sid in clustered for sid in self.by_session):
+            return None
         for sid, ps in self.by_session.items():
-            if len(ps) == 1:
+            if len(ps) == 1 and sid not in clustered:
                 n += 1
                 if oldest is None or ps[0]["ts"] < oldest:
                     oldest = ps[0]["ts"]
@@ -775,13 +790,16 @@ class Builder(object):
         c = Counter()
         early = [0, 0]
         late = [0, 0]
+        wtf = [0, 0]                      # wtf before 23:00 (from 6am), wtf from 23:00 to 6am
         for p in self.text_prompts:
             t = p["text"]
             pl = bool(PLEASE_RX.search(t))
             if pl:
                 c["please"] += 1
+            h = _lt(p["ts"]).tm_hour
             if WTF_RX.search(t):
                 c["wtf"] += 1
+                wtf[0 if 6 <= h < 23 else 1] += 1
             if NO_RX.search(t):
                 c["no"] += 1
             if PERFECT_RX.search(t):
@@ -793,15 +811,17 @@ class Builder(object):
                 up = sum(1 for ch in letters if ch.isupper())
                 if up >= 0.7 * len(letters):
                     c["all_caps"] += 1
-            h = _lt(p["ts"]).tm_hour
             bucket = early if 6 <= h < 23 else late
             bucket[0] += 1
             bucket[1] += 1 if pl else 0
         pb = None
         if early[0] >= 20 and late[0] >= 20:
             pb = (early[1] / float(early[0])) > (late[1] / float(late[0]))
+        # "mostly after 11pm" needs a real majority of real wtfs, not the please split
+        wa = (wtf[1] > wtf[0]) if sum(wtf) >= 5 else None
         return {"please": c["please"], "wtf": c["wtf"], "no": c["no"], "perfect": c["perfect"],
-                "thats_wrong": c["thats_wrong"], "all_caps": c["all_caps"], "please_before_23": pb}
+                "thats_wrong": c["thats_wrong"], "all_caps": c["all_caps"], "please_before_23": pb,
+                "wtf_after_23": wa}
 
     def k_lazy(self):
         if not self.text_prompts:
@@ -994,7 +1014,8 @@ class Builder(object):
         return {"kind": PLACE_KINDS[top]}
 
     def k_sources(self):
-        out = {"claude_code": None, "codex": None, "chatgpt_export": None, "claude_export": None}
+        out = {"claude_code": None, "codex": None, "chatgpt_export": None, "claude_export": None,
+               "gemini_cli": None, "cursor": None, "gemini_export": None, "grok_export": None}
         for s in self.sources:
             cov = s["coverage"]
             d = {"prompts": sum(1 for p in s["prompts"] if not p.get("cmd")),
@@ -1012,8 +1033,10 @@ class Builder(object):
                           "compactions", "accounts_seen", "unreadable_files"):
                     if k in cov:
                         d[k] = cov[k]
-            elif s["key"] == "codex":
-                for k in ("sessions_interactive", "exec_runs", "subagent_threads", "unpriced_models"):
+            elif s["key"] in ("codex", "gemini_cli", "cursor"):
+                for k in ("sessions_interactive", "exec_runs", "subagent_threads", "unpriced_models",
+                          "session_files", "sessions_main", "subagent_sessions", "databases",
+                          "composers", "ai_lines"):
                     if k in cov:
                         d[k] = cov[k]
                 if cov.get("oldest_session_ts"):
@@ -1127,25 +1150,31 @@ class Builder(object):
                 sample.setdefault(k, p["text"])
         repeated = [{"text": S(sample[k]), "n": v} for k, v in c.most_common(40) if v >= 2]
 
-        # Repeated-bug candidates: content words that keep showing up in
-        # bug-flavoured prompts on different days.
+        # Repeated-bug candidates: terms that keep showing up in bug-flavoured
+        # prompts on different days, and mostly in those (so "check" or "sure",
+        # which are everywhere, never qualify). Single words need 5+ letters.
         days_by_term = defaultdict(set)
+        all_days = defaultdict(set)
         samples_by_term = defaultdict(list)
         for p in tp:
-            if not BUG_RX.search(p["text"]):
-                continue
             words = [w.strip("'") for w in WORD_RX.findall(URLISH.sub(" ", p["text"]).lower())]
-            words = [w for w in words if len(w) >= 3 and w not in STOPWORDS and not BUG_RX.search(w)]
-            terms = set(words) | set(a + " " + b for a, b in zip(words, words[1:]))
+            words = [w for w in words if len(w) >= 3 and w not in STOPWORDS and w not in BUG_PLAIN
+                     and not BUG_RX.search(w)]
+            terms = set(w for w in words if len(w) >= 5 or not w.isascii()) | set(a + " " + b for a, b in zip(words, words[1:]))
             d = _date(p["ts"])
+            bug = bool(BUG_RX.search(p["text"]))
             for t in terms:
-                days_by_term[t].add(d)
-                if len(samples_by_term[t]) < 3:
-                    samples_by_term[t].append(S(p["text"]))
+                all_days[t].add(d)
+                if bug:
+                    days_by_term[t].add(d)
+                    if len(samples_by_term[t]) < 3:
+                        samples_by_term[t].append(S(p["text"]))
         bugs = []
         for t, ds in sorted(days_by_term.items(), key=lambda kv: (-len(kv[1]), kv[0])):
             if len(ds) < 3:
                 break
+            if len(ds) < 0.5 * len(all_days[t]):
+                continue
             ds = sorted(ds)
             bugs.append({"term": S(t, 40), "days": len(ds),
                          "months": [MONTHS[int(d[5:7]) - 1] for d in ds],

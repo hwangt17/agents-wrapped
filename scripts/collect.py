@@ -3,7 +3,9 @@
 
 Usage:
   python3 scripts/collect.py --out <dir> [--year 2026]
-      [--chatgpt <zip-or-folder>] [--claude-export <zip-or-folder>] [--home <path>]
+      [--chatgpt <zip-or-folder>] [--claude-export <zip-or-folder>]
+      [--gemini-export <Takeout zip, folder or MyActivity.json>] [--grok-export <zip-or-folder>]
+      [--home <path>]
 
 Standard library only. Reads local files, never the network. See
 docs/STATS.md for the data contract.
@@ -13,13 +15,44 @@ import argparse
 import datetime
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 
 sys.dont_write_bytecode = True  # keep the skill folder clean
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from collect import chatgpt_export, claude_code, claude_export, codex, metrics  # noqa: E402
+from collect import (chatgpt_export, claude_code, claude_export, codex, cursor, gemini_cli,  # noqa: E402
+                     gemini_export, grok_export, metrics)
+
+# Judgement fields the agent always writes; with these filled, any card still missing has no data.
+PROBE_LLM = {"genres": [{"name": "x", "share": 100}], "genre_surprise": "x", "diary": ["x", "x", "x"],
+             "eras": [{"months": "Jan", "name": "x"}] * 3, "titles": ["x"] * 4, "book": {"title": "x", "blurb": "x"},
+             "roast": "x", "toast": "x", "type_name": "x", "place_why": "x", "skill_card": {"title": "x", "move": "x"}}
+SKIP_JS = r"""
+const AW = require(process.argv[1]); const fs = require('fs');
+const S = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), L = JSON.parse(process.argv[3]);
+if (Array.isArray(S.words)) L.words = S.words;  /* the agent writes a vetted copy */
+const made = new Set(AW.build(S, L, {}).map(c => c.k));
+console.log(JSON.stringify(AW.CARDS.filter(c => !made.has(c[0])).map(c => c[3])));
+"""
+
+
+def skipped_cards(stats_path):
+    """Titles of the cards the build will skip for lack of data, from templates/cards.js itself
+    (null keys, zero counts, one language only...). None if Node isn't installed."""
+    node = shutil.which("node")
+    if not node:
+        return None
+    js = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates", "cards.js")
+    try:
+        r = subprocess.run([node, "-e", SKIP_JS, js, stats_path, json.dumps(PROBE_LLM)],
+                           capture_output=True, text=True, timeout=60)
+        return json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
 
 # Agent tools whose config folder marks them as installed (for rig.harnesses).
 HARNESS_DIRS = [
@@ -67,6 +100,8 @@ def main(argv=None):
     ap.add_argument("--year", type=int, default=datetime.date.today().year)
     ap.add_argument("--chatgpt", help="ChatGPT export zip or folder")
     ap.add_argument("--claude-export", help="Claude.ai export zip or folder")
+    ap.add_argument("--gemini-export", help="Gemini app Takeout zip, folder or MyActivity.json (My Activity → Gemini Apps, JSON)")
+    ap.add_argument("--grok-export", help="Grok data export zip, folder or prod-grok-backend.json")
     ap.add_argument("--home", help="home folder to read (default: yours)")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
@@ -92,12 +127,22 @@ def main(argv=None):
 
     run("claude_code", claude_code.collect, home, start, end, errors)
     run("codex", codex.collect, home, start, end, args.year)
+    run("gemini_cli", gemini_cli.collect, home, start, end)
+    run("cursor", cursor.collect, home, start, end)
     if args.chatgpt:
         if run("chatgpt_export", chatgpt_export.collect, args.chatgpt, start, end, home) is None:
             errors.append("chatgpt export: no conversations.json found")
     if args.claude_export:
         if run("claude_export", claude_export.collect, args.claude_export, start, end, home) is None:
             errors.append("claude export: no conversations.json found")
+    if args.gemini_export:
+        n_err = len(errors)
+        if run("gemini_export", gemini_export.collect, args.gemini_export, start, end, home) is None \
+                and len(errors) == n_err:
+            errors.append("gemini export: no Gemini Apps activity (MyActivity.json) found")
+    if args.grok_export:
+        if run("grok_export", grok_export.collect, args.grok_export, start, end, home) is None:
+            errors.append("grok export: no prod-grok-backend.json found")
 
     stats, digest = metrics.build(sources, args.year, start, end, now, home_user,
                                   detect_harnesses(home))
@@ -130,6 +175,9 @@ def main(argv=None):
                                                             d.get("sessions", 0), extra))
         nk = null_keys(stats)
         print("  null keys: %s" % (", ".join(nk) if nk else "none"))
+        sk = skipped_cards(os.path.join(args.out, "stats.json"))
+        if sk is not None:
+            print("  cards skipped for lack of data (%d): %s" % (len(sk), "; ".join(sk) if sk else "none"))
         for e in errors:
             print("  warning: %s" % e)
         print("  wrote %s and %s" % (os.path.join(args.out, "stats.json"),

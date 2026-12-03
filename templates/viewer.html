@@ -7,14 +7,14 @@
 <meta name="color-scheme" content="dark">
 <style>
 @font-face{font-family:Geist;src:url(assets/geist.woff2) format("woff2");font-weight:400 800}
-@font-face{font-family:Bricolage;src:url(assets/bricolage.woff2) format("woff2");font-weight:500 800}
+@font-face{font-family:"Bricolage Grotesque";src:url(assets/bricolage.woff2) format("woff2");font-weight:500 800}
 :root{--bg:#0B0A10;--fg:#F1EEF7;--mut:#A9A3B8;--line:rgba(255,255,255,.12);--acc:#D4F26A;--panel:rgba(255,255,255,.06)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer}
 .glow{position:fixed;inset:-20% -10% auto;height:70vh;background:radial-gradient(40% 50% at 30% 40%,rgba(182,166,255,.28),transparent 70%),radial-gradient(35% 45% at 70% 30%,rgba(61,245,160,.18),transparent 70%);filter:blur(30px);pointer-events:none;z-index:0}
 header{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:28px 20px 8px;display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-h1{margin:0;font:800 clamp(34px,6vw,56px)/1 Bricolage,Geist,sans-serif;letter-spacing:-.02em}
+h1{margin:0;font:800 clamp(34px,6vw,56px)/1 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.02em}
 h1 em{font-style:normal;color:var(--acc)}
 .sub{margin:8px 0 0;color:var(--mut)}
 .tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
@@ -25,8 +25,8 @@ main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:16px 20p
 /* watch + story share the 9:16 frame */
 .stagewrap{display:grid;grid-template-columns:minmax(0,auto) 280px;gap:32px;justify-content:center;align-items:center}
 .frame{position:relative;height:min(78vh,820px);aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px var(--line)}
-.frame video,.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.side h2{margin:0 0 6px;font:700 22px/1.2 Bricolage,Geist,sans-serif}
+.frame video,.frame img,.frame .live{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.side h2{margin:0 0 6px;font:700 22px/1.2 "Bricolage Grotesque",Geist,sans-serif}
 .side p{margin:0 0 18px;color:var(--mut);font-size:14px}
 .acts{display:grid;gap:10px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:600;text-decoration:none;color:var(--fg)}
@@ -56,7 +56,20 @@ main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:16px 20p
 .tile .mini :hover{border-color:rgba(255,255,255,.35)}
 .allbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;color:var(--mut)}
 footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mut);font-size:12.5px}
+/* styles row + live cards (templates/live.js) */
+.looks{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+.looks.off{display:none}
+.looks button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13.5px;font-weight:600;color:var(--mut)}
+.looks button:hover{border-color:rgba(255,255,255,.35);color:var(--fg)}
+.looks button[aria-checked="true"]{background:var(--fg);color:var(--bg);border-color:transparent}
+.frame .live{overflow:hidden}
+.lv{position:absolute;left:0;top:0;width:360px;height:640px;transform-origin:0 0}
+.lvbox{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#aw-export{position:fixed;left:-10000px;top:0;width:360px;height:640px;overflow:hidden;pointer-events:none}
+.vnote{margin:14px 0 0;font-size:13px;color:var(--mut)}
 @media (max-width:760px){
+ .looks{flex-wrap:nowrap;overflow-x:auto;margin:0 -20px 14px;padding:0 20px;scrollbar-width:none}
+ .looks button{flex:none}
  .stagewrap{grid-template-columns:1fr;gap:18px}
  .frame{height:auto;width:min(100%,420px);margin:0 auto}
  .side{text-align:center}.acts{grid-template-columns:1fr 1fr 1fr}.acts .btn{padding:0 10px;font-size:14px}
@@ -69,7 +82,7 @@ footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px
 <body>
 <div class="glow" aria-hidden="true"></div>
 <header>
-  <div><h1>Your __YEAR__, <em>wrapped.</em></h1><p class="sub" id="meta"></p></div>
+  <div><h1>Your <span id="yr">__YEAR__</span>, <em>wrapped.</em></h1><p class="sub" id="meta"></p></div>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-v="watch">Watch</button>
     <button role="tab" aria-selected="false" data-v="story">Story</button>
@@ -77,6 +90,7 @@ footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px
   </div>
 </header>
 <main>
+  <div class="looks" id="looks" role="radiogroup" aria-label="Card style" hidden></div>
   <section class="view" id="v-watch">
     <div class="stagewrap">
       <div class="frame"><video id="vid" src="video/__VIDEO__" poster="cards/01-cover.png" controls playsinline preload="metadata"></video></div>
@@ -88,6 +102,7 @@ footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px
           <button class="btn" data-share="video">ICON_SHARE Share</button>
           <button class="btn" data-send="video">ICON_SEND Send</button>
         </div>
+        <p class="vnote">Want the video in another style? Ask your agent: “make my wrapped video in &lt;style&gt;”.</p>
       </div>
     </div>
   </section>
@@ -96,7 +111,7 @@ footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px
       <div>
         <div class="frame" id="sframe">
           <div class="prog" id="prog"></div>
-          <img id="simg" alt="">
+          <img id="simg" alt=""><div id="slive" class="live" hidden></div>
           <button class="tap l" aria-label="Previous card"></button><button class="tap r" aria-label="Next card"></button>
           <button class="pause" id="spause" aria-label="Pause">ICON_PAUSE</button>
         </div>
@@ -114,65 +129,93 @@ footer{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 20px
     </div>
   </section>
   <section class="view" id="v-all" hidden>
-    <div class="allbar"><span id="allcount"></span><a class="btn" style="height:40px" href="__ZIP__" download>ICON_SAVE Save all cards (.zip)</a></div>
+    <div class="allbar"><span id="allcount"></span><a class="btn" style="height:40px" id="saveall" href="__ZIP__" download>ICON_SAVE Save all cards (.zip)</a></div>
     <div class="grid" id="grid"></div>
   </section>
 </main>
-<footer>Made with Agents Wrapped, an unofficial fan project. Stats come from your own logs on this computer; nothing was uploaded.</footer>
+<footer id="foot">Made with Agents Wrapped, an unofficial fan project. Stats come from your own logs on this computer; nothing was uploaded.</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!--aw:libs-->
 <script>
-var CARDS=__CARDS__, META=__META__, HAS_VIDEO=__HASVIDEO__;
-if(!HAS_VIDEO){document.querySelector('.tabs [data-v=watch]').remove();var vw=document.getElementById('v-watch');vw.parentNode.removeChild(vw);}
+/* The viewer. Cards are PNG files next to this page (cards/), or live cards drawn by templates/live.js, which
+   passes hooks: O = {cards: [{f, k, t}], meta, video, year, prefix, zip, footer, noHash,
+   looks: [[id, name]], look() -> id, setLook(id), live(card) -> bool, mount(el, card), thumb(card) -> html,
+   painted(gridEl), file(card, name) -> Promise<File>, saveAll(toast, fetchPng),
+   optional: onCard(index, card), onPause(paused), onView(view), onEnd() (the web edition's music follows these)} */
+function awViewer(O){
+var CARDS=O.cards, META=O.meta||'', HAS_VIDEO=!!O.video, VIDEO=O.video||'', YEAR=String(O.year||''), PREFIX=O.prefix||'agents-wrapped';
+if(!HAS_VIDEO&&document.querySelector('.tabs [data-v=watch]')){document.querySelector('.tabs [data-v=watch]').remove();var vw=document.getElementById('v-watch');vw.parentNode.removeChild(vw);}
 var $=function(id){return document.getElementById(id)};
-$('meta').textContent=META;
+$('meta').textContent=META;$('yr').textContent=YEAR;document.title='Your '+YEAR+', wrapped';
+if(O.footer)$('foot').textContent=O.footer;
+if(O.saveAll){$('saveall').removeAttribute('href');$('saveall').removeAttribute('download');$('saveall').setAttribute('role','button');$('saveall').onclick=function(e){e.preventDefault();O.saveAll(toast,function(c){return getFile({url:src(c),name:PREFIX+'-'+c.f,type:'image/png'});});};}
 function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2200);}
 function src(c){return 'cards/'+c.f;}
+function isLive(c){return !!(O.live&&O.live(c));}
+function lookNow(){return O.look?O.look():'';}
+// ---- styles
+if(O.looks&&O.setLook){var lk=$('looks');lk.hidden=false;
+ lk.innerHTML=O.looks.map(function(x){return '<button type="button" role="radio" data-look="'+x[0]+'">'+x[1]+'</button>';}).join('');
+ var mark=function(){Array.prototype.forEach.call(lk.children,function(b){b.setAttribute('aria-checked',b.dataset.look===lookNow())});};mark();
+ lk.addEventListener('click',function(e){var b=e.target.closest('[data-look]');if(!b||b.dataset.look===lookNow())return;O.setLook(b.dataset.look);mark();paintGrid();go(cur);});}
 // ---- tabs
 var cur=0,timer=null,paused=false,t0=0,DUR=5000;
 document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){show(b.dataset.v)}});
 function show(v){document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.v===v)});
  ['watch','story','all'].forEach(function(x){if($('v-'+x))$('v-'+x).hidden=x!==v});
- if(v!=='watch'&&$('vid'))$('vid').pause(); if(v==='story'){go(cur)}else stop(); history.replaceState(null,'','#'+v);}
+ if($('looks'))$('looks').classList.toggle('off',v==='watch');
+ if(v!=='watch'&&$('vid'))$('vid').pause(); if(v==='story'){go(cur)}else stop(); if(!O.noHash)history.replaceState(null,'','#'+v); if(O.onView)O.onView(v);}
 // ---- story
 $('prog').innerHTML=CARDS.map(function(){return '<i><b></b></i>'}).join('');
 function stop(){cancelAnimationFrame(timer);timer=null;}
-function go(i){cur=(i+CARDS.length)%CARDS.length;var c=CARDS[cur];$('simg').src=src(c);$('simg').alt=c.t;$('stitle').textContent=c.t;$('scount').textContent=(cur+1)+' of '+CARDS.length;
+function go(i){cur=(i+CARDS.length)%CARDS.length;var c=CARDS[cur],lv=isLive(c);$('simg').hidden=lv;$('slive').hidden=!lv;
+ if(lv)O.mount($('slive'),c);else{$('slive').innerHTML='';$('simg').src=src(c);$('simg').alt=c.t;}$('stitle').textContent=c.t;$('scount').textContent=(cur+1)+' of '+CARDS.length;if(O.onCard)O.onCard(cur,c);
  var bars=$('prog').children;for(var j=0;j<bars.length;j++){bars[j].className=j<cur?'done':'';bars[j].firstChild.style.width=j<cur?'100%':'0';}
- var n=new Image();n.src=src(CARDS[(cur+1)%CARDS.length]);warm('cur');t0=performance.now();stop();if(!paused)tick();}
-function tick(){timer=requestAnimationFrame(function(now){var p=Math.min(1,(now-t0)/DUR);$('prog').children[cur].firstChild.style.width=(p*100)+'%';if(p>=1){if(cur<CARDS.length-1)go(cur+1);else stop();}else tick();});}
+ var nx=CARDS[(cur+1)%CARDS.length];if(!isLive(nx)){var n=new Image();n.src=src(nx);}warm('cur');t0=performance.now();stop();if(!paused)tick();}
+function tick(){timer=requestAnimationFrame(function(now){var p=Math.min(1,(now-t0)/DUR);$('prog').children[cur].firstChild.style.width=(p*100)+'%';if(p>=1){if(cur<CARDS.length-1)go(cur+1);else{stop();if(O.onEnd)O.onEnd();}}else tick();});}
 document.querySelector('.tap.l').onclick=function(){go(cur-1)};document.querySelector('.tap.r').onclick=function(){go(cur+1)};
-$('spause').onclick=function(){paused=!paused;this.innerHTML=paused?'ICON_PLAY':'ICON_PAUSE';this.setAttribute('aria-label',paused?'Play':'Pause');if(paused){stop()}else{var w=parseFloat($('prog').children[cur].firstChild.style.width)||0;t0=performance.now()-w/100*DUR;tick();}};
-document.addEventListener('keydown',function(e){if($('v-story').hidden)return;if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key===' '){e.preventDefault();$('spause').click();}});
+$('spause').onclick=function(){paused=!paused;this.innerHTML=paused?'ICON_PLAY':'ICON_PAUSE';this.setAttribute('aria-label',paused?'Play':'Pause');if(O.onPause)O.onPause(paused);if(paused){stop()}else{var w=parseFloat($('prog').children[cur].firstChild.style.width)||0;t0=performance.now()-w/100*DUR;tick();}};
+document.addEventListener('keydown',function(e){if(!$('v-story')||$('v-story').hidden)return;if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key===' '){e.preventDefault();$('spause').click();}});
 if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)DUR=8000;
 // ---- grid
 $('allcount').textContent=CARDS.length+' cards · 1080 × 1920 PNG, ready for Stories';
-$('grid').innerHTML=CARDS.map(function(c,i){return '<div class="tile"><button class="th" data-open="'+i+'" aria-label="Open '+c.t.replace(/"/g,'&quot;')+'"><img src="'+src(c)+'" alt="" loading="lazy"></button><div class="nm">'+c.t+'</div><div class="mini"><a href="'+src(c)+'" download="__PREFIX__-'+c.f+'">Save</a><button data-share="'+i+'">Share</button><button data-send="'+i+'">Send</button></div></div>';}).join('');
+function paintGrid(){$('grid').innerHTML=CARDS.map(function(c,i){var th=isLive(c)?O.thumb(c):'<img src="'+src(c)+'" alt="" loading="lazy">',sv=O.file?'<button data-save="'+i+'">Save</button>':'<a href="'+src(c)+'" download="'+PREFIX+'-'+c.f+'">Save</a>';
+ return '<div class="tile"><button class="th" data-open="'+i+'" aria-label="Open '+c.t.replace(/"/g,'&quot;')+'">'+th+'</button><div class="nm">'+c.t+'</div><div class="mini">'+sv+'<button data-share="'+i+'">Share</button><button data-send="'+i+'">Send</button></div></div>';}).join('');
+ if(O.painted)O.painted($('grid'));}
+paintGrid();
 $('grid').addEventListener('pointerover',function(e){var t=e.target.closest('.tile');if(t){var b=t.querySelector('[data-share]');if(b)warm(b.dataset.share);}});
 $('grid').addEventListener('focusin',function(e){var b=e.target.closest('.tile')&&e.target.closest('.tile').querySelector('[data-share]');if(b)warm(b.dataset.share);});
 $('grid').addEventListener('click',function(e){var b=e.target.closest('[data-open]');if(b){cur=+b.dataset.open;show('story');}});
 // ---- save / share / send
-function item(which){if(which==='video')return {url:'video/__VIDEO__',name:'__VIDEO__',type:'video/mp4',t:'My __YEAR__, wrapped'};
- var c=CARDS[which==='cur'?cur:+which];return {url:src(c),name:'__PREFIX__-'+c.f,type:'image/png',t:c.t};}
-function save(it){var a=document.createElement('a');a.href=it.url;a.download=it.name;document.body.appendChild(a);a.click();a.remove();toast('Saved '+it.name);}
+function item(which){if(which==='video')return {url:'video/'+VIDEO,name:VIDEO,type:'video/mp4',t:'My '+YEAR+', wrapped'};
+ var c=CARDS[which==='cur'?cur:+which],lv=isLive(c);return {url:lv?null:src(c),card:c,name:PREFIX+'-'+(lv?lookNow()+'-':'')+c.f,type:'image/png',t:c.t};}
+function download(url,name){var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}
+function save(it){if(!it.url){getFile(it).then(function(f){var u=URL.createObjectURL(f);download(u,it.name);setTimeout(function(){URL.revokeObjectURL(u)},4000);toast('Saved '+it.name);}).catch(function(e){if(window.console)console.warn('save failed:',e);toast('Could not make that image. Try again.');});return;}
+ download(it.url,it.name);toast('Saved '+it.name);}
 var FC={};
-function getFile(it){if(!FC[it.url])FC[it.url]=fetch(it.url).then(function(r){if(!r.ok)throw new Error('fetch '+r.status);return r.blob()}).then(function(b){var f=new File([b],it.name,{type:it.type});FC[it.url].file=f;return f;});FC[it.url].catch(function(){delete FC[it.url]});return FC[it.url];}
+function getFile(it){var key=it.url||('live:'+it.name);if(!FC[key])FC[key]=(it.url?fetch(it.url).then(function(r){if(!r.ok)throw new Error('fetch '+r.status);return r.blob()}).then(function(b){return new File([b],it.name,{type:it.type})}):O.file(it.card,it.name)).then(function(f){FC[key].file=f;return f;});FC[key].catch(function(){delete FC[key]});return FC[key];}
 function warm(which){try{getFile(item(which))}catch(e){}}
 function share(it,msg){
  var p=getFile(it),ready=p.file;
  /* call share() inside the tap itself when the file is already loaded (Safari needs that) */
  (ready?Promise.resolve(ready):p).then(function(f){
-   if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f],title:'My __YEAR__, wrapped',text:msg});
+   if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f],title:'My '+YEAR+', wrapped',text:msg});
    if(it.type==='image/png'&&navigator.clipboard&&window.ClipboardItem)return navigator.clipboard.write([new ClipboardItem({'image/png':f})]).then(function(){toast('Image copied. Paste it anywhere.')});
    throw 0;
  }).catch(function(e){if(e&&e.name==='AbortError')return;if(window.console)console.warn('share failed:',e);save(it);toast('Saved. Attach it to your post.');});}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-share],[data-send],[data-save]');if(!b)return;
  if(b.dataset.save){save(item(b.dataset.save));return;}
- if(b.dataset.share){share(item(b.dataset.share),'My __YEAR__ with AI agents, wrapped.');return;}
+ if(b.dataset.share){share(item(b.dataset.share),'My '+YEAR+' with AI agents, wrapped.');return;}
  var it=item(b.dataset.send);
  if(navigator.share){share(it,'Look what my AI year looked like.');return;}
- save(it);location.href='mailto:?subject='+encodeURIComponent('My __YEAR__, wrapped')+'&body='+encodeURIComponent('Look what my AI year looked like. The file "'+it.name+'" just saved to your Downloads; attach it here.');});
+ save(it);location.href='mailto:?subject='+encodeURIComponent('My '+YEAR+', wrapped')+'&body='+encodeURIComponent('Look what my AI year looked like. The file "'+it.name+'" just saved to your Downloads; attach it here.');});
 if(HAS_VIDEO)setTimeout(function(){warm('video')},1500);
-var first=(location.hash||'').slice(1).replace(/[^a-z]/g,'');if(['watch','story','all'].indexOf(first)<0||(!HAS_VIDEO&&first==='watch'))first=HAS_VIDEO?'watch':'story';show(first);
+var first=O.noHash?'':(location.hash||'').slice(1).replace(/[^a-z]/g,'');if(['watch','story','all'].indexOf(first)<0||(!HAS_VIDEO&&first==='watch'))first=HAS_VIDEO?'watch':'story';show(first);
+return {show:show,go:go};
+}
+/*aw:start*/(function(){var O={cards:__CARDS__,meta:__META__,video:__HASVIDEO__?'__VIDEO__':'',year:'__YEAR__',prefix:'__PREFIX__',zip:'__ZIP__'};
+var D=window.AW_LOCAL;if(D&&window.AWLive&&window.htmlToImage){try{if(AWLive.start(null,{built:D.cards,fontCSS:D.fontCSS,look:D.look,pngLook:D.look,pngs:O.cards,meta:O.meta,video:O.video,year:O.year,prefix:O.prefix,zip:O.zip}))return;}catch(e){if(window.console)console.warn('live cards:',e);}}
+awViewer(O);})();/*aw:end*/
 </script>
 </body>
 </html>

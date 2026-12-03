@@ -1,0 +1,189 @@
+/* Agents Wrapped, web edition: landing-page behaviour (web/landing.html).
+   - the picker ("Where do you talk to AI?"): buttons that show one path; never touches the URL hash,
+     because app.js reloads the page on every hashchange
+   - copy buttons (app.js owns #aw-copy; the rest use data-lp-copy)
+   - live cards: the example year drawn with cards.js into every [data-card] slot, and the hero deck playing through it
+   - opening the example in place (AWApp.example in app.js) so a tap can start the music; plain links otherwise */
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+var onLanding = function () { return document.body.className === 'landing'; };
+
+function say(t) { var l = $('lp-live'); if (l) { l.textContent = ''; setTimeout(function () { l.textContent = t; }, 30); } }
+
+/* ---------- copy ---------- */
+function done(btn) {
+  btn.classList.add('is-done'); btn.textContent = 'Copied'; say('Copied to the clipboard');
+  clearTimeout(btn.lpT); btn.lpT = setTimeout(function () { btn.classList.remove('is-done'); btn.textContent = 'Copy'; }, 1800);
+}
+function selectText(el) { var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+$$('[data-lp-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var src = $(b.getAttribute('data-lp-copy')); if (!src) return;
+    var t = src.textContent.replace(/\s+/g, ' ').trim();
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { done(b); })
+      .catch(function () { selectText(src); say('Selected. Press Ctrl+C or Cmd+C to copy.'); });
+  });
+});
+/* #aw-copy is wired by app.js, which only swaps its text: mirror that into the done style */
+var awc = $('aw-copy');
+if (awc && window.MutationObserver) new MutationObserver(function () {
+  var on = awc.textContent === 'Copied';
+  if (on !== awc.classList.contains('is-done')) { awc.classList.toggle('is-done', on); if (on) say('Copied to the clipboard'); }
+}).observe(awc, { childList: true, characterData: true, subtree: true });
+
+/* ---------- scroll links, without touching the hash ---------- */
+function scrollToEl(el) {
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  if (el.focus) el.focus({ preventScroll: true });
+}
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('a[data-lp-scroll]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  var el = $(a.getAttribute('href').slice(1)); if (!el) return;
+  e.preventDefault(); scrollToEl(el);
+});
+
+/* ---------- the picker ---------- */
+var picks = $$('.lp-pick');
+function pick(id, focusPath) {
+  picks.forEach(function (b) {
+    var on = b.getAttribute('data-path') === id;
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    var p = $(b.getAttribute('aria-controls')); if (p) p.hidden = !on;
+  });
+  var path = $('lp-path-' + id);
+  if (path && focusPath) path.focus({ preventScroll: true });
+}
+picks.forEach(function (b) {
+  b.addEventListener('click', function () {
+    var id = b.getAttribute('data-path');
+    if (b.getAttribute('aria-pressed') === 'true') return;
+    pick(id);
+    var path = $('lp-path-' + id);
+    /* on a phone the path opens below the fold: bring its first line up */
+    if (path && path.getBoundingClientRect().top > innerHeight * 0.72) path.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  });
+});
+$$('[data-lp-go]').forEach(function (b) {
+  b.addEventListener('click', function () { pick(b.getAttribute('data-lp-go'), true); });
+});
+/* "Make yours" in the viewer links to ./?pick=1: land on the picker, then tidy the URL */
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (!q.has('pick')) return;
+  q.delete('pick');
+  try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) { /* file:// */ }
+  var go = function () { if (onLanding() && $('lp-pick')) scrollToEl($('lp-pick')); };
+  if (document.readyState === 'complete') setTimeout(go, 60); else addEventListener('load', function () { setTimeout(go, 60); });
+})();
+
+/* ---------- open the example in place (keeps the tap, so the music may start) ---------- */
+function openExample(o) {
+  if (!window.AWApp || !window.AWApp.example) return false;
+  window.AWApp.example(o);
+  return true;
+}
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('a[data-lp-open]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  if (openExample({ card: a.getAttribute('data-card') || '', look: a.getAttribute('data-look') || '', sound: true })) e.preventDefault();
+});
+var playBtn = $('lp-play');
+if (playBtn) playBtn.addEventListener('click', function () {
+  if (!openExample({ sound: true })) location.href = '#example';
+});
+
+/* ---------- live cards ---------- */
+var CARDS = {}, ready = null;
+function mount(slot, key, look, animate) {
+  var c = CARDS[key]; if (!c) return false;
+  var lv = document.createElement('div');
+  lv.className = 'lp-lv';
+  var gal = document.createElement('div');
+  gal.className = 'gal'; gal.setAttribute('data-look', look || 'glow');
+  gal.style.setProperty('--aw-year', '"' + CARDS._year + '"');
+  gal.innerHTML = '<div class="awc">' + c.html + '</div>';
+  lv.appendChild(gal);
+  var wc = gal.querySelector('.wc');
+  if (wc) {
+    Array.prototype.forEach.call(wc.children, function (ch, i) { ch.style.setProperty('--i', i); });
+    if (animate && !reduce) wc.classList.add('go');
+  }
+  Array.prototype.slice.call(slot.children).forEach(function (ch) { if (ch.tagName === 'IMG' || ch.classList.contains('lp-lv')) ch.remove(); });
+  slot.insertBefore(lv, slot.firstChild);
+  fit(slot);
+  return true;
+}
+function fit(slot) {
+  var lv = slot.querySelector('.lp-lv'); if (!lv) return;
+  var w = slot.clientWidth; if (w) lv.style.transform = 'scale(' + (w / 360) + ')';
+}
+var ro = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { fit(e.target); }); }) : null;
+
+function loadCards() {
+  if (ready) return ready;
+  ready = fetch('sample.json').then(function (r) { return r.json(); }).then(function (p) {
+    if (!window.AgentsWrapped || !window.AWLive) throw new Error('cards.js not loaded');
+    var S = window.AWLive.expandHeat(p.s || {});
+    var list = window.AgentsWrapped.build(S, p.l || {}, { media: window.AWLive.manifestMedia(window.AW_MEDIA), quick: !!p.q });
+    list.forEach(function (c) { CARDS[c.k] = c; });
+    CARDS._year = /^\d{4}$/.test(String(S.year)) ? String(S.year) : '';
+    return list;
+  });
+  return ready;
+}
+
+/* the hero deck: the example story, playing silently with its own progress bars */
+var DECK = ['cover', 'hours', '3am', 'models', 'army', 'esc', 'phrases', 'roast', 'summary'], deckAt = 0, deckT = null;
+function deckStep() {
+  var deck = $('lp-deck'), prog = $('lp-prog'); if (!deck || !prog) return;
+  var bars = prog.children;
+  for (var j = 0; j < bars.length; j++) bars[j].className = j < deckAt ? 'done' : '';
+  mount(deck, DECK[deckAt], 'glow', true);
+  if (reduce) return;
+  void bars[deckAt].offsetWidth; bars[deckAt].className = 'on';
+  clearTimeout(deckT);
+  deckT = setTimeout(function () {
+    if (!onLanding()) return;
+    deckAt = (deckAt + 1) % DECK.length; deckStep();
+  }, 3400);
+}
+function startDeck() {
+  var prog = $('lp-prog'); if (!prog) return;
+  DECK = DECK.filter(function (k) { return CARDS[k]; });
+  if (!DECK.length) return;
+  prog.innerHTML = DECK.map(function () { return '<i><b></b></i>'; }).join('');
+  deckStep();
+  /* pause the deck while the hero is off screen */
+  if (window.IntersectionObserver && !reduce) new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) { clearTimeout(deckT); deckT = null; var on = prog.querySelector('.on'); if (on) on.className = ''; }
+      else if (!deckT && onLanding()) deckStep();
+    });
+  }).observe($('lp-deck'));
+}
+
+function drawAll() {
+  $$('#landing [data-card]').forEach(function (slot) {
+    if (slot.id === 'lp-deck') return;
+    var draw = function () { if (mount(slot, slot.getAttribute('data-card'), slot.getAttribute('data-look') || 'glow', false) && ro) ro.observe(slot); };
+    /* off-screen slots draw when they come near, so the first screen stays quick */
+    if (window.IntersectionObserver) {
+      var io = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); draw(); } }, { rootMargin: '600px' });
+      io.observe(slot);
+    } else draw();
+  });
+  if (ro && $('lp-deck')) ro.observe($('lp-deck'));
+}
+
+function boot() {
+  var h = location.hash || '';
+  if (!onLanding() || h === '#example' || h.indexOf('#v1.') === 0) return;
+  loadCards().then(function () { drawAll(); startDeck(); }).catch(function (e) { console.warn('landing cards:', e); });
+}
+/* app.js decides landing or viewer on DOMContentLoaded; this file is deferred, so run after it */
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 0); }); else setTimeout(boot, 0);
+})();

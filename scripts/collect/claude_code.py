@@ -345,7 +345,7 @@ class _Reader(object):
             if main and state is not None:
                 prev = state.get("model")
                 if prev and model and prev != model:
-                    src["switches"].append(ts)
+                    src["switches"].append((ts, model))
                 if model:
                     state["model"] = model
         if isinstance(content, list):

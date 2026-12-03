@@ -481,7 +481,17 @@ trap "kill $PID" EXIT; wait $PID
 '''
 
 
-def write_output(out, S, cards, names, year, video_name, reel_info, media):
+def viewer_html(rep):
+    """templates/viewer.html with its icons and placeholders filled (also used by scripts/build_web.py)."""
+    h = open(os.path.join(TPL, 'viewer.html'), encoding='utf-8').read()
+    for k, v in ICONS.items():
+        h = h.replace('ICON_' + k, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + v + '</svg>')
+    for k, v in rep.items():
+        h = h.replace(k, v)
+    return h
+
+
+def write_output(out, S, cards, names, year, video_name, reel_info, media, look='glow'):
     prefix = 'agents-wrapped-%s' % year
     os.makedirs(os.path.join(out, 'assets'), exist_ok=True)
     L = [{'f': n, 'k': c['k'], 't': c['t']} for n, c in zip(names, cards)]
@@ -511,15 +521,22 @@ def write_output(out, S, cards, names, year, video_name, reel_info, media):
         '%d cards' % len(names) + (' and a %d-second reel' % secs if reel_info else '')] if x)
     songs = len(media['songs'])
     reeltext = ('%d seconds, %d cards%s. The same core cards for everyone, so you can compare.' % (secs, len(reel_info['order']), ', %s songs' % ['no', 'one', 'two', 'three', 'four'][min(songs, 4)] if songs else '')) if reel_info else ''
-    h = open(os.path.join(TPL, 'viewer.html')).read()
-    for k, v in ICONS.items():
-        h = h.replace('ICON_' + k, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + v + '</svg>')
     rep = {'__CARDS__': json.dumps(L, ensure_ascii=False).replace('</', '<\\/'), '__META__': json.dumps(meta, ensure_ascii=False),
            '__HASVIDEO__': 'true' if video_name else 'false', '__VIDEO__': video_name or '', '__ZIP__': zname,
            '__PREFIX__': prefix, '__YEAR__': html.escape(str(year)), '__REELTEXT__': html.escape(reeltext)}
-    for k, v in rep.items():
-        h = h.replace(k, v)
-    open(os.path.join(out, 'index.html'), 'w').write(h)
+    # live cards on the page, so the style chips work: the finished card HTML (no stats), its media and fonts,
+    # templates/live.js and the vendored PNG maker. The PNGs in cards/ stay the build style and the offline copy.
+    M, _, lfcss, _, _ = install_assets(media, out, False)
+    for src, dst in (((TPL, 'cards.css'), 'cards.css'), ((TPL, 'live.js'), 'live.js'),
+                     ((ROOT, 'web', 'vendor', 'html-to-image.js'), 'html-to-image.js'),
+                     ((ROOT, 'web', 'vendor', 'html-to-image.LICENSE'), 'html-to-image.LICENSE')):
+        shutil.copy2(os.path.join(*src), os.path.join(out, 'assets', dst))
+    with open(os.path.join(out, 'assets', 'data.js'), 'w', encoding='utf-8') as fh:
+        fh.write('window.AW_LOCAL=' + json.dumps({'look': look, 'fontCSS': lfcss, 'cards': [{'k': c['k'], 't': c['t'], 'html': c['html']} for c in cards]},
+                                                 ensure_ascii=False).replace('</', '<\\/') + ';\n')
+    rep['<!--aw:libs-->'] = ('<link rel="stylesheet" href="assets/cards.css">\n<style>%s</style>\n<script src="assets/html-to-image.js"></script>\n'
+                             '<script src="assets/live.js"></script>\n<script src="assets/data.js"></script>' % PAGE_CSS.strip())
+    open(os.path.join(out, 'index.html'), 'w').write(viewer_html(rep))
     p = os.path.join(out, 'Open Agents Wrapped.command')
     open(p, 'w').write(COMMAND)
     os.chmod(p, 0o755)
@@ -587,7 +604,7 @@ def main():
         if hf(npx, ['render', '--quality', 'looks', '--output', os.path.join(out, 'video', video_name), '.'], vproj, 'render', fatal=False) is None:
             log('no video this time%s; the cards and the page are still made' % ('' if ffmpeg else ' (HyperFrames needs FFmpeg to render video: install it and run again)'))
             video_name, reel_info = None, None
-    write_output(out, S, cards, names, year, video_name, reel_info, media)
+    write_output(out, S, cards, names, year, video_name, reel_info, media, a.look)
     log('done in %.0f s: %s' % (time.time() - t0, out))
     log('stage page:', os.path.join(sproj, 'stage.html'))
     if not a.no_video:

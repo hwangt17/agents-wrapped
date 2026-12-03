@@ -18,7 +18,7 @@ The user should only have to type one prompt and answer one question (the style)
   - If they say no, build with `--no-video`; the cards still need Node, so explain that.
 - `ffmpeg` is optional; it makes the GIFs move in the video. Don't install it unasked.
 
-**Then ask one question, right after their first prompt: which style?** This is the only question you ask. Use your multiple-choice tool if you have one, otherwise a short numbered list. If you can show images, show this picture of all 9 styles: https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/docs/demo/styles.png
+**Then ask one question, right after their first prompt: which style?** This is the only question you ask. Use your multiple-choice tool if you have one, otherwise a short numbered list. Show the picture of all styles if you can: https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/docs/demo/styles.png
 
 1. **Glow** (default): dark, with soft colour glows
 2. **Poster**: big bold type, flat colours
@@ -36,7 +36,7 @@ Don't ask about ChatGPT or Claude.ai exports up front. Claude Code and Codex log
 python3 "$SKILL_DIR/scripts/collect.py" --out ~/agents-wrapped/data [--chatgpt <zip>] [--claude-export <zip>]
 ```
 
-`$SKILL_DIR` is the folder this file is in. This writes `stats.json` (counts) and `digest.json` (redacted prompt samples, for you only). Tell the user in one line how many prompts it found per tool and which cards will be skipped for lack of data.
+`$SKILL_DIR` is the folder this file is in. This writes `stats.json` (counts) and `digest.json` (redacted prompt samples, for you only). Tell the user in one line how many prompts it found per tool and which cards will be skipped for lack of data: the script prints that list as `cards skipped for lack of data`, so use it as is.
 
 ## 3. Write the funny parts: `llm.json`
 
@@ -45,7 +45,7 @@ Read `~/agents-wrapped/data/digest.json` and `stats.json`. Then write `~/agents-
 The judgement parts:
 - `genres` (top five, with `share`) and `genre_surprise`
 - `three_am`: the four 3am questions, `{time, text}`
-- `groundhog`: `{bug, times, months}`, the bug fixed the most times
+- `groundhog`: `{bug, times, months}`, the bug fixed the most times. Fill it only from `digest.json` `repeated_bug_candidates`: a real repeated bug, with `times` = its `days` count and its months. If that list is empty or nothing in it is clearly one bug, leave `groundhog` out and the card is skipped. Never invent a count.
 - `diary`: four entries from the agent's point of view
 - `eras`: six, `{months, name}`
 - `titles`: ten session titles
@@ -54,27 +54,29 @@ The judgement parts:
 
 Privacy overrides. Cards print project names, prompts and titles only through your overrides; fill `first`, `projects` and the snippet overrides every time.
 - `first`: `{text, project}`. The first prompt of the year, paraphrased, and a public alias for its project. No paths, no company or client names.
-- `projects`: `{"<real project name>": "<public alias>"}` for every project in `stats.json` `projects`. Make the aliases fun and vague ("the forever project", "your config shrine"). Never a company or client name, never the real name. Without it the card says "project 1", "project 2".
+- `projects`: `{"<real project name>": "<public alias>"}` for every project in `stats.json` `projects`. This is the ONE exception to the no-names rule: real project names may appear only as the keys of `projects`, never in a value or in any other field. Make the aliases fun and vague ("the forever project", "your config shrine"). Never a company or client name, never the real name. Without it the card says "project 1", "project 2".
 - Snippets from `stats.json`, rewritten so they're safe to show:
-  - `ghost_text`: the one-word session opener (`ghost.top`)
+  - `ghost_text`: a short paraphrase of the session opener (`ghost.top`)
   - `esc_after`: what they typed after pressing Esc (`esc.after`)
   - `hits`: `[{text, n}]`, the top three repeated prompts (`hits.top`), and `hits_shortest` (`hits.shortest`)
   - `caught`: `[{text, n}]`, how they called out made-up answers (`caught.top`)
   - `priciest`: the most expensive prompt, paraphrased (`receipt.priciest.text`)
   - `voice_sample` (`voice.sample`) and `lang_sample` (`lang.sample_secondary`)
-  - `words` `[{w, n}]` and `phrases` `[{text, n}]`: only if a word or phrase in `stats.json` is a name
+  - `words` `[{w, n}]`: always write it. Copy `stats.json` `words`, minus any name, company, place, project or anything on the sensitive list below; keep each `n`. Without it the words card shows only a few fixed habit words.
+  - `phrases` `[{text, n}]`: only if a phrase in `stats.json` is a name
   - Keep each `n` from `stats.json`.
 - Without an override, the card shows the raw snippet only if it passes a strict filter, and otherwise hides it.
 
 Headlines (`heads`, at most 6 words each): `heads.rage` and `heads.lazy`.
 
-`lines`: one punchline per card, 12 words or fewer. The keys are `first`, `hours`, `clock`, `3am`, `genres`, `projects`, `rig`, `models`, `level`, `limits`, `wasted`, `trust`, `patience`, `esc`, `ghost`, `paste`, `groundhog`, `rage`, `voice`, `cloud`, `hits`, `lazy`, `phrases`, `caught`, `type` and `place`. The clock card highlights the busiest hour in `clock.hourly`, so name that hour in `lines.clock`, not `clock.peak.hour`. The place card shows a photo for `place.kind`. Four of them show as big headlines, so keep those to 6 words or fewer: `wasted`, `paste`, `groundhog` and `place` (the place's name, like "A 2am kitchen with one light on").
+`lines`: one punchline per card, 12 words or fewer. The keys are `first`, `hours`, `clock`, `3am`, `genres` (not shown when `genre_surprise` is set), `projects`, `rig`, `models`, `level`, `limits`, `wasted`, `trust`, `patience`, `esc`, `ghost`, `paste`, `groundhog`, `rage`, `voice`, `cloud`, `hits`, `lazy`, `phrases`, `caught`, `type` and `place`. The clock card highlights the busiest hour in `clock.hourly`, so name that hour in `lines.clock`, not `clock.peak.hour`. The place card shows a photo for `place.kind`. Four of them show as big headlines, so keep those to 6 words or fewer: `wasted`, `paste`, `groundhog` and `place` (the place's name, like "A 2am kitchen with one light on").
 
 Tone: spicy, dry and specific, like a friend who read their logs. Uncomfortable-funny is the goal; never cruel about the person, their body, their job or other people. Every joke must rest on a real number or snippet from the files. Never invent stats.
 
 Privacy:
 - Quote at most 60 characters.
 - Never write secrets, names of other people, company or client names, project names, emails or paths anywhere in `llm.json` (aliases only).
+- Sensitive topics never appear in `llm.json`, not even paraphrased or as a joke: real names of people; banks or other financial institutions; tax; property, addresses and unit numbers; health; legal matters; salaries or money amounts tied to a person; client or company names. Pick a different prompt for that card, or leave the field out.
 - If a snippet looks private, paraphrase it.
 - Write in the language the user writes to you in.
 
@@ -93,12 +95,13 @@ Add `--no-video` for cards only. The first run downloads the songs, memes, GIFs 
 
 ## 5. Show it
 
-Open the result with `open "$HOME/agents-wrapped/<year>/Open Agents Wrapped.command"` on macOS, or by serving the folder with `python3 -m http.server` and opening `index.html`. Sharing files needs it served, not opened as a file.
+Open the result with `open "$HOME/agents-wrapped/<year>/Open Agents Wrapped.command"` on macOS. It starts a small local web server for the folder (Share needs the page served, not opened as a file) and opens the page; closing that Terminal window stops the server. Elsewhere, serve the folder with `python3 -m http.server` and open `index.html`.
 
 Then tell the user:
 - where the folder is: `cards/` holds 1080×1920 PNGs, `video/` the MP4, and `index.html` the page
 - the three best cards in one line each
 - that nothing was uploaded anywhere
-- that if they also use ChatGPT or Claude.ai, they can export their data (ChatGPT: Settings → Data controls → Export; Claude.ai: Settings → Privacy → Export data) and send you the zip to add it
+- that they can switch the cards to another style with the chips at the top of the page (Save and Share use the style they pick), and that you can re-render the video in another style if they ask ("make my wrapped video in Poster")
+- that if they also use ChatGPT or Claude.ai, they can export their data (ChatGPT: https://chatgpt.com/settings/data-controls → Export data, emailed and can take a few days; Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data, emailed within a few hours, up to 12) and send you the zip to add it
 
 Don't paste the stats into the chat.
