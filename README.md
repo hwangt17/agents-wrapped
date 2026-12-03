@@ -8,7 +8,7 @@ Open **Claude Code** or **Codex** and type:
 Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped
 ```
 
-That's it. A few minutes later a page opens with your 60-second video and up to 40 story cards to save and share.
+That's it. About 10 minutes later (6–8 minutes on later runs) a page opens with your 60-second video and up to 40 story cards to save and share.
 
 Your hours, your 3am questions, how often you hit Esc, every "you're absolutely right". It all runs on your computer and nothing is uploaded.
 
@@ -41,6 +41,12 @@ Chat apps keep your history online, so download it first and tell your agent whe
 ## Good to know
 
 - **Claude Code only keeps full logs for 30 days** by default, so cards about tokens, models and tools cover those days. Prompts and times cover the whole year. For a full year next time, add `"cleanupPeriodDays": 400` to `~/.claude/settings.json`.
+- **How long it takes:** about 10 minutes the first time, 6–8 minutes after that.
+  - Reading your logs: under a minute.
+  - Your agent writing the jokes: 2–4 minutes.
+  - Cards and video: 4–6 minutes, plus 1–2 minutes on the first run to download the songs, memes and renderer.
+  - Ask for cards only (no video) and the build takes about 20 seconds.
+  - ChatGPT and Claude.ai exports arrive by email, which can take anywhere from minutes to a few hours.
 - **Cards with no data are skipped**, never made up.
 - **Want a different style?** Ask for one of these: *poster*, *terminal*, *editorial*, or a *Claude*, *ChatGPT*, *Codex*, *Gemini* or *Grok* look.
 
