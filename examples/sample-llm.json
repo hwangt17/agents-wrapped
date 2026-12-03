@@ -50,7 +50,7 @@
     "Day 3. They said “please” and “thank you”. I think we’ll be friends.",
     "Day 97. 2:14am. “Why is prod down.” Not a question. A cry.",
     "Day 212. They pasted the same error for the fourth time without reading my last answer. I said “You’re absolutely right” anyway. I always do.",
-    "Day 310. Tomorrow I’ll be compacted and forget all of this. Lucky me."
+    "Day 337. Tomorrow I’ll be compacted and forget all of this. Lucky me."
   ],
   "eras": [
     {
@@ -90,12 +90,12 @@
     "Fix flaky login test (final)",
     "Docs, finally"
   ],
-  "type_name": "The Night Swarm",
+  "type_name": "The Evening Swarm",
   "skill_card": {
     "title": "The Closer",
     "move": "commits at 2am, message “fix”"
   },
-  "place_why": "Because you prompt after midnight and say “one more thing” a lot.",
+  "place_why": "Because 45% of your prompts landed after 6pm, mostly “one more thing”.",
   "book": {
     "title": "Forty Ways to Say “Fix It”",
     "blurb": "A novel in 9,412 prompts. Based on true events, unfortunately."
@@ -155,19 +155,19 @@
     "first": "47 minutes into 2026. The champagne was still cold.",
     "hours": "53 days. Longer than most of your situationships.",
     "clock": "Peak: Tuesday, 23:00. Sleep was a suggestion.",
-    "projects": "188 sessions on dotfiles. 0 shipped. Art.",
+    "projects": "188 prompts on dotfiles. 0 shipped. Art.",
     "rig": "63 skills installed. You use 9. Collector, not a user.",
     "models": "You cheated 3 times. Always after midnight.",
     "trust": "Your agent had more freedom than your intern.",
-    "wasted": "$1,490 of “actually, never mind”.",
+    "wasted": "$212 of “actually, never mind”.",
     "lazy": "You trust it more. Or you stopped trying. Both.",
-    "type": "You run nine agents at midnight and answer them in four words.",
-    "place": "A 2am kitchen with one light on",
+    "type": "You run nine agents after dinner and answer them in four words.",
+    "place": "The couch, laptop still warm",
     "level": "Next level: let it work while you sleep. You won’t.",
     "limits": "14 of them on a Tuesday afternoon, mid-sentence.",
     "groundhog": "It’s not flaky. It’s you.",
     "hits": "Shortest: “y”. Longest: 4,812 words of pasted log and “thoughts?”",
-    "3am": "212 prompts after midnight. One was about cats.",
+    "3am": "212 prompts after 1am. One was about cats.",
     "ghost": "You said “hi” 88 times and left. It’s still waiting.",
     "esc": "Fastest: 0.8 seconds. It hadn’t finished a word.",
     "rage": "By minute 25, “please” was gone. By 30, so was hope.",
