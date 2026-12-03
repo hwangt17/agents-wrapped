@@ -63,6 +63,7 @@ def page(build):
     h = h.replace(m.group(0), '')
     head = ('<meta name="description" content="Spotify Wrapped, but for your year with ChatGPT, Claude and other AI agents.">\n'
             '<meta name="referrer" content="no-referrer">\n'
+            '<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
             '<link rel="stylesheet" href="cards.css">\n<style>%s</style>\n<link rel="stylesheet" href="web.css">\n') % build.PAGE_CSS.strip()
     h = h.replace('</head>', head + '</head>', 1)
@@ -155,7 +156,8 @@ def main():
         fh.write('/* templates/viewer.html, the viewer script (moved out of the page for the CSP) */\n' + viewer_js)
     for src, dst in ((('templates', 'cards.js'), 'cards.js'), (('templates', 'cards.css'), 'cards.css'), (('templates', 'live.js'), 'live.js'),
                      (('web', 'app.js'), 'app.js'), (('web', 'sound.js'), 'sound.js'), (('web', 'web.css'), 'web.css'),
-                     (('web', 'landing.css'), 'landing.css'), (('web', 'landing.js'), 'landing.js')):
+                     (('web', 'landing.css'), 'landing.css'), (('web', 'landing.js'), 'landing.js'),
+                     (('web', 'favicon.svg'), 'favicon.svg'), (('web', 'apple-touch-icon.png'), 'apple-touch-icon.png')):
         shutil.copy2(os.path.join(ROOT, *src), os.path.join(out, dst))
     shutil.copytree(os.path.join(WEB, 'landing'), os.path.join(out, 'landing'))  # landing card images (shown until the live cards draw)
     for f in os.listdir(os.path.join(WEB, 'vendor')):

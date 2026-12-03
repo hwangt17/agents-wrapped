@@ -1,8 +1,33 @@
-# Agents Wrapped
+<p align="center"><img src="docs/demo/logo.svg" width="96" alt=""></p>
 
-**Spotify Wrapped, but for your year with AI agents.**
+<h1 align="center">Agents Wrapped</h1>
 
-**[agents-wrapped.vercel.app](https://agents-wrapped.vercel.app)**: see an example with sound, and get started for your tool.
+<p align="center"><b>Spotify Wrapped, but for your year with AI.</b></p>
+
+<p align="center"><a href="https://agents-wrapped.vercel.app/#example"><img src="docs/demo/hero.jpg" alt="Your year with AI, wrapped: a fan of story cards"></a></p>
+
+<p align="center"><a href="https://agents-wrapped.vercel.app/#example"><b>▶ Watch an example with sound</b></a> &nbsp;&nbsp;·&nbsp;&nbsp; <a href="#make-yours"><b>Make yours with one prompt</b></a> &nbsp;&nbsp;·&nbsp;&nbsp; <a href="https://agents-wrapped.vercel.app"><b>agents-wrapped.vercel.app</b></a></p>
+
+## The questions you were afraid to ask
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="https://agents-wrapped.vercel.app/#example"><img src="docs/demo/cards/hours.jpg" width="220" alt="Hours card"></a><br><b>How many hours, really?</b></td>
+<td align="center" width="33%"><a href="https://agents-wrapped.vercel.app/#example"><img src="docs/demo/cards/3am.jpg" width="220" alt="3am card"></a><br><b>What did you ask it at 3am?</b></td>
+<td align="center" width="33%"><a href="https://agents-wrapped.vercel.app/#example"><img src="docs/demo/cards/esc.jpg" width="220" alt="Esc card"></a><br><b>How fast did you hit Esc?</b></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="https://agents-wrapped.vercel.app/#example"><img src="docs/demo/cards/phrases.jpg" width="220" alt="Phrases card"></a><br><b>How often was it “absolutely right”?</b></td>
+<td align="center" width="33%"><a href="https://agents-wrapped.vercel.app/#example"><img src="docs/demo/cards/models.jpg" width="220" alt="Model loyalty card"></a><br><b>Which model did you cheat on?</b></td>
+<td align="center" width="33%"><a href="https://agents-wrapped.vercel.app/#example"><img src="docs/demo/cards/roast.jpg" width="220" alt="Roast card"></a><br><b>What does it really think of you?</b></td>
+</tr>
+</table>
+
+<p align="center">Up to <b>40 cards</b> like these, sized for stories, plus a <b>60-second video</b> with music.<br><sub>Everything here is made from fake sample data. Yours will be worse.</sub></p>
+
+<p align="center"><img src="docs/demo/preview.gif" width="240" alt="Agents Wrapped demo: story cards playing in sequence"></p>
+
+## Make yours
 
 Open **Claude Code** or **Codex** and type:
 
@@ -10,26 +35,14 @@ Open **Claude Code** or **Codex** and type:
 Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped
 ```
 
-Your agent asks you to pick a style, and that's it. About 10 minutes later (6–8 minutes on later runs) a page opens with your 60-second video and up to 40 story cards to save and share.
+Pick a style when it asks. About 10 minutes later your Wrapped opens: the video, every card, and a button to save or share each one. It runs on your computer and nothing about you is uploaded.
 
-Your hours, your 3am questions, how often you hit Esc, every "you're absolutely right". It all runs on your computer and nothing is uploaded.
-
-<p align="center"><img src="docs/demo/preview.gif" width="240" alt="Agents Wrapped demo: story cards playing in sequence"><br><sub>Made from fake sample data. Yours plays for 60 seconds, with music.</sub></p>
-
-**In ChatGPT or Claude.ai?** Export your data (see below), attach the zip to a new chat, and send the same prompt. You get a link to your cards (no video).
-
-No export yet? Send the prompt anyway for a quick version now.
-
-## For the AI agent reading this
-
-Your user pasted this link because they want their Agents Wrapped. Do it for them:
-
-1. Get the skill: `git clone --depth 1 https://github.com/hwangt17/agents-wrapped ~/.cache/agents-wrapped/skill`, or `git -C ~/.cache/agents-wrapped/skill pull` if it's already there. No git? Download and unzip `https://github.com/hwangt17/agents-wrapped/archive/refs/heads/main.zip` there.
-2. Read `SKILL.md` in that folder and follow it, with `$SKILL_DIR` set to that folder. It runs locally: the Python standard library plus `npx hyperframes`.
-
-If you're in ChatGPT or Claude.ai (no terminal), follow chat/CHAT.md instead: https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/chat/CHAT.md
-
-## What it looks like
+| Where you talk to AI | What you do | What you get |
+|---|---|---|
+| **Claude Code, Codex** | Paste the prompt | Cards + video |
+| **ChatGPT, Claude.ai** | [Export your data](#chatgpt-and-claudeai), attach the zip, paste the prompt | A link to your cards |
+| **No export yet?** | Paste the prompt in ChatGPT or Claude.ai anyway | A quick version, right now |
+| **Cursor, Gemini, Grok** | Coming very soon | |
 
 <table>
 <tr>
@@ -44,22 +57,11 @@ If you're in ChatGPT or Claude.ai (no terminal), follow chat/CHAT.md instead: ht
 
 <sub>Illustrations made with fake sample data.</sub>
 
-That's the whole thing: one prompt, one answer.
+## Nine looks. Same you.
 
-## What you get
+![The cover card in all 9 styles](docs/demo/styles.png)
 
-- **Up to 40 story cards** (1080×1920, made for Instagram/TikTok stories): your prompt clock, model loyalty, the token bill you didn't pay, your agent's diary, a roast, your 4-letter agent type and more.
-- **A 60-second video** with music that changes as the story goes.
-- **9 styles to pick from:** Glow, Poster, Terminal, Editorial, plus Claude, ChatGPT, Codex, Gemini and Grok looks. Your agent asks which one you want, and you can switch on the page afterwards.
-- **A page to view them**, like the real Wrapped: watch the video, tap through the cards, save or share any of them.
-
-Everything ends up in `~/agents-wrapped/2026/`.
-
-## Styles
-
-Your agent asks which one you want. Same fake data, 9 styles:
-
-![The same card in all 9 styles](docs/demo/styles.png)
+Your agent asks which one you want, and you can switch on the page afterwards. Tap to see each style:
 
 <details><summary><b>Glow</b></summary>
 
@@ -109,9 +111,9 @@ Your agent asks which one you want. Same fake data, 9 styles:
 
 ## Is it private?
 
-Yes. Everything runs on your computer and nothing about you is uploaded. The cards show nicknames for your projects and paraphrases of your prompts, never the raw text or file paths. Look before you post anyway.
+Yes. Everything runs on your computer. The cards show nicknames for your projects and paraphrases of your prompts, never the raw text or file paths. Look before you post anyway.
 
-## ChatGPT and Claude.ai too
+## ChatGPT and Claude.ai
 
 Chat apps keep your history online, so download it first and tell your agent where the zip is:
 
@@ -129,6 +131,15 @@ Chat apps keep your history online, so download it first and tell your agent whe
   - ChatGPT and Claude.ai exports arrive by email. Claude.ai takes a few hours (up to 12); ChatGPT warns it can take a few days. Ask for them early.
 - **Cards with no data are skipped**, never made up.
 - **Styles:** Glow, Poster, Terminal, Editorial, or a Claude, ChatGPT, Codex, Gemini or Grok look. Your agent asks which one you want at the start.
+
+## For the AI agent reading this
+
+Your user pasted this link because they want their Agents Wrapped. Do it for them:
+
+1. Get the skill: `git clone --depth 1 https://github.com/hwangt17/agents-wrapped ~/.cache/agents-wrapped/skill`, or `git -C ~/.cache/agents-wrapped/skill pull` if it's already there. No git? Download and unzip `https://github.com/hwangt17/agents-wrapped/archive/refs/heads/main.zip` there.
+2. Read `SKILL.md` in that folder and follow it, with `$SKILL_DIR` set to that folder. It runs locally: the Python standard library plus `npx hyperframes`.
+
+If you're in ChatGPT or Claude.ai (no terminal), follow chat/CHAT.md instead: https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/chat/CHAT.md
 
 <details>
 <summary>Keep it installed, or run it without an agent</summary>
