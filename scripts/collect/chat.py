@@ -159,7 +159,7 @@ def pack(stats, llm, public=True):
 
 
 # Quick edition (no export yet): the llm fields that need no stats. No numbers anywhere.
-QUICK_LLM = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book",
+QUICK_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book",
              "roast", "toast")
 
 

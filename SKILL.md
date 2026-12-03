@@ -52,6 +52,8 @@ The judgement parts:
 - `type_name`, `skill_card` `{title, move}`, `place_why`
 - `book` `{title, blurb}`, `roast`, `toast`
 
+`handle`: the name signed at the bottom of every card instead of "@you". Use the person's own first name or the handle they go by: from this conversation or your memory of them, else the first word of `git config user.name`, else `gh api user -q .login`. Lowercase, no spaces, at most 16 characters, no "@". It's their own name on their own cards, so the no-names rule below doesn't cover it; never use anyone else's name. Leave it out if you can't tell.
+
 Privacy overrides. Cards print project names, prompts and titles only through your overrides; fill `first`, `projects` and the snippet overrides every time.
 - `first`: `{text, project}`. The first prompt of the year, paraphrased, and a public alias for its project. No paths, no company or client names.
 - `projects`: `{"<real project name>": "<public alias>"}` for every project in `stats.json` `projects`. This is the ONE exception to the no-names rule: real project names may appear only as the keys of `projects`, never in a value or in any other field. Make the aliases fun and vague ("the forever project", "your config shrine"). Never a company or client name, never the real name. Without it the card says "project 1", "project 2".

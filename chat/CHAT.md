@@ -207,6 +207,7 @@ uses a plain line. Unknown keys are ignored.
 
 ```
 llm = {
+  "handle": "sam",                                 # the name signed on every card (instead of @you): their own first name or handle, if you know it; leave out if not
   "titles": ["Fix flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 conversation titles, paraphrased; leave out if they're all "New chat"
   "first": {"text": "fix the build pls"},          # the year's first prompt, at most 8 words, paraphrased if it's private
   "three_am": [{"time": "02:14", "text": "Why is prod down"}],  # up to 4 prompts sent 01:00-04:59, their real local time, short

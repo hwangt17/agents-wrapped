@@ -13,6 +13,13 @@ var MLONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 var LANG = {EN: 'English', KO: 'Korean', JA: 'Japanese', ZH: 'Chinese', ES: 'Spanish', FR: 'French', DE: 'German', PT: 'Portuguese', IT: 'Italian', RU: 'Russian', HI: 'Hindi', AR: 'Arabic', NL: 'Dutch', TR: 'Turkish', VI: 'Vietnamese', ID: 'Indonesian', PL: 'Polish', SV: 'Swedish', TH: 'Thai', UK: 'Ukrainian', HE: 'Hebrew'};
 var A = 'var(--c-acc)', FG = 'currentColor';
 
+/* The name signed at the bottom of every card: llm.handle (the person's own first name or handle, set by
+   their agent), letters, digits, . _ - only, at most 16 characters; "you" when there is none. */
+function handleOf(L) {
+  var h = String((L && L.handle) || '').replace(/^@+/, '').replace(/[^\p{L}\p{N}._-]+/gu, '').slice(0, 16);
+  return h || 'you';
+}
+
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -825,7 +832,7 @@ function build(S, L, opt) {
     L = nod(L) || {};
   }
   var X = privacy(S, L);
-  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@you</span></div>';
+  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
   var out = [];
   CARDS.forEach(function (c) {
     if (X.quick && QUICK.indexOf(c[0]) < 0) return;
