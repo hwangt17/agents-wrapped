@@ -8,7 +8,7 @@ Open **Claude Code** or **Codex** and type:
 Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped
 ```
 
-That's it. About 10 minutes later (6–8 minutes on later runs) a page opens with your 60-second video and up to 40 story cards to save and share.
+Your agent asks you to pick a style, and that's it. About 10 minutes later (6–8 minutes on later runs) a page opens with your 60-second video and up to 40 story cards to save and share.
 
 Your hours, your 3am questions, how often you hit Esc, every "you're absolutely right". It all runs on your computer and nothing is uploaded.
 
@@ -23,6 +23,7 @@ Your user pasted this link because they want their Agents Wrapped. Do it for the
 
 - **Up to 40 story cards** (1080×1920, made for Instagram/TikTok stories): your prompt clock, model loyalty, the token bill you didn't pay, your agent's diary, a roast, your 4-letter agent type and more.
 - **A 60-second video** with music that changes as the story goes.
+- **9 styles to pick from:** Glow, Poster, Terminal, Editorial, plus Claude, ChatGPT, Codex, Gemini and Grok looks. Your agent asks which one you want.
 - **A page to view them**, like the real Wrapped: watch the video, tap through the cards, save or share any of them.
 
 Everything ends up in `~/agents-wrapped/2026/`.
@@ -48,7 +49,7 @@ Chat apps keep your history online, so download it first and tell your agent whe
   - Ask for cards only (no video) and the build takes about 20 seconds.
   - ChatGPT and Claude.ai exports arrive by email, which can take anywhere from minutes to a few hours.
 - **Cards with no data are skipped**, never made up.
-- **Want a different style?** Ask for one of these: *poster*, *terminal*, *editorial*, or a *Claude*, *ChatGPT*, *Codex*, *Gemini* or *Grok* look.
+- **Changing your mind:** ask your agent to rebuild in another style. Cards only take about 20 seconds.
 
 <details>
 <summary>Keep it installed, or run it without an agent</summary>

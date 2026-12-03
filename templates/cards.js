@@ -203,7 +203,7 @@ F.cover = function (S, L, X) {
   var r = S.range || {}, y = X.year;
   var k = r.from && r.to ? esc(dShort(r.from)) + ' – ' + esc(dShort(r.to)) + (num(r.days) ? ' · ' + times(r.days, 'day') : '') : esc(y);
   var tools = arr(S.tools).map(esc).join(' · ');
-  return '<p class="k">' + k + '</p>' + SP + '<p class="big" style="font-size:17cqw;line-height:.95">Your<br>' + esc(y) + ',<br>compacted.</p>' + SP + (tools ? '<p class="sub">' + tools + '</p>' : '') + X.foot;
+  return '<p class="k">' + k + '</p>' + SP + '<p class="big" style="font-size:17cqw;line-height:.95">Your<br>' + esc(y) + ',<br>wrapped.</p>' + SP + (tools ? '<p class="sub">' + tools + '</p>' : '') + X.foot;
 };
 
 F.first = function (S, L, X) {
@@ -612,7 +612,7 @@ F.summary = function (S, L, X) {
   var r = S.range || {}, cc = get(S, 'sources.claude_code.transcript_days'), note = '';
   if (r.from && r.to) note = 'Covers ' + esc(dShort(r.from)) + ' – ' + esc(dShort(r.to)) + '.' + (num(cc) && num(r.days) && cc < r.days ? ' Claude Code deletes old logs: set cleanupPeriodDays to 400.' : '');
   var tn = typeName(S, L), lvl = num(lv.lv) ? 'Level ' + fmt(lv.lv) + (lv.title ? ' · ' + esc(lv.title) : '') : '';
-  return '<p class="k">Your ' + esc(X.year) + ', compacted</p>' + (tn ? '<p class="h s' + (tn.length > 24 ? ' long' : '') + '">' + tn + '</p>' : '') + (lvl ? '<p class="sub">' + lvl + '</p>' : '') + '<div class="sum">' + tiles + '</div>' + (note ? '<p class="note">' + note + '</p>' : '') + X.foot;
+  return '<p class="k">Your ' + esc(X.year) + ', wrapped</p>' + (tn ? '<p class="h s' + (tn.length > 24 ? ' long' : '') + '">' + tn + '</p>' : '') + (lvl ? '<p class="sub">' + lvl + '</p>' : '') + '<div class="sum">' + tiles + '</div>' + (note ? '<p class="note">' + note + '</p>' : '') + X.foot;
 };
 
 /* ---------- build ---------- */

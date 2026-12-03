@@ -9,7 +9,7 @@ Everything runs on the user's computer. Their prompts never leave it. You, the a
 
 ## 1. Check what's here
 
-The user should only have to type one prompt. Do the setup for them, and don't quiz them.
+The user should only have to type one prompt and answer one question (the style). Do the setup for them, and don't quiz them about anything else.
 
 - `python3 --version` must be 3.9 or newer.
 - `node --version` must be 22 or newer, with `npx`. Node renders the cards and the video (HyperFrames downloads its own Chrome the first time).
@@ -17,6 +17,16 @@ The user should only have to type one prompt. Do the setup for them, and don't q
   - Install only after they say yes, then carry on.
   - If they say no, build with `--no-video`; the cards still need Node, so explain that.
 - `ffmpeg` is optional; it makes the GIFs move in the video. Don't install it unasked.
+
+**Then ask one question, right after their first prompt: which style?** This is the only question you ask. Use your multiple-choice tool if you have one, otherwise a short numbered list.
+
+1. **Glow** (default): dark, with soft colour glows
+2. **Poster**: big bold type, flat colours
+3. **Terminal**: amber on black, like a shell window
+4. **Editorial**: magazine look, cream paper and red
+5. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
+
+They can also answer in their own words ("dark", "like a magazine"); pick the closest. If they don't answer or say "you pick", use Glow. Map the answer to `--look` in step 4. If you can run commands in the background, start step 2 before asking, so no time is lost while they decide.
 
 Don't ask about ChatGPT or Claude.ai exports up front. Claude Code and Codex logs are read automatically. If the user already gave you an export zip, pass it in step 2. Otherwise mention it once at the very end (step 5).
 
@@ -74,10 +84,10 @@ Privacy:
 python3 "$SKILL_DIR/scripts/build.py" --stats ~/agents-wrapped/data/stats.json --llm ~/agents-wrapped/data/llm.json --out ~/agents-wrapped/<year>
 ```
 
-Add `--look <name>` if the user wants a style:
+Add `--look <name>` for the style they picked in step 1 (Glow needs no flag):
 - default: glow
-- poster, term, edit
-- b-claude, b-chatgpt, b-codex, b-gemini, b-grok
+- Poster → `poster`, Terminal → `term`, Editorial → `edit`
+- Claude → `b-claude`, ChatGPT → `b-chatgpt`, Codex → `b-codex`, Gemini → `b-gemini`, Grok → `b-grok`
 
 Add `--no-video` for cards only. The first run downloads the songs, memes, GIFs and fonts (links in `media/manifest.json`) and takes a few minutes.
 
