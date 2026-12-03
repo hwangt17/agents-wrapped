@@ -44,6 +44,17 @@ def read(*p):
         return fh.read()
 
 
+# The link preview (Open Graph and X cards). og.jpg is the 1200x630 README hero; "?v=2" makes platforms that
+# cached the earlier, imageless preview fetch it again.
+PREVIEW = {
+    'title': 'Agents Wrapped: Spotify Wrapped, but for your AI',
+    'desc': 'Story cards and a video about your year with Claude Code, Codex, ChatGPT or Claude.ai. '
+            'One prompt, free and open source, no server.',
+    'img': 'https://agents-wrapped.vercel.app/og.jpg?v=2',
+    'alt': 'Your year with AI, wrapped: a fan of story cards',
+}
+
+
 def page(build):
     h = build.viewer_html({'__CARDS__': '[]', '__META__': '""', '__HASVIDEO__': 'false', '__VIDEO__': '', '__ZIP__': '#',
                            '__PREFIX__': 'agents-wrapped', '__YEAR__': '', '__REELTEXT__': '', '<!--aw:libs-->': ''})
@@ -69,13 +80,15 @@ def page(build):
             '<meta name="referrer" content="no-referrer">\n'
             '<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
             '<meta property="og:type" content="website"><meta property="og:url" content="https://agents-wrapped.vercel.app/">\n'
-            '<meta property="og:title" content="Agents Wrapped: Spotify Wrapped, but for your AI">\n'
-            '<meta property="og:description" content="Story cards and a video about your year with Claude Code, Codex, ChatGPT or Claude.ai. One prompt, free, nothing uploaded.">\n'
-            '<meta property="og:image" content="https://agents-wrapped.vercel.app/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">\n'
-            '<meta property="og:image:alt" content="Your year with AI, wrapped: a fan of story cards">\n'
+            '<meta property="og:title" content="%(title)s">\n'
+            '<meta property="og:description" content="%(desc)s">\n'
+            '<meta property="og:image" content="%(img)s"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">\n'
+            '<meta property="og:image:alt" content="%(alt)s">\n'
             '<meta name="twitter:card" content="summary_large_image">\n'
+            '<meta name="twitter:title" content="%(title)s"><meta name="twitter:description" content="%(desc)s">\n'
+            '<meta name="twitter:image" content="%(img)s"><meta name="twitter:image:alt" content="%(alt)s">\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
-            '<link rel="stylesheet" href="cards.css">\n<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="web.css">\n')
+            '<link rel="stylesheet" href="cards.css">\n<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="web.css">\n') % PREVIEW
     h = h.replace('</head>', head + '</head>', 1)
     h = h.replace('<body>', '<body class="landing">\n' + read(WEB, 'landing.html'), 1)
     tail = ('<script src="viewer.js"></script>\n<script src="vendor/html-to-image.js"></script>\n<script src="media.js"></script>\n'
