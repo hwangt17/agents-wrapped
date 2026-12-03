@@ -42,7 +42,7 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 | **Claude Code, Codex** | Paste the prompt | Cards + video |
 | **ChatGPT, Claude.ai** | [Export your data](#chatgpt-and-claudeai), attach the zip, paste the prompt | A link to your cards |
 | **No export yet?** | Paste the prompt in ChatGPT or Claude.ai anyway | A quick version, right now |
-| **Cursor, Gemini, Grok** | Coming very soon (Claude Code and Codex already read Cursor and Gemini CLI history if it's there, experimental) | |
+| **Cursor, Gemini, Grok** | Cursor and Gemini CLI: experimental, read if present when you run it in Claude Code or Codex · Gemini, Grok: coming soon | |
 
 <table>
 <tr>

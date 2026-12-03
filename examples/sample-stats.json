@@ -38,5 +38,5 @@
   "session_titles": ["Fix flaky login test", "Fix flaky login test (again)", "Rename everything", "Why is prod down", "Make it pop", "Undo the rename"],
   "type": {"code": "WDTB", "axes": {"swarm": 64, "night": 31, "trusts": 64, "brief": 80}},
   "place": {"kind": "couch-evening"},
-  "digest_note": "stats.json holds counts and short redacted snippets only; digest.json (separate, never shared) holds the samples the agent reads to write llm.json"
+  "digest_note": "stats.json holds counts and short redacted snippets only; digest.json (separate, never rendered or linked) holds the redacted samples the agent reads to write llm.json"
 }
