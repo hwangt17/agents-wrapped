@@ -86,6 +86,19 @@ function openExample(o) {
   window.AWApp.example(o);
   return true;
 }
+/* phones and tablets: the looks fan. The first tap on a card lifts it and names the look; the second opens it. */
+var fanMQ = window.matchMedia ? window.matchMedia('(max-width:1099px)') : null;
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('.lp-hand a.lp-look');
+  if (!a || !fanMQ || !fanMQ.matches) return;
+  var li = a.parentNode, cap = $('lp-hand-cap');
+  if (li.classList.contains('on')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  var on = li.parentNode.querySelector('li.on'); if (on) on.classList.remove('on');
+  li.classList.add('on');
+  if (cap) cap.innerHTML = '';
+  if (cap) { cap.appendChild(document.createTextNode(a.querySelector('b').textContent)); var sm = document.createElement('small'); sm.textContent = 'Tap it again to see your year in this look.'; cap.appendChild(sm); }
+}, true);
 document.addEventListener('click', function (e) {
   var a = e.target.closest && e.target.closest('a[data-lp-open]');
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
