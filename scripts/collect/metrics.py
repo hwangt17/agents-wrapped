@@ -16,6 +16,7 @@ from . import redact
 SCHEMA = 1
 HUMAN_CAP = 600      # seconds a prompt can add to active time
 SPLIT_GAP = 1800     # a longer quiet gap ends a session for "longest session"
+RAGE_MIN = 10        # "please" prompts each 5-minute bin needs for the rage curve
 DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 FEATURES = ["Plan mode", "Subagents", "Hooks", "MCP", "Worktrees", "Parallel runs",
@@ -23,7 +24,7 @@ FEATURES = ["Plan mode", "Subagents", "Hooks", "MCP", "Worktrees", "Parallel run
 LEVEL_TITLES = ["Tourist", "Tourist", "Prompter", "Tinkerer", "Builder", "Operator",
                 "Conductor", "Orchestrator", "Overlord"]
 DIGEST_NOTE = ("stats.json holds counts and short redacted snippets only; digest.json "
-               "(separate, never shared) holds the samples the agent reads to write llm.json")
+               "(separate, never rendered or linked) holds the redacted samples the agent reads to write llm.json")
 
 STOPWORDS = frozenset("""
 a about above after again against all am an and any are aren't as at be because been before
@@ -205,6 +206,31 @@ def mcp_label(name):
     return (n or name).replace("_", " ")
 
 
+def merge_spans(spans):
+    """Merge overlapping (start, end) spans; returns them sorted, without overlaps."""
+    out = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            if b > out[-1][1]:
+                out[-1][1] = b
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def split_by_month(a, b):
+    """(month index, seconds) parts of the span a..b, cut at local month starts."""
+    out = []
+    while a < b:
+        t = _lt(a)
+        y, m = (t.tm_year + 1, 1) if t.tm_mon == 12 else (t.tm_year, t.tm_mon + 1)
+        nxt = time.mktime((y, m, 1, 0, 0, 0, 0, 0, -1))
+        cut = min(b, nxt) if nxt > a else b
+        out.append((t.tm_mon - 1, cut - a))
+        a = cut
+    return out
+
+
 class Builder(object):
     def __init__(self, sources, year, start, end, now, home_user, harnesses):
         self.sources = [s for s in sources if s]
@@ -280,12 +306,14 @@ class Builder(object):
     def human_time(self):
         """Time a person was there, from human-started prompts only.
 
-        Each prompt adds the time until the next prompt in the same session,
-        capped at HUMAN_CAP; the last prompt adds the agent's reply time,
+        Each prompt covers the time until the next prompt in the same session,
+        capped at HUMAN_CAP; the last prompt covers the agent's reply time,
         capped the same way. Agent, scheduled and notification turns, Codex
         exec runs and subagents never appear in the prompt lists, so they add
-        nothing. For the longest session, a session is split wherever two
-        prompts are more than SPLIT_GAP apart.
+        nothing. Sessions that ran side by side (in any tool) are counted once:
+        the covered stretches are merged before they are added up, and split at
+        month starts for the monthly chart. For the longest session, a session
+        is split wherever two prompts are more than SPLIT_GAP apart.
         """
         if self._human is not None:
             return self._human
@@ -295,8 +323,7 @@ class Builder(object):
         groups = defaultdict(list)
         for p in self.all_prompts:          # bare commands count as presence
             groups[p["session"]].append(p)
-        total = 0.0
-        by_month = [0.0] * 12
+        spans = []
         longest = None
         for sid, ps in groups.items():
             seg = 0.0
@@ -311,8 +338,8 @@ class Builder(object):
                     lt = (meta.get(sid) or {}).get("last_turn")
                     if lt and lt[1] is not None and abs(lt[0] - p["ts"]) <= 10:
                         credit = min(max(0.0, lt[1] - p["ts"]), HUMAN_CAP)
-                total += credit
-                by_month[_lt(p["ts"]).tm_mon - 1] += credit
+                if credit > 0:
+                    spans.append((p["ts"], p["ts"] + credit))
                 seg += credit
                 if gap is None or gap > SPLIT_GAP:
                     if longest is None or seg > longest[0]:
@@ -320,6 +347,12 @@ class Builder(object):
                     seg = 0.0
                     if gap is not None:
                         seg_start = ps[i + 1]["ts"]
+        total = 0.0
+        by_month = [0.0] * 12
+        for a, b in merge_spans(spans):
+            total += b - a
+            for m, part in split_by_month(a, b):
+                by_month[m] += part
         self._human = {"total": total, "by_month": by_month, "longest": longest}
         return self._human
 
@@ -461,9 +494,11 @@ class Builder(object):
             top.append({"name": name, "calls": n, "share": _pct(n, total),
                         "first": _date(f) if f else None})
         if lifetime:
-            self.notes.append("skills.total_calls uses Claude Code's lifetime skillUsage counter")
+            self.notes.append("skills.total_calls and calls are all-time: Claude Code's lifetime skillUsage "
+                              "counter (or the transcript count where that is higher)")
         return {"installed": len(inst) if inst is not None else None,
-                "used": sum(1 for v in calls.values() if v > 0), "total_calls": total, "top": top}
+                "used": sum(1 for v in calls.values() if v > 0), "total_calls": total, "top": top,
+                "all_time": lifetime}
 
     def k_mcp(self):
         c = Counter()
@@ -623,11 +658,15 @@ class Builder(object):
     def k_wasted(self):
         if len(self.turns) < 10:
             return None
+        # Interrupted: the person cut the reply off. Ghosted: the only reply of a session with one
+        # human turn, never answered. The last reply of a longer session is just where work ended.
+        per = Counter(t.get("session") for t in self.turns)
         inter = [t for t in self.turns if t["interrupted"]]
-        ghost = [t for t in self.turns if t["last"] and not t["interrupted"]]
+        ghost = [t for t in self.turns if not t["interrupted"]
+                 and (t["solo"] if "solo" in t else per[t.get("session")] == 1)]
         kept = len(self.turns) - len(inter) - len(ghost)
         sh = _shares([kept, len(inter), len(ghost)])
-        cost = sum((t.get("cost") or 0) for t in inter + ghost)
+        cost = sum((t.get("cost") or 0) for t in inter)
         return {"kept": sh[0], "interrupted": sh[1], "ghosted": sh[2], "cost": int(round(cost))}
 
     def k_trust(self):
@@ -639,8 +678,6 @@ class Builder(object):
 
     def k_patience(self):
         waits = [t["wait"] for t in self.turns if t.get("wait") is not None and 0 <= t["wait"] <= 3600]
-        cc = self.src("claude_code")
-        queued = (cc or {}).get("counters", {}).get("queued") if cc else None
         if len(waits) < 5:
             return None
         b = [0] * 5
@@ -656,15 +693,13 @@ class Builder(object):
             else:
                 b[4] += 1
         sh = _shares(b)
-        if queued is not None:
-            self.notes.append("patience.queued is Claude Code's lifetime promptQueueUseCount")
         # Words in the agent's reply just before each measured wait (median).
         aw = [t["prev_words"] for t in self.turns if t.get("wait") is not None
               and 0 <= t["wait"] <= 3600 and t.get("prev_words")]
         agent_words = int(round(statistics.median(aw))) if aw else None
         return {"median_seconds": int(round(statistics.median(waits))),
                 "buckets": {"<5s": sh[0], "<10s": sh[1], "<30s": sh[2], "<1m": sh[3], ">1m": sh[4]},
-                "queued": queued, "agent_words": agent_words}
+                "agent_words": agent_words}
 
     def k_esc(self):
         ints = [i for s in self.sources for i in s["interrupts"]]
@@ -731,7 +766,8 @@ class Builder(object):
                     if PLEASE_RX.search(p.get("text") or ""):
                         bins[b][1] += 1
         total_please = sum(b[1] for b in bins)
-        if total_please < 20 or any(b[0] < 20 for b in bins) or not bins[0][1]:
+        # every bin is compared with the first, so each needs RAGE_MIN "please" prompts to mean anything
+        if total_please < 20 or any(b[0] < 20 or b[1] < RAGE_MIN for b in bins):
             return None
         rates = [b[1] / float(b[0]) for b in bins]
         curve = [int(round(100 * r / rates[0])) for r in rates]
@@ -1205,7 +1241,7 @@ class Builder(object):
             month_samples[m] = [S(p["text"]) for p in ps[::step][:20]]
         return {
             "schema": SCHEMA,
-            "note": "Redacted samples for the agent writing llm.json. Never rendered, never shared.",
+            "note": "Redacted samples for the agent writing llm.json. Never rendered, never put in a link.",
             "year": self.year,
             "counts": {"prompts": len(self.prompts), "sessions": (stats.get("totals") or {}).get("sessions")},
             "night_prompts": night,

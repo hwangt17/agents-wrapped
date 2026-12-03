@@ -27,6 +27,22 @@ TOOL = "Codex"
 _AUTO = frozenset(("never",))
 _ASK = frozenset(("on-request", "untrusted", "on-failure"))
 _MACHINE_OPENERS = ("<", "# AGENTS.md", "# Context from my IDE", "<!--")
+# The VS Code extension wraps the typed prompt in IDE context; the person's words follow this line.
+_IDE_REQUEST = re.compile(r"^#+\s*My request for Codex:?\s*$", re.M)
+
+
+def user_text(txt):
+    """The person's own words in a user message, or None for machine text (AGENTS.md, IDE context
+    with no request, injected tags)."""
+    if not isinstance(txt, str):
+        return None
+    txt = txt.strip()
+    if txt.startswith("# Context from my IDE"):
+        m = _IDE_REQUEST.search(txt)
+        txt = txt[m.end():].strip() if m else ""
+    if not txt or txt.startswith(_MACHINE_OPENERS):
+        return None
+    return txt
 
 
 def _approval_class(policy, collab):
@@ -53,14 +69,12 @@ def _item_text(item):
     return "\n".join(out).strip()
 
 
-def _year_ok(path, year):
-    m = re.search(r"[/\\](\d{4})[/\\]\d{2}[/\\]\d{2}[/\\]", path)
-    if m:
-        return int(m.group(1)) == year
-    m = re.search(r"rollout-(\d{4})-", os.path.basename(path))
-    if m:
-        return int(m.group(1)) == year
-    return True
+def _year_maybe(path, year):
+    """False only for files that can't hold an event of the year: a rollout's folder date is the day it
+    started, so a session started in an earlier year may run into this one, never the other way."""
+    m = re.search(r"[/\\](\d{4})[/\\]\d{2}[/\\]\d{2}[/\\]", path) or \
+        re.search(r"rollout-(\d{4})-", os.path.basename(path))
+    return not m or int(m.group(1)) <= year
 
 
 class _Reader(object):
@@ -84,7 +98,7 @@ class _Reader(object):
         files += glob.glob(os.path.join(self.cdir, "archived_sessions", "**", "*.jsonl"),
                            recursive=True)
         for f in sorted(set(files)):
-            if _year_ok(f, self.year):
+            if _year_maybe(f, self.year):
                 self.read_file(f)
 
     def read_file(self, path):
@@ -102,6 +116,7 @@ class _Reader(object):
         last_end = None
         pending = None
         prev_total = None
+        seen_year = False   # any event inside the year (a file started last year may have none)
         user_items = 0
         fallback = []   # (ts, text) from response_item user messages
         legacy_replies = common.Counter()
@@ -141,7 +156,13 @@ class _Reader(object):
                     mark_feature(src, "Plan mode", ts)
                 continue
             if not self.in_year(ts):
+                # keep the running token total, so the year's first count adds only its own part
+                if t == "event_msg" and p.get("type") == "token_count":
+                    info = p.get("info")
+                    if isinstance(info, dict) and isinstance(info.get("total_token_usage"), dict):
+                        prev_total = info["total_token_usage"]
                 continue
+            seen_year = True
             if self.oldest is None or ts < self.oldest:
                 self.oldest = ts
             interactive = kind in (None, "interactive")
@@ -150,8 +171,8 @@ class _Reader(object):
             if t == "response_item":
                 pt = p.get("type")
                 if pt == "message" and p.get("role") == "user" and interactive:
-                    txt = _item_text(p)
-                    if txt and not txt.startswith(_MACHINE_OPENERS):
+                    txt = user_text(_item_text(p))
+                    if txt:
                         fallback.append((ts, txt))
                 continue
             if t != "event_msg":
@@ -166,8 +187,8 @@ class _Reader(object):
                     user_items += 1
                     if not interactive:
                         continue
-                    txt = _item_text(item)
-                    if not txt or txt.startswith(_MACHINE_OPENERS):
+                    txt = user_text(_item_text(item))
+                    if not txt:
                         continue
                     wait = None
                     if cur is not None and last_end is not None and last_end >= cur["ts"]:
@@ -203,8 +224,8 @@ class _Reader(object):
                     tok["web_searches"] += 1
             elif et == "user_message" and interactive:
                 # older rollout format
-                txt = p.get("message")
-                if isinstance(txt, str) and txt.strip() and not txt.startswith(_MACHINE_OPENERS):
+                txt = user_text(p.get("message"))
+                if txt:
                     user_items += 1
                     cur = {"ts": ts, "session": "codex:%s" % sid, "mode": _approval_class(approval, collab),
                            "interrupted": False, "last": False, "cost": None,
@@ -256,6 +277,8 @@ class _Reader(object):
             kind = "interactive"
         if not item_replies:
             src["replies"].update(legacy_replies)
+        if not seen_year:
+            return
         self.kinds[kind] = self.kinds.get(kind, 0) + 1
         if sid:
             self.known_sessions.add(sid)

@@ -167,6 +167,30 @@ class ChatTest(unittest.TestCase):
                     want[datetime.datetime.fromtimestamp(m["create_time"], ZoneInfo("America/New_York")).hour] += 1
         self.assertEqual(self.bundle_stats("chatgpt", "America/New_York")[0]["clock"]["hourly"], want)
 
+    def test_time_zone_label(self):
+        """No --tz, or a name that isn't a zone: UTC, said on the cards. Common abbreviations work."""
+        out = os.path.join(self.d, "tz-none.json")
+        run_bundle([self.zips["chatgpt"], "--year", "2026", "--stats-out", out], self.d)
+        s = read_json(out)
+        self.assertEqual(s["range"]["tz"], "UTC")
+        self.assertEqual(chat.unpack(chat.link(s, {})[1])["s"]["range"]["tz"], "UTC")   # it reaches the link
+        r = subprocess.run([sys.executable, "-I", BUNDLE, self.zips["chatgpt"], "--year", "2026", "--tz", "Mars/Olympus",
+                            "--stats-out", out], cwd=self.d, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("WARNING", r.stderr)
+        self.assertEqual(read_json(out)["range"]["tz"], "UTC")
+        kst, _ = self.bundle_stats("chatgpt", "KST")
+        self.assertNotIn("tz", kst["range"])
+        try:
+            from zoneinfo import ZoneInfo  # noqa: F401
+        except ImportError:
+            return
+        self.assertEqual(kst["clock"]["hourly"], self.bundle_stats("chatgpt", "Asia/Seoul")[0]["clock"]["hourly"])
+        if NODE:
+            text = " ".join(t for k, t in node_cards(chat.unpack(chat.link(s, {})[1])) if k == "clock")
+            self.assertIn("(UTC)", text)
+            self.assertNotIn("local time", text)
+
     def test_roundtrip_and_whitelist(self):
         S = read_json(ROOT, "examples", "sample-stats.json")
         L = read_json(ROOT, "examples", "sample-llm.json")
@@ -247,7 +271,7 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(back["s"], {"year": 2026})
         self.assertFalse(re.search(r"\d", json.dumps(back["l"], ensure_ascii=False)), "no digits in quick llm text")
         # the CHAT.md quick block makes the same payload
-        src = quick_block().replace('print(quick_link(llm, 2026, "<style>"))', "")
+        src = quick_block().replace('print(quick_link(llm, None, "<style>"))', "")
         ns = {}
         exec(src, ns)  # noqa: S102 - our own docs
         self.assertEqual(chat.unpack(ns["quick_link"](L, 2026, "poster")), back)

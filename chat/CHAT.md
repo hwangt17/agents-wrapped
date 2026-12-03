@@ -36,8 +36,9 @@ Once code runs and the zip is there, ask once, as a short numbered list:
 Map the style to its name: Glow `glow`, Recap `recap`, Poster `poster`, Terminal `term`, Editorial `edit`, Claude `b-claude`,
 ChatGPT `b-chatgpt`, Codex `b-codex`, Gemini `b-gemini`, Grok `b-grok`. Answers in their own words ("dark", "like a
 magazine"): pick the closest. No answer or "you pick": `glow`.
-Turn the city into an IANA time zone (`America/New_York`, `Europe/Paris`, `Asia/Tokyo`); no answer: `UTC`.
-The year is the current year unless they ask for another.
+Turn the city into an IANA time zone (`America/New_York`, `Europe/Paris`, `Asia/Tokyo`); no answer: leave it out, and the
+cards show times in UTC and say "(UTC)" instead of "local time".
+The year is the current year (last year until 15 January) unless they ask for another.
 
 ## 2. Compute the stats
 
@@ -51,7 +52,7 @@ curl -sLO https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/chat/wr
 python3 wrapped_chat.py export.zip --tz America/New_York --stats-out stats.json --digest-out digest.json
 ```
 
-Use the real zip path, and always pass `--tz` with the time zone from step 1 (`UTC` if they didn't say). It prints the export type and the counts. Read `digest.json` (redacted samples)
+Use the real zip path, and pass `--tz` with the time zone from step 1 (leave `--tz` out if they didn't say; an unknown name prints a WARNING and falls back to UTC, so fix the name and run it again). It prints the export type and the counts. Read `digest.json` (redacted samples)
 for step 3. Never show stats.json or digest.json to the person.
 
 **Path B, no internet.** Run this block exactly. Change only the first line.
@@ -61,11 +62,16 @@ record them) and your words cloud, which comes from `llm.words` in step 3. The c
 yourself. It loads `conversations.json` in one go; that's fine for exports up to a few hundred MB.
 
 ```python
-ZIP, YEAR, TZ = "export.zip", 2026, "UTC"  # <- the attached zip, the year, the person's time zone
+ZIP, YEAR, TZ = "export.zip", None, ""  # <- the attached zip, the year (None: this year), the IANA time zone ("" if unknown)
 # Agents Wrapped chat fallback (same definitions as docs/STATS.md). Do not edit below this line.
 import base64, datetime, json, os, re, time, zipfile, zlib
 from collections import Counter, defaultdict
-os.environ["TZ"] = TZ; time.tzset(); lt = time.localtime; D = lambda o: o if isinstance(o, dict) else {}
+YEAR = YEAR or (lambda d: d.year - (d.month == 1 and d.day <= 15))(datetime.date.today()); TZ = (TZ or "").strip()
+try:
+    import zoneinfo; TZ and TZ.upper() not in ("UTC", "GMT") and zoneinfo.ZoneInfo(TZ)
+except ImportError: pass
+except Exception: print("*** WARNING: unknown time zone %r. Using UTC; the cards will say (UTC). Use an IANA name like Europe/Paris. ***" % TZ); TZ = ""
+os.environ["TZ"] = TZ or "UTC"; time.tzset(); lt = time.localtime; D = lambda o: o if isinstance(o, dict) else {}
 def ts_of(v):
     if isinstance(v, (int, float)): return v / 1000.0 if v > 1e12 else float(v)
     try: return datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
@@ -128,18 +134,27 @@ P.sort(key=lambda p: p["ts"]); S = {"year": YEAR, "tools": [tool] if tool else [
 if P:
     f = datetime.date.fromtimestamp(min([v["first"] for v in sess.values()] + [P[0]["ts"]])); e = min(datetime.date.fromtimestamp(now), datetime.date(YEAR, 12, 31))
     S["range"] = {"from": f.isoformat(), "to": e.isoformat(), "days": (e - f).days + 1}
+    if not TZ: S["range"]["tz"] = "UTC"  # the cards say (UTC) instead of local time
     T = [p for p in P if p["text"]]
     if T: S["first"] = {"time": time.strftime("%H:%M", lt(T[0]["ts"])), "date": time.strftime("%Y-%m-%d", lt(T[0]["ts"])), "tool": tool}
-    by = defaultdict(list); [by[p["s"]].append(p) for p in P]; total, month, longest = 0.0, [0.0] * 12, None
+    by = defaultdict(list); [by[p["s"]].append(p) for p in P]; total, month, longest, iv = 0.0, [0.0] * 12, None, []
     for sid, ps in by.items():
         seg, s0 = 0.0, ps[0]["ts"]
         for k, p in enumerate(ps):
             gap = ps[k + 1]["ts"] - p["ts"] if k + 1 < len(ps) else None; lr = sess[sid]["last_reply"]
             cr = min(max(0.0, gap), 600) if gap is not None else (min(max(0.0, lr - p["ts"]), 600) if lr else 0.0)
-            total += cr; month[lt(p["ts"]).tm_mon - 1] += cr; seg += cr
+            if cr > 0: iv.append((p["ts"], p["ts"] + cr))
+            seg += cr
             if gap is None or gap > 1800:
                 if longest is None or seg > longest[0]: longest = (seg, s0)
                 seg = 0.0; s0 = ps[k + 1]["ts"] if gap is not None else s0
+    cur = None  # chats open side by side count once: merge the stretches, then split them at month starts
+    for a, b in sorted(iv) + [(float("inf"), 0.0)]:
+        if cur and a <= cur[1]: cur[1] = max(cur[1], b); continue
+        while cur and cur[0] < cur[1]:
+            t = lt(cur[0]); nxt = time.mktime((t.tm_year + (t.tm_mon == 12), t.tm_mon % 12 + 1, 1, 0, 0, 0, 0, 0, -1))
+            cut = min(cur[1], nxt) if nxt > cur[0] else cur[1]; total += cut - cur[0]; month[t.tm_mon - 1] += cut - cur[0]; cur[0] = cut
+        cur = [a, b]
     S["totals"] = {"hours": int(round(total / 3600)), "prompts": len(P), "sessions": len(sess), "hours_by_month": [int(round(x / 3600)) for x in month]}
     hourly = [0] * 24; cell = Counter()
     for p in P: t = lt(p["ts"]); hourly[t.tm_hour] += 1; cell[(t.tm_wday, t.tm_hour)] += 1
@@ -218,7 +233,7 @@ llm = {
   "genres": [{"name": "Debugging", "share": 31}, {"name": "Writing", "share": 24}],  # 3-5 kinds of task, shares add up to about 100
   "genre_surprise": "Renaming things",             # a funny niche genre
   "type_name": "The Night Owl",                    # a 2-3 word title for them
-  "diary": ["Day 3. They said please. I think we'll be friends.", "..."],  # 3 short entries from the AI's side
+  "diary": ["Day 3. They said please. I think we'll be friends.", "..."],  # 3 short entries from the AI's side; dates day first (29 Jan)
   "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"months": "Apr–Jun", "name": "..."}],  # 3-6 eras
   "book": {"title": "Forty Ways to Say “Fix It”", "blurb": "A novel in 412 prompts."},
   "place_why": "Because you prompt after midnight a lot.",
@@ -258,7 +273,7 @@ Copy the link **exactly as the code printed it**, in one piece. Never type it, s
 Reply with a short message:
 
 1. The link, as one clickable link: `[Open your Agents Wrapped](<the link>)`.
-2. One line: "Your stats live only in this link. Nothing was uploaded."
+2. One line: "Your stats live only in this link. There's no server, so nothing was sent to us."
 3. Offer `my-agents-wrapped.json` (path B wrote it to `/mnt/data/` when that folder exists) as a download link. If the link doesn't open, they can drop that file on https://agents-wrapped.vercel.app.
 4. One line: they can save each card as an image and share it, and switch styles on the page if they change their mind.
 
@@ -301,11 +316,12 @@ Rules for the quick edition:
 - If you know too little about them, say so in one line and suggest waiting for the export instead.
 
 Make the link in the same code cell as `llm` (define `llm` first; `<style>` is the name from step 1, `glow` for Glow;
-2026 is the current year):
+the year is this year, or last year until 15 January):
 
 ```python
 import base64, json, re, zlib
-def quick_link(llm, year=2026, look="glow"):
+def quick_link(llm, year=None, look="glow"):
+    import datetime; d = datetime.date.today(); year = year or d.year - (d.month == 1 and d.day <= 15)
     keep = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book", "roast", "toast")
     def nod(v):
         if isinstance(v, str): return None if re.search(r"\d", v) else v
@@ -316,10 +332,10 @@ def quick_link(llm, year=2026, look="glow"):
     raw = json.dumps({"v": 1, "q": 1, "s": {"year": year}, "l": l}, ensure_ascii=False, separators=(",", ":")).encode()
     c = zlib.compressobj(9, zlib.DEFLATED, -15); q = "?look=" + look if look != "glow" else ""
     return "https://agents-wrapped.vercel.app/" + q + "#v1." + base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode().rstrip("=")
-print(quick_link(llm, 2026, "<style>"))
+print(quick_link(llm, None, "<style>"))
 ```
 
-Reply as in step 5, with two changes: line 2 becomes "Your Wrapped lives only in this link. Nothing was uploaded.",
+Reply as in step 5, with two changes: line 2 becomes "Your Wrapped lives only in this link. There's no server, so nothing was sent to us.",
 and say it's the quick edition, and that they can send the same prompt with their export
 zip later for the full stats (ChatGPT: https://chatgpt.com/settings/data-controls → Export data; Claude.ai:
 https://claude.ai/new#settings/data-privacy-controls → Export data). There is no `my-agents-wrapped.json` to offer.

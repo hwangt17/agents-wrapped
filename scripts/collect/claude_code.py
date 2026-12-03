@@ -35,6 +35,8 @@ _HUMAN_SOURCES = frozenset(("typed", "queued", "suggestion_accepted"))
 _INTERRUPT = "[Request interrupted by user"
 _CONTINUED = "This session is being continued from a previous conversation"
 _AUTO_MODES = frozenset(("auto", "bypassPermissions", "acceptEdits", "dontAsk"))
+# "/name args": a slash command at the start (not a path like /Users/x/shot.png)
+_SLASH = re.compile(r"^\s*/([\w:.\-]+)(?:\s|$)")
 
 # ---------------------------------------------------------------------------
 # List prices in USD per million tokens, from Anthropic's public price list
@@ -149,6 +151,8 @@ class _Reader(object):
         self.task_calls = 0
         self.task_types = {}
         self.user_skills = set()
+        self.prompt_skills = set()  # lower-case names whose "/name ..." is a prompt (skills, custom commands)
+        self.seen_users = set()     # uuids of user lines already read (resumed sessions copy them)
         self.history_sessions = set()
         self.last_words = 0
 
@@ -193,7 +197,7 @@ class _Reader(object):
                     else:
                         n_paste += 1
             n_img += len(re.findall(r"\[Image #\d+\]", text))
-            cmd = common.is_bare_command(text)
+            cmd = common.is_bare_command(text) or self.is_command_line(text)
             if cmd:
                 cmds += 1
             src["prompts"].append({
@@ -223,6 +227,19 @@ class _Reader(object):
         src["coverage"]["history_prompts"] = n
         src["coverage"]["commands"] = cmds
         return n
+
+    def is_command_line(self, text):
+        """A shell line typed in bash mode ("!git status") or a built-in slash command with
+        arguments ("/model opus"). Skills and custom commands ("/review the diff") stay prompts."""
+        t = text.lstrip()
+        if t.startswith("!"):
+            return True
+        m = _SLASH.match(t)
+        if not m:
+            return False
+        name = m.group(1).lower()
+        short = name.split(":")[-1]
+        return name not in self.prompt_skills and short not in self.prompt_skills
 
     # ------------------------------------------------------- transcripts
     def read_transcripts(self):
@@ -380,6 +397,7 @@ class _Reader(object):
         good = 0
         owner = None
         cur_open = False
+        n_human = 0             # human turns in this file, copied ones included
         try:
             fh = open(path, "r", encoding="utf-8", errors="replace")
         except OSError:
@@ -476,6 +494,15 @@ class _Reader(object):
                     continue
                 if t != "user" or side:
                     continue
+                # a resumed session copies the earlier turns: read each user line once
+                uid = o.get("uuid")
+                dup = False
+                if uid:
+                    hu = hash(uid)
+                    if hu in self.seen_users:
+                        dup = True
+                    else:
+                        self.seen_users.add(hu)
                 if o.get("turnOrigin") == "scheduled":
                     mark_feature(src, "Runs while you sleep", ts)
                 _org = o.get("origin")
@@ -504,7 +531,8 @@ class _Reader(object):
                 if any(x.startswith(_INTERRUPT) for x in texts):
                     rec = {"ts": ts, "secs": (ts - cur["ts"]) if cur else None,
                            "next": None}
-                    src["interrupts"].append(rec)
+                    if not dup:
+                        src["interrupts"].append(rec)
                     if cur is not None:
                         cur["interrupted"] = True
                     pending = rec
@@ -534,7 +562,10 @@ class _Reader(object):
                        "interrupted": False, "last": False, "cost": 0.0,
                        "wait": wait, "text": text, "words": 0, "end": None,
                        "prev_words": cur["words"] if (cur is not None and wait is not None) else None}
-                turns.append(cur)
+                n_human += 1
+                if not dup:
+                    turns.append(cur)
+                # a copied turn still moves the reading position (waits and Esc timing), uncounted
                 cur_open = True
                 last_human = ts
                 if pending is not None:
@@ -546,6 +577,8 @@ class _Reader(object):
         act.finish()
         if turns:
             turns[-1]["last"] = True
+            # the only turn of a one-prompt session (a resumed session's copied turns count too)
+            turns[-1]["solo"] = n_human == 1
             src["turns"].extend(turns)
         proj = common.project_name(cwd, self.home) if cwd else None
         if prs and proj:
@@ -602,6 +635,7 @@ class _Reader(object):
             cj = {}
         su = cj.get("skillUsage")
         if isinstance(su, dict):
+            self.prompt_skills.update(str(k).lower() for k in su)
             src["counters"]["skill_usage"] = {
                 k: int((v or {}).get("usageCount") or 0)
                 for k, v in su.items() if isinstance(v, dict)}
@@ -640,6 +674,8 @@ class _Reader(object):
             n = os.path.basename(os.path.dirname(p))
             skill_names.add(n)
             self.user_skills.add(n.lower())
+        for p in glob.glob(os.path.join(cdir, "commands", "**", "*.md"), recursive=True):
+            self.prompt_skills.add(os.path.splitext(os.path.basename(p))[0].lower())
         plugin_skills = set()
         inst = common.read_json(os.path.join(cdir, "plugins", "installed_plugins.json"), {}) or {}
         plugins = inst.get("plugins") if isinstance(inst, dict) else None
@@ -660,6 +696,8 @@ class _Reader(object):
                     plug = pid.split("@")[0]
                     for p in glob.glob(os.path.join(ip, "skills", "*", "SKILL.md")):
                         plugin_skills.add(plug + ":" + os.path.basename(os.path.dirname(p)))
+                    for p in glob.glob(os.path.join(ip, "commands", "*.md")):
+                        self.prompt_skills.add(os.path.splitext(os.path.basename(p))[0].lower())
 
         # MCP servers configured anywhere Claude Code reads them.
         mcp = set()
@@ -704,6 +742,9 @@ class _Reader(object):
             except OSError:
                 pass
 
+        self.prompt_skills.update(n.lower() for n in skill_names)
+        self.prompt_skills.update(n.lower() for n in plugin_skills)
+        self.prompt_skills.update(n.split(":")[-1].lower() for n in plugin_skills)
         src["rig"] = {
             "hooks": hooks,
             "mcp_servers": sorted(mcp),
