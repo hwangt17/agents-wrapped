@@ -181,8 +181,12 @@ body.landing > .glow{display:none}
   .lp-prompt code{flex:1}
   .lp-copy{align-self:auto;flex:none}
   .lp-rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px 26px;max-width:1240px;margin:56px auto 50px;padding:0 32px;overflow:visible}
+}
+/* the fanned hand of nine looks: only where all nine fit; narrower screens keep the swipe rail */
+@media (min-width:1100px){
+  .lp-hand{--hb:min(calc(12.6vw / var(--z,1)),260px)}
   .lp-hand{justify-content:center;gap:0;overflow:visible;padding:40px 20px 0;margin-top:40px}
-  .lp-hand>li{flex:0 0 172px;margin-left:-40px;transition:z-index 0s .2s}
+  .lp-hand>li{flex:0 0 var(--hb);margin-left:calc(var(--hb) * -.24);transition:z-index 0s .2s}
   .lp-hand>li:first-child{margin-left:0}
   .lp-hand>li:hover{z-index:20;transition:none}
   .lp-hand>li:nth-child(1) .lp-c{transform:translateY(48px) rotate(-14deg)}
@@ -200,8 +204,9 @@ body.landing > .glow{display:none}
   .lp-hand>li:nth-child(3) b,.lp-hand>li:nth-child(7) b{margin-top:23px}
   .lp-hand>li:nth-child(4) b,.lp-hand>li:nth-child(6) b{margin-top:15px}
 }
-@media (min-width:1200px){
-  .lp-hand>li{flex-basis:190px;margin-left:-44px}
+@media (min-width:760px) and (max-width:1099px){
+  .lp-hand{justify-content:flex-start;padding:24px 40px 30px;gap:22px}
+  .lp-hand>li{flex:0 0 200px}
 }
 
 /* ---------- viewer add-ons (body.wrapped): Make yours, Play with sound, mute ---------- */
@@ -220,3 +225,18 @@ body.landing > .glow{display:none}
 }
 
 @media (max-width:640px){.lp-drop{min-height:150px}}
+@media (max-width:759px){.lp-pick{font-size:clamp(16px,5vw,19px)}}
+@media (max-width:359px){
+  .lp-play-pill{height:44px;padding:0 16px 0 12px;font-size:15px;gap:7px}
+  .lp-play-pill svg{width:18px;height:18px}
+  .lp-go{height:56px;padding:0 30px;font-size:19px}
+}
+/* long one-line commands wrap instead of running out of their box */
+.lp-prompt-sh code{overflow-wrap:anywhere}
+/* inline text buttons ("ChatGPT", "Claude.ai") get a finger-sized hit area without moving the text */
+.lp-inline{padding:10px 2px;margin:-10px -2px}
+/* big screens: scale the whole page up so buttons and type keep their weight */
+@media (min-width:1800px){#landing{--z:1.2;zoom:1.2}}
+@media (min-width:2300px){#landing{--z:1.4;zoom:1.4}}
+#landing .lp-m1{min-height:calc(100svh / var(--z,1))}
+@media (max-width:400px){.lp-prompt-sh code{font-size:12.5px}.lp-prompt-sh .lp-nw{white-space:normal}}
