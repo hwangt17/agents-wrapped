@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .vw header{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:calc(var(--k) * 2) calc(var(--k) * 3);flex-wrap:wrap}
 .vw h1{margin:0;font:800 clamp(30px,calc(var(--k) * 6.4),104px)/.9 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.04em}
 .vw h1 em{font-style:normal}
-.sub{margin:calc(var(--k) * 1.1) 0 0;color:var(--mut);font-size:clamp(13px,calc(var(--k) * 1.7),24px)}
+.sub:not(.wc .sub){margin:calc(var(--k) * 1.1) 0 0;color:var(--mut);font-size:clamp(13px,calc(var(--k) * 1.7),24px)}
 .htools{display:flex;align-items:center;gap:calc(var(--k) * 3)}
 .tabs{display:inline-flex;gap:calc(var(--k) * 2.6)}
 .tabs button{border:0;background:none;padding:calc(var(--k) * .6) 0;font:800 clamp(17px,calc(var(--k) * 2.6),40px)/1 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.02em;color:var(--pf);opacity:.5;border-bottom:max(2px,calc(var(--k) * .35)) solid transparent;transition:opacity .15s}

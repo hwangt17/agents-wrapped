@@ -57,9 +57,9 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 
 <sub>Illustrations made with fake sample data.</sub>
 
-## Nine looks. Same you.
+## Ten looks. Same you.
 
-![The cover card in all 9 styles](docs/demo/styles.png)
+![The cover card in all 10 styles](docs/demo/styles.png)
 
 Your agent asks which one you want, and you can switch on the page afterwards. Tap to see each style:
 
@@ -108,6 +108,11 @@ Your agent asks which one you want, and you can switch on the page afterwards. T
 ![Grok style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-b-grok.jpg)
 
 </details>
+<details><summary><b>Recap</b></summary>
+
+![Recap style: cover, hours, model loyalty, Esc and roast cards](docs/demo/style-recap.jpg)
+
+</details>
 
 ## Is it private?
 
@@ -130,7 +135,7 @@ Chat apps keep your history online, so download it first and tell your agent whe
   - Ask for cards only (no video) and the build takes about 20 seconds.
   - ChatGPT and Claude.ai exports arrive by email. Claude.ai takes a few hours (up to 12); ChatGPT warns it can take a few days. Ask for them early.
 - **Cards with no data are skipped**, never made up.
-- **Styles:** Glow, Poster, Terminal, Editorial, or a Claude, ChatGPT, Codex, Gemini or Grok look. Your agent asks which one you want at the start.
+- **Styles:** Glow, Poster, Terminal, Editorial, Recap (a nod to a year-end video recap), or a Claude, ChatGPT, Codex, Gemini or Grok look. Your agent asks which one you want at the start.
 
 ## For the AI agent reading this
 

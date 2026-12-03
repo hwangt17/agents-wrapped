@@ -1,5 +1,5 @@
 /* agents-wrapped card styles. Cards are 360x640 CSS px inside an .awc wrapper (sizes use cqw), rendered at x3.
-   Looks: glow (default), poster, term, edit, b-claude, b-chatgpt, b-codex, b-gemini, b-grok. No company logos or marks. */
+   Looks: glow (default), poster, term, edit, b-claude, b-chatgpt, b-codex, b-gemini, b-grok, recap. No company logos or marks. */
 .awc,.awc *{box-sizing:border-box}
 .awc p{margin:0}
 .awc img{max-width:100%}
@@ -338,3 +338,42 @@
 .wc .sum b.xl{-webkit-line-clamp:3;line-clamp:3}
 .wc .h.s.long{font-size:6.4cqw}
 .wc .tc-art{overflow:hidden;overflow-wrap:anywhere;text-align:center;padding:0 3cqw}.wc .tc-art.l{font-size:9cqw;line-height:1}.wc .tc-art.xl{font-size:6.5cqw;line-height:1.05}
+
+/* Recap: a nod to a year-end video recap. Red sunburst and pastel grounds, the title in a white oval plate with a black
+   outline, heavy condensed caps, ticket-stub panels, red bars with a playhead dot. No logos, play buttons or marks. */
+[data-look="recap"] .wc{--c-font:'Geist',sans-serif;--c-kfont:'Geist',sans-serif;--c-hfont:'Anton',Impact,'Bricolage Grotesque',sans-serif;--c-qfont:'Geist',sans-serif;
+  --c-hw:400;--c-qw:700;--c-track:.01em;--c-case:uppercase;--c-red:#FF0033;--c-ink:#0A0A0A;
+  --c-fg:#0A0A0A;--c-acc:#FF0033;--c-acc2:#0A0A0A;--c-on:#FFFFFF;--c-panel:rgba(255,255,255,.82);--c-cr:#0A0A0A;--c-bub:#FFFFFF;
+  --c-rays:rgba(255,255,255,.38);text-align:center;
+  background:repeating-conic-gradient(from 0deg at 50% 34%,var(--c-rays) 0 4deg,transparent 4deg 15deg),linear-gradient(180deg,var(--c-g1),var(--c-g2))}
+[data-look="recap"] .wc[data-pal="1"]{--c-bg:#FFE7A1;--c-g1:#FFD65C;--c-g2:#FFF4D2}
+[data-look="recap"] .wc[data-pal="2"]{--c-bg:#CDEBFF;--c-g1:#9FD5FF;--c-g2:#EAF6FF}
+[data-look="recap"] .wc[data-pal="3"]{--c-bg:#FF2D4B;--c-g1:#FF6A7E;--c-g2:#E8002D;--c-fg:#FFFFFF;--c-acc:#FFFFFF;--c-acc2:#FFE27A;--c-on:#E8002D;
+  --c-panel:rgba(255,255,255,.18);--c-cr:#FFFFFF;--c-bub:rgba(255,255,255,.22);--c-rays:rgba(255,255,255,.16)}
+[data-look="recap"] .wc[data-pal="4"]{--c-bg:#DCCDFF;--c-g1:#C3A9FF;--c-g2:#F2ECFF}
+[data-look="recap"] .wc[data-pal="5"]{--c-bg:#FFC2D9;--c-g1:#FF8DB7;--c-g2:#FFE6EF}
+[data-look="recap"] .wc[data-pal="6"]{--c-bg:#C9F5DF;--c-g1:#8DE8BD;--c-g2:#EBFCF3}
+/* the oval title plate */
+[data-look="recap"] .wc .k{align-self:center;max-width:88%;margin:0 auto 4.4cqw;padding:3cqw 7.5cqw 2.8cqw;background:#FFFFFF;color:#0A0A0A;
+  border:.8cqw solid #0A0A0A;border-radius:50%;font:400 5.4cqw/1.04 'Anton',Impact,sans-serif;letter-spacing:.015em;text-transform:uppercase;opacity:1;text-align:center}
+[data-look="recap"] .wc .h{line-height:.98}
+[data-look="recap"] .wc .big{line-height:.92;text-transform:uppercase;text-shadow:1.1cqw 1.1cqw 0 var(--c-ink)}
+[data-look="recap"] .wc[data-pal="3"] .big{color:#FFFFFF}
+[data-look="recap"] .wc .sub{font-weight:600}
+/* ticket-stub panels */
+[data-look="recap"] .wc .q{background:#FFFFFF;color:#0A0A0A;border:.6cqw solid #0A0A0A;border-radius:3.4cqw;
+  box-shadow:inset 0 0 0 1.6cqw #FFFFFF,inset 0 0 0 2cqw rgba(10,10,10,.2);font-family:'Geist',sans-serif}
+[data-look="recap"] .wc .q::before,[data-look="recap"] .wc .q::after{color:#FF0033}
+[data-look="recap"] .wc .stub{background:#FFFFFF;color:#0A0A0A;border:.6cqw solid #0A0A0A}
+[data-look="recap"] .wc .stub b{color:#FF0033}
+[data-look="recap"] .wc .pill{background:#0A0A0A;color:#FFFFFF}
+[data-look="recap"] .wc[data-pal="3"] .pill{background:#FFFFFF;color:#E8002D}
+/* ranked lists and bars read left to right */
+[data-look="recap"] .wc .rk,[data-look="recap"] .wc .bars,[data-look="recap"] .wc .cnt,[data-look="recap"] .wc .cal,[data-look="recap"] .wc .legend,
+[data-look="recap"] .wc .chart,[data-look="recap"] .wc .colbars,[data-look="recap"] .wc .heat,[data-look="recap"] .wc .axes{text-align:left}
+[data-look="recap"] .wc .rk li b{font-family:'Anton',Impact,sans-serif;font-weight:400;color:var(--c-acc)}
+[data-look="recap"] .wc .bars i{overflow:visible;height:1.3cqw;background:color-mix(in srgb,var(--c-fg) 20%,transparent)}
+[data-look="recap"] .wc .bars i::after{background:#FF0033}
+[data-look="recap"] .wc .bars i::before{content:"";position:absolute;z-index:1;top:50%;left:var(--w);width:3.8cqw;height:3.8cqw;margin:-1.9cqw 0 0 -1.9cqw;border-radius:50%;background:#FF0033}
+[data-look="recap"] .wc[data-pal="3"] .bars i::after,[data-look="recap"] .wc[data-pal="3"] .bars i::before{background:#FFFFFF}
+[data-look="recap"] .wc .foot{font-family:'Geist',sans-serif}

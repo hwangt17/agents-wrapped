@@ -68,6 +68,12 @@ def page(build):
     head = ('<meta name="description" content="Spotify Wrapped, but for your year with ChatGPT, Claude and other AI agents.">\n'
             '<meta name="referrer" content="no-referrer">\n'
             '<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
+            '<meta property="og:type" content="website"><meta property="og:url" content="https://agents-wrapped.vercel.app/">\n'
+            '<meta property="og:title" content="Agents Wrapped: Spotify Wrapped, but for your AI">\n'
+            '<meta property="og:description" content="Story cards and a video about your year with Claude Code, Codex, ChatGPT or Claude.ai. One prompt, free, nothing uploaded.">\n'
+            '<meta property="og:image" content="https://agents-wrapped.vercel.app/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">\n'
+            '<meta property="og:image:alt" content="Your year with AI, wrapped: a fan of story cards">\n'
+            '<meta name="twitter:card" content="summary_large_image">\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
             '<link rel="stylesheet" href="cards.css">\n<link rel="stylesheet" href="page.css">\n<link rel="stylesheet" href="web.css">\n')
     h = h.replace('</head>', head + '</head>', 1)
@@ -165,7 +171,7 @@ def main():
     for src, dst in ((('templates', 'cards.js'), 'cards.js'), (('templates', 'cards.css'), 'cards.css'), (('templates', 'live.js'), 'live.js'),
                      (('web', 'app.js'), 'app.js'), (('web', 'sound.js'), 'sound.js'), (('web', 'web.css'), 'web.css'),
                      (('web', 'landing.css'), 'landing.css'), (('web', 'landing.js'), 'landing.js'),
-                     (('web', 'favicon.svg'), 'favicon.svg'), (('web', 'apple-touch-icon.png'), 'apple-touch-icon.png')):
+                     (('web', 'favicon.svg'), 'favicon.svg'), (('web', 'apple-touch-icon.png'), 'apple-touch-icon.png'), (('web', 'og.jpg'), 'og.jpg')):
         shutil.copy2(os.path.join(ROOT, *src), os.path.join(out, dst))
     shutil.copytree(os.path.join(WEB, 'landing'), os.path.join(out, 'landing'))  # landing card images (shown until the live cards draw)
     for f in os.listdir(os.path.join(WEB, 'vendor')):

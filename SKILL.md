@@ -25,6 +25,7 @@ The user should only have to type one prompt and answer one question (the style)
 3. **Terminal**: amber on black, like a shell window
 4. **Editorial**: magazine look, cream paper and red
 5. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
+6. **Recap**: a year-end video recap: red and pastel, big condensed caps, oval titles
 
 They can also answer in their own words ("dark", "like a magazine"); pick the closest. If they don't answer or say "you pick", use Glow. Map the answer to `--look` in step 4. If you can run commands in the background, start step 2 before asking, so no time is lost while they decide.
 
@@ -92,6 +93,7 @@ Add `--look <name>` for the style they picked in step 1 (Glow needs no flag):
 - default: glow
 - Poster → `poster`, Terminal → `term`, Editorial → `edit`
 - Claude → `b-claude`, ChatGPT → `b-chatgpt`, Codex → `b-codex`, Gemini → `b-gemini`, Grok → `b-grok`
+- Recap → `recap`
 
 Add `--no-video` for cards only. The first run downloads the songs, memes, GIFs and fonts (links in `media/manifest.json`) and takes a few minutes.
 
