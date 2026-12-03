@@ -183,6 +183,142 @@ class CollectFixtureTest(unittest.TestCase, ShapeMixin):
         self.assertIn("login test", terms)
 
 
+EDGE = os.path.join(FIX, "edge")
+
+
+class EdgeCasesTest(unittest.TestCase):
+    """Small fixture homes in tests/fixtures/edge, one per reader edge case."""
+
+    def collect(self, name, extra=()):
+        with tempfile.TemporaryDirectory() as out:
+            return run_collect(os.path.join(EDGE, name), out, extra)[0]
+
+    def test_parallel_sessions_count_once(self):
+        # two sessions side by side (2 h each, a minute apart) and one across 31 Mar -> 1 Apr
+        s = self.collect("parallel")
+        self.assertEqual(s["totals"]["hours"], 4)            # 2:01 merged + 2:00, not 6
+        hm = s["totals"]["hours_by_month"]
+        self.assertEqual(hm[1:4], [2, 1, 1])
+        self.assertEqual(sum(hm), 4)
+        self.assertEqual(s["heat"]["longest_session"]["minutes"], 120)   # still per session
+
+    def test_codex_ide_prompts_kept(self):
+        texts = [p["text"] for p in self.digest("codex")["earliest_prompts"]]
+        self.assertIn("rename the retry helper please", texts)   # the request after the IDE context
+        self.assertIn("now add a test", texts)
+        self.assertFalse([t for t in texts if "Context from my IDE" in t])   # context with no request is dropped
+
+    def test_codex_year_from_events(self):
+        s = self.collect("codex")
+        cx = s["sources"]["codex"]
+        # the 2025/12/31 file's 2026 prompt counts, its 2025 one doesn't; the IDE file has 2 prompts
+        self.assertEqual(cx["prompts"], 3)
+        self.assertEqual(s["first"]["date"], "2026-01-01")
+        self.assertEqual(cx["sessions_interactive"], 2)
+        self.assertEqual(cx["exec_runs"], 0)                   # files with only 2025 events add nothing
+        self.assertEqual(cx["subagent_threads"], 0)
+        self.assertEqual(s["army"]["subagents"], 0)
+
+    def digest(self, name):
+        with tempfile.TemporaryDirectory() as out:
+            return run_collect(os.path.join(EDGE, name), out)[1]
+
+    def test_codex_tokens_only_this_year(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        try:
+            from collect import codex
+        finally:
+            sys.path.pop(0)
+        import calendar
+        start = calendar.timegm((2026, 1, 1, 0, 0, 0))
+        end = calendar.timegm((2027, 1, 1, 0, 0, 0))
+        src = codex.collect(os.path.join(EDGE, "codex"), start, end, 2026)
+        self.assertEqual(src["tokens"]["gpt-5.5"]["input"], 500)   # 1,500 running total minus last year's 1,000
+
+    def test_bash_lines_and_commands(self):
+        s = self.collect("cc")
+        cc = s["sources"]["claude_code"]
+        # "fix the header", "/tidy …" (a skill), "/standup …" (a custom command), "/home/demo/shot.png …" (a path)
+        # are prompts; "!git status", "/model opus" and "/clear" are commands, plus 10 transcript turns
+        self.assertEqual(cc["commands"], 3)
+        hist = [p["text"] for p in self.digest("cc")["earliest_prompts"]]
+        self.assertNotIn("!git status", hist)
+        self.assertNotIn("/model opus", hist)
+        self.assertIn("/tidy clean up the imports", hist)
+        self.assertIn("/standup for today", hist)
+
+    def test_resumed_session_and_ghosted(self):
+        s = self.collect("cc")
+        cc = s["sources"]["claude_code"]
+        self.assertEqual(cc["transcript_turns"], 12)           # 8 + 1 new in the resumed file + 1 + 1 + 1 new
+        self.assertEqual(s["esc"]["count"], 1)                 # the copied interrupt isn't counted again
+        # 12 replies: 1 cut off, 1 the only reply of a one-prompt session; the resumed session's
+        # one new turn and the long session's last reply are not ghosted, and neither is the one-prompt
+        # session 6666… that 7777… resumed later (read first, so it must be un-ghosted afterwards)
+        self.assertEqual(s["wasted"], {"kept": 83, "interrupted": 9, "ghosted": 8, "cost": 20})
+
+    def test_project_commands_are_prompts(self):
+        # "/deploy staging" is a command of the project itself (<project>/.claude/commands), so it's a prompt
+        import shutil
+        home = tempfile.mkdtemp()
+        try:
+            proj = os.path.join(home, "work", "shop")
+            os.makedirs(os.path.join(proj, ".claude", "commands"))
+            with open(os.path.join(proj, ".claude", "commands", "deploy.md"), "w") as fh:
+                fh.write("Deploy $ARGUMENTS\n")
+            os.makedirs(os.path.join(home, ".claude"))
+            with open(os.path.join(home, ".claude", "history.jsonl"), "w") as fh:
+                for i, t in enumerate(["/deploy staging", "/model opus", "add a footer"]):
+                    fh.write(json.dumps({"display": t, "pastedContents": {}, "timestamp": 1775120400000 + i * 60000,
+                                         "project": proj, "sessionId": "h1"}) + "\n")
+            with tempfile.TemporaryDirectory() as out:
+                s, d = run_collect(home, out)
+            self.assertEqual(s["sources"]["claude_code"]["commands"], 1)      # only /model opus
+            self.assertIn("/deploy staging", [p["text"] for p in d["earliest_prompts"]])
+        finally:
+            shutil.rmtree(home)
+
+    def test_hours_stop_at_year_end(self):
+        # a prompt two minutes before New Year covers two minutes of this year, none of next January
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        old_tz = os.environ.get("TZ")
+        os.environ["TZ"] = "UTC"
+        import time
+        time.tzset()
+        try:
+            from collect import common, metrics
+            import calendar
+            start, end = calendar.timegm((2026, 1, 1, 0, 0, 0)), calendar.timegm((2027, 1, 1, 0, 0, 0))
+            src = common.new_source("claude_code", "Claude Code")
+            for ts in (end - 120 - 300, end - 120):
+                src["prompts"].append({"ts": ts, "text": "go on", "session": "s1", "project": None,
+                                       "pasted": 0, "images": 0, "cmd": False})
+            src["sessions"]["s1"] = {"first": end - 420, "last": end - 120, "active": 300, "spans": [],
+                                     "prompts": 2, "title": None, "project": None,
+                                     "last_turn": (end - 120, end + 480)}
+            ht = metrics.Builder([src], 2026, start, end, end - 1, None, []).human_time()
+            self.assertEqual(ht["total"], 420)                  # 5 min to the next prompt + 2 min to midnight
+            self.assertEqual(ht["by_month"][0], 0)
+            self.assertEqual(ht["by_month"][11], 420)
+        finally:
+            sys.path.pop(0)
+            if old_tz is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old_tz
+            time.tzset()
+
+    def test_default_year(self):
+        import datetime
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("aw_collect_main", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.default_year(datetime.date(2027, 1, 10)), 2026)
+        self.assertEqual(mod.default_year(datetime.date(2027, 1, 16)), 2027)
+        self.assertEqual(mod.default_year(datetime.date(2026, 12, 4)), 2026)
+
+
 class CollectEmptyHomeTest(unittest.TestCase, ShapeMixin):
     def test_empty_home(self):
         with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as out:

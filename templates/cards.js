@@ -56,6 +56,16 @@ function cap1(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.sli
 function seed(n) { var x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); }
 function line(L, k, fallback) { var v = get(L, 'lines.' + k); return v ? esc(v) : fallback; }
 function head(L, k, fallback) { var v = get(L, 'heads.' + k); return v ? esc(v) : fallback; }
+/* The Claude Code transcript window, when it is shorter than the range: {since: "7 Oct", days: 58}, else null.
+   Cards built on transcripts only (sources.transcript_only_keys) say so. */
+function win(S) {
+  var since = get(S, 'sources.coverage.transcript_since') || get(S, 'sources.claude_code.oldest_transcript');
+  var td = get(S, 'sources.claude_code.transcript_days'), rd = get(S, 'range.days');
+  if (!ymd(since) || !num(td) || !num(rd) || td <= 0 || td >= rd) return null;
+  return {since: dShort(since), days: td};
+}
+/* the clock's label: "local time", or "UTC" when the chat edition had no (valid) time zone */
+function tzWord(S) { var z = get(S, 'range.tz'); return typeof z === 'string' && /^[A-Za-z0-9+:\-]{1,9}$/.test(z) ? esc(z) : null; }
 /* "1 time", "2 times" */
 function times(n, word) { return fmt(n) + ' ' + (word || 'time') + (n === 1 ? '' : 's'); }
 
@@ -324,7 +334,7 @@ var CARDS = [
   ['trust', 'habits', 1, 'Trust meter'], ['patience', 'habits', 2, 'Patience'], ['esc', 'habits', 3, 'The Esc key'], ['ghost', 'habits', 4, 'Ghosted sessions'], ['paste', 'habits', 5, 'The paste reflex'], ['groundhog', 'habits', 6, 'Groundhog bug'], ['rage', 'habits', 2, 'Rage curve'], ['voice', 'habits', 3, 'Voice prompts'],
   ['cloud', 'words', 4, 'Your words'], ['hits', 'words', 5, 'Greatest hits'], ['receipts', 'words', 6, 'The little things'], ['lazy', 'words', 1, 'The laziness curve'], ['lang', 'words', 2, 'Language switch'],
   ['phrases', 'agent', 3, 'Its catchphrases'], ['caught', 'agent', 4, 'Caught it making things up'], ['diary', 'agent', 5, 'Your agent’s diary'],
-  ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your year in session titles'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
+  ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your session titles'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
   ['summary', 'end', 6, 'Your summary'], ['more', 'end', 3, 'Get the full stats']
 ];
 /* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats */
@@ -334,6 +344,8 @@ var CORE = ['cover', 'hours', 'clock', 'genres', 'skills', 'models', 'level', 'w
 var WILD = ['first', '3am', 'ghost', 'groundhog', 'caught'];
 /* cards that fill a reel slot when a core or wild card has no data, best first */
 var POOL = ['hits', 'lang', 'patience', 'paste', 'lazy', 'trust', 'limits', 'receipt', 'voice', 'heat', 'projects', 'mcp', 'army', 'rig', 'cloud', 'diary', 'eras', 'titles', 'place', 'book'];
+/* card key -> its stats key, where they differ (for sources.transcript_only_keys) */
+var STATS_KEY = {titles: 'session_titles'};
 function dur(k) { return k === 'cover' ? 2.5 : k === 'summary' ? 4.5 : 3; }
 
 function typeName(S, L) { return L.type_name ? esc(L.type_name) : get(S, 'type.code') ? 'Type ' + esc(S.type.code) : null; }
@@ -364,7 +376,7 @@ F.first = function (S, L, X) {
   var text = pickL(lf.text) || safeText(f.text, X);
   var quote = text ? '<p class="q">' + esc(text) + '</p>' : (f.text ? '<p class="q hid">(we’ll keep that one between you and your agent)</p>' : '');
   var where = [f.tool ? esc(f.tool) : '', pickL(lf.project) ? 'project “' + esc(lf.project) + '”' : ''].filter(Boolean).join(' · ');
-  return '<p class="k">Your ' + esc(X.year) + ' started at</p><p class="big">' + esc(f.time) + '</p><p class="sub">' + (f.date ? esc(dLong(f.date)) + ', local time. ' : '') + line(L, 'first', fb) + '</p>' +
+  return '<p class="k">Your ' + esc(X.year) + ' started at</p><p class="big">' + esc(f.time) + '</p><p class="sub">' + (f.date ? esc(dLong(f.date)) + (tzWord(S) ? ' (' + tzWord(S) + '). ' : ', local time. ') : '') + line(L, 'first', fb) + '</p>' +
     art(GIF(X.M, 'first')) + quote + (where ? '<p class="tiny">' + where + '</p>' : '') + X.foot;
 };
 
@@ -390,7 +402,7 @@ F.clock = function (S, L, X) {
     chart = bars(hr, ['0', '', '', '', '', '', '6', '', '', '', '', '', '12', '', '', '', '', '', '18', '', '', '', '', ''], {hi: hi, val: ('0' + hi).slice(-2) + ':00', gap: 1.5, title: 'Prompts by hour'});
   } else if (num(pk.hour)) hi = pk.hour;
   var fb = [pk.dow ? 'Busiest day: ' + esc(pk.dow) + '.' : '', hi != null ? 'Busiest hour: ' + ('0' + hi).slice(-2) + ':00.' : ''].filter(Boolean).join(' ') || 'Your busiest hours, in your own time zone.';
-  return '<p class="k">Your prompt clock (local time)</p><p class="h">' + SHIFT[top] + '</p>' + stubs + art(chart) + '<p class="sub">' + line(L, 'clock', fb) + '</p>' + X.foot;
+  return '<p class="k">Your prompt clock (' + (tzWord(S) || 'local time') + ')</p><p class="h">' + SHIFT[top] + '</p>' + stubs + art(chart) + '<p class="sub">' + line(L, 'clock', fb) + '</p>' + X.foot;
 };
 
 F.heat = function (S, L, X) {
@@ -420,30 +432,38 @@ F['3am'] = function (S, L, X) {
   var c3 = items.filter(function (i) { return /^0?3:/.test(i.time || ''); })[0] || items[0];
   var n = get(S, 'night.count');
   var fb = num(n) && n > 0 ? 'Nobody makes good decisions at 3am. You made ' + fmt(n) + '.' : 'Nobody makes good decisions at 3am.';
-  return '<p class="k">Between 1 and 5am you asked about</p><div class="cnt">' + items.map(function (i) { return '<p>' + esc(i.text) + ' <b>' + esc(hm(i.time)) + '</b></p>'; }).join('') + '</div>' +
+  return '<p class="k">Between 1 and 5am' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') + ' you asked about</p><div class="cnt">' + items.map(function (i) { return '<p>' + esc(i.text) + ' <b>' + esc(hm(i.time)) + '</b></p>'; }).join('') + '</div>' +
     art(GIF(X.M, '3am', c3.time ? 'me at ' + hm(c3.time) + 'am' : ''), 1) + '<p class="sub">' + line(L, '3am', fb) + '</p>' + X.foot;
 };
 
 F.genres = function (S, L, X) {
   var g = arr(L.genres).filter(function (x) { return x && x.name; }).slice(0, 5); if (!g.length) return null;
   var sub = L.genre_surprise ? 'The genre you didn’t know you had: <b>' + esc(L.genre_surprise) + '</b>.' : line(L, 'genres', 'Mostly ' + esc(g[0].name).toLowerCase() + '.');
-  return '<p class="k">Your top task genres' + (X.quick ? ' (our guess)' : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' + X.foot;
+    var shares = !X.quick && g.some(function (x) { return num(x.share); });
+  return '<p class="k">Your top task genres' + (X.quick ? ' (our guess)' : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' +
+    (shares ? '<p class="tiny">Shares are your agent’s rough guess.</p>' : '') + X.foot;
 };
 
 F.projects = function (S, L, X) {
   /* never the real names: the agent's aliases (L.projects), else "project 1", "project 2"… */
   var p = arr(S.projects).filter(function (x) { return x && x.name; }).slice(0, 5); if (!p.length) return null;
-  return '<p class="k">Your top projects</p>' + rk(p.map(function (x) { return {name: esc(X.alias(x.name)), em: (num(x.prompts) ? fmt(x.prompts) : '') + (num(x.prs) ? ' · ' + fmt(x.prs) + (x.prs === 1 ? ' PR' : ' PRs') : '')}; })) + SP +
-    '<p class="sub">' + line(L, 'projects', 'Most of it went into ' + esc(X.alias(p[0].name)) + '.') + '</p>' + X.foot;
+  /* PR counts only where there are some (they come from the transcripts, so they carry the window note) */
+  var prs = p.some(function (x) { return has(x.prs); }), w = win(S), tot = get(S, 'totals.prompts');
+  var most = num(p[0].prompts) && num(tot) && tot > 0 && p[0].prompts * 2 >= tot;
+  return '<p class="k">Your top projects</p>' + rk(p.map(function (x) { return {name: esc(X.alias(x.name)), em: (num(x.prompts) ? fmt(x.prompts) : '') + (has(x.prs) ? ' · ' + fmt(x.prs) + (x.prs === 1 ? ' PR' : ' PRs') : '')}; })) + SP +
+    '<p class="sub">' + line(L, 'projects', (most ? 'Most of it went into ' : 'Top of the list: ') + esc(X.alias(p[0].name)) + '.') + '</p>' + (prs && w ? '<p class="note">PRs since ' + esc(w.since) + '</p>' : '') + X.foot;
 };
 
 F.skills = function (S, L, X) {
   var sk = S.skills || {}, top = named(sk.top, X), t = top[0]; if (!t) return null;
   var c = L.skill_card || {}, rows = [];
-  if (num(t.share)) rows.push(['Share of skill calls', fmt(t.share) + '%']);
-  if (num(t.calls)) rows.push(['Called', fmt(t.calls) + '×']);
+  /* all_time: Claude Code's lifetime counter, so the counts say "all-time"; a "first used" date in the transcripts'
+     first month is just where the logs start, so it isn't shown */
+  var all = sk.all_time === true, w = win(S), early = arr(get(S, 'sources.coverage.skills_first_earliest_seen'));
+  if (num(t.share)) rows.push([all ? 'Share of calls, all-time' : 'Share of skill calls', fmt(t.share) + '%']);
+  if (num(t.calls)) rows.push([all ? 'Called, all-time' : 'Called', fmt(t.calls) + '×']);
   if (c.move) rows.push(['Special move', esc(c.move)]);
-  if (t.first) rows.push(['First used', esc(dShort(t.first))]);
+  if (t.first && !(w && early.indexOf(t.name) > -1)) rows.push(['First used', esc(dShort(t.first))]);
   var r2 = top[1]; if (r2 && r2.name) rows.push(['Runner-up', '/' + esc(r2.name) + (num(r2.calls) ? ' · ' + fmt(r2.calls) + '×' : '')]);
   var of = num(sk.used) && sk.used > 0 ? ' · 1 of ' + fmt(sk.used) : '';
   return '<p class="k">Your No.1 skill</p><div class="tc"><div class="tc-in"><div class="tc-top"><span>Skill' + of + '</span><span>★★★★★</span></div><div class="tc-art' + (t.name.length > 22 ? ' xl' : t.name.length > 11 ? ' l' : '') + '">/' + esc(t.name) + '</div><div class="tc-name">' + (c.title ? esc(c.title) : 'Your go-to') + '</div><div class="tc-st">' +
@@ -452,7 +472,8 @@ F.skills = function (S, L, X) {
 
 F.mcp = function (S, L, X) {
   var m = named(S.mcp, X).slice(0, 5); if (!m.length) return null;
-  return '<p class="k">Your top MCP servers</p><p class="h s">The band behind your year</p>' + rk(m.map(function (x) { return {name: esc(x.name), em: num(x.calls) ? fmt(x.calls) : ''}; })) + SP + X.foot;
+  var w = win(S);
+  return '<p class="k">Your top MCP servers</p><p class="h s">' + (w ? 'The band behind your last ' + times(w.days, 'day') : 'The band behind your year') + '</p>' + rk(m.map(function (x) { return {name: esc(x.name), em: num(x.calls) ? fmt(x.calls) : ''}; })) + SP + X.foot;
 };
 
 /* Model family of a models.top name: every Claude model (Opus, Sonnet, Haiku, Fable, Mythos) is one family. */
@@ -505,7 +526,9 @@ F.level = function (S, L, X) {
   var lv = S.level || {}; if (!num(lv.lv)) return null;
   var feats = lv.features || {}, names = Object.keys(feats);
   var chk = names.length ? '<div class="chk">' + names.map(function (n) { return '<span' + (feats[n] ? '' : ' class="no"') + '>' + esc(n) + '</span>'; }).join('') + '</div>' : '';
-  var pts = names.map(function (n) { return ym(feats[n]); }).filter(function (m) { return m != null; }).sort(function (a, b) { return a - b; }).map(function (m) { return [m]; });
+  /* a feature first seen in the transcripts' first month may be older than the logs: no dot for it */
+  var early = win(S) ? arr(get(S, 'sources.coverage.level_earliest_seen')) : [];
+  var pts = names.filter(function (n) { return early.indexOf(n) < 0; }).map(function (n) { return ym(feats[n]); }).filter(function (m) { return m != null; }).sort(function (a, b) { return a - b; }).map(function (m) { return [m]; });
   var next = names.filter(function (n) { return !feats[n]; })[0];
   var fb = next ? 'Next level: ' + esc(next.charAt(0).toLowerCase() + next.slice(1)) + '.' : 'Every power feature, unlocked.';
   return '<p class="k">Agent pilot level</p><p class="big">Lv ' + fmt(lv.lv) + '</p>' + (lv.title ? '<p class="h s">' + esc(lv.title) + '</p>' : '') + chk + art(pts.length ? timeline(pts) : null) + '<p class="sub">' + line(L, 'level', fb) + '</p>' + X.foot;
@@ -515,34 +538,38 @@ F.limits = function (S, L, X) {
   var l = S.limits || {}; if (!has(l.count)) return null;
   var d = arr(l.by_dow), mx = maxOf(d), DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   var c = d.length === 7 && mx > 0 ? cols(d.map(function (v, i) { return [DOW[i], fmt(v || 0), pct(v || 0, mx)]; })) : SP;
-  var fb = l.top_dow && num(l.top_dow_count) ? fmt(l.top_dow_count) + ' of them on a ' + esc(l.top_dow) + '.' : 'The wall always wins.';
+  var n = l.top_dow_count, fb = 'The wall always wins.';
+  if (l.top_dow && num(n) && n > 0) fb = l.count === 1 ? 'It was a ' + esc(l.top_dow) + '.' : n === l.count ? 'All of them on a ' + esc(l.top_dow) + '.' : n === 1 ? 'Never twice on the same day.' : fmt(n) + ' of them on a ' + esc(l.top_dow) + '.';
   return '<p class="k">You hit the usage wall</p><p class="big">' + fmt(l.count) + '</p><p class="h s">time' + (l.count === 1 ? '' : 's') + '</p>' + c + '<p class="sub">' + line(L, 'limits', fb) + '</p>' + X.foot;
 };
 
 F.receipt = function (S, L, X) {
   var r = S.receipt || {}, c = r.cost || {}; if (!num(c.total) || c.total <= 0) return null;
   var rows = [];
-  if (num(c.input)) rows.push(['Input' + (num(r.input_tokens) ? ' ' + bigTok(r.input_tokens) + ' tok' : ''), c.input]);
-  if (num(c.output)) rows.push(['Output' + (num(r.output_tokens) ? ' ' + bigTok(r.output_tokens) + ' tok' : ''), c.output]);
-  if (num(c.cache)) rows.push(['Cache reads', c.cache]);
-  if (num(c.web)) rows.push(['Web searches', c.web]);
+  /* rows that round to $0.00 say nothing */
+  if (num(c.input) && c.input >= .005) rows.push(['Input' + (num(r.input_tokens) ? ' ' + bigTok(r.input_tokens) + ' tok' : ''), c.input]);
+  if (num(c.output) && c.output >= .005) rows.push(['Output' + (num(r.output_tokens) ? ' ' + bigTok(r.output_tokens) + ' tok' : ''), c.output]);
+  if (num(c.cache) && c.cache >= .005) rows.push(['Cache reads', c.cache]);
+  if (num(c.web) && c.web >= .005) rows.push(['Web searches', c.web]);
+  var w = win(S);
   var pt = r.priciest && num(r.priciest.cost) ? pickL(L.priciest) || safeText(r.priciest.text, X) : null;
   var p = r.priciest && num(r.priciest.cost) ? '<hr><p><span>Most expensive sentence:</span><span></span></p><p><span>' + (pt ? '“' + esc(pt) + '”' : '(one very long prompt)') + '</span><span>' + money(r.priciest.cost) + '</span></p>' : '';
-  return '<p class="k">The bill you didn’t pay</p><div class="rcpt"><p class="c">AGENT &amp; CO. · EST. ' + esc(X.year) + '</p><hr>' + rows.map(function (x) { return '<p><span>' + x[0] + '</span><span>' + money(x[1]) + '</span></p>'; }).join('') +
-    p + '<hr><p class="tot"><span>TOTAL</span><span>' + money(c.total) + '</span></p><p class="c">At list prices. Not what your plan cost.</p><div class="bc"></div></div>';
+  return '<p class="k">The bill you didn’t pay</p><div class="rcpt"><p class="c">AGENT &amp; CO. · ' + (w ? 'SINCE ' + esc(w.since.toUpperCase()) : 'EST. ' + esc(X.year)) + '</p><hr>' + rows.map(function (x) { return '<p><span>' + x[0] + '</span><span>' + money(x[1]) + '</span></p>'; }).join('') +
+    p + '<hr><p class="tot"><span>TOTAL</span><span>' + money(c.total) + '</span></p><p class="c">At list prices. Not what your plan cost.</p><div class="bc"></div></div>' + X.foot;
 };
 
 F.wasted = function (S, L, X) {
   var w = S.wasted || {}; if (!num(w.interrupted) || !num(w.kept)) return null;
-  var parts = [[w.kept, A, 'kept ' + fmt(w.kept) + '%'], [w.interrupted, 'var(--c-fg)', 'interrupted / reverted ' + fmt(w.interrupted) + '%']];
-  if (num(w.ghosted)) parts.push([w.ghosted, 'var(--c-panel)', 'ghosted ' + fmt(w.ghosted) + '%']);
-  var fb = num(w.cost) && w.cost > 0 ? '$' + fmt(Math.round(w.cost)) + ' you’ll never see again.' : 'Gone, never to return.';
-  return '<p class="k">Tokens you threw away</p><p class="big">' + fmt(w.interrupted) + '%</p>' + stack(parts) + legend(parts) + art(GIF(X.M, 'wasted', fmt(w.interrupted) + '% of my tokens: gone')) + '<p class="h s">' + line(L, 'wasted', fb) + '</p>' + X.foot;
+  /* shares of replies (not tokens); the $ is what the cut-off replies cost at list prices */
+  var parts = [[w.kept, A, 'kept ' + fmt(w.kept) + '%'], [w.interrupted, 'var(--c-fg)', 'cut off ' + fmt(w.interrupted) + '%']];
+  if (has(w.ghosted)) parts.push([w.ghosted, 'var(--c-panel)', 'never answered ' + fmt(w.ghosted) + '%']);
+  var fb = num(w.cost) && w.cost > 0 ? '$' + fmt(Math.round(w.cost)) + ' of replies you cut off.' : 'Gone, never to return.';
+  return '<p class="k">Replies you cut off</p><p class="big">' + fmt(w.interrupted) + '%</p>' + stack(parts) + legend(parts) + art(GIF(X.M, 'wasted', fmt(w.interrupted) + '% of my replies: cut off')) + '<p class="h s">' + line(L, 'wasted', fb) + '</p>' + X.foot;
 };
 
 F.trust = function (S, L, X) {
   var t = S.trust || {}; if (!num(t.auto)) return null;
-  var meme = MEME(X.M, 'harold', [['ME APPROVING ' + fmt(t.auto) + '%\nOF COMMANDS', 50, 10, 8.4], ['WITHOUT READING THEM', 50, 93, 7.8]]);
+  var meme = MEME(X.M, 'harold', [['ME LETTING IT RUN\n' + fmt(t.auto) + '% OF THE TIME', 50, 10, 8.4], ['NO QUESTIONS ASKED', 50, 93, 7.8]]);
   var fb = num(t.ask) ? 'It asked first ' + fmt(t.ask) + '% of the time.' : 'Trust, but don’t verify.';
   return '<p class="k">How much you trust your agent</p><p class="big">' + fmt(t.auto) + '%</p><p class="h s">of the time, no permission asked</p>' + art(meme) + '<p class="sub">' + line(L, 'trust', fb) + '</p>' + X.foot;
 };
@@ -551,8 +578,10 @@ F.patience = function (S, L, X) {
   var p = S.patience || {}; if (!num(p.median_seconds)) return null;
   var b = p.buckets || {}, ks = ['<5s', '<10s', '<30s', '<1m', '>1m'].filter(function (k) { return num(b[k]); }), mx = maxOf(ks.map(function (k) { return b[k]; }));
   var c = ks.length && mx > 0 ? cols(ks.map(function (k) { return [esc(k), fmt(b[k]), pct(b[k], mx)]; }), '%') : SP;
-  var fb = (num(p.agent_words) ? 'It wrote ' + times(p.agent_words, 'word') + '. You read ' + (p.agent_words === 1 ? 'it' : 'them') + ' in ' + times(p.median_seconds, 'second') + '. Sure.' : 'Did you even read it?') +
-    (num(p.queued) && p.queued > 0 ? ' And ' + times(p.queued) + ' you didn’t wait at all.' : '');
+  /* agent_words and median_seconds are both medians: a typical reply, a typical answer. "Sure." only when
+     that would be faster than anyone reads (over 400 words a minute) */
+  var fast = num(p.agent_words) && p.agent_words * 60 > 400 * Math.max(1, p.median_seconds);
+  var fb = num(p.agent_words) ? 'A typical reply: ' + times(p.agent_words, 'word') + '. A typical answer: ' + times(p.median_seconds, 'second') + ' later.' + (fast ? ' Sure.' : '') : 'Did you even read it?';
   return '<p class="k">After your agent finished, you replied in</p><p class="big">' + fmt(p.median_seconds) + 's</p>' + c + '<p class="sub">' + line(L, 'patience', fb) + '</p>' + X.foot;
 };
 
@@ -577,7 +606,7 @@ F.paste = function (S, L, X) {
   var p = S.paste || {}; if (!num(p.paste_only)) return null;
   var parts = [[p.paste_only, A, 'paste only ' + fmt(p.paste_only) + '%'], [p.paste_words || 0, 'var(--c-fg)', 'paste + words ' + fmt(p.paste_words || 0) + '%'], [p.words_only || 0, 'var(--c-panel)', 'words only ' + fmt(p.words_only || 0) + '%']];
   var w = waffle([[Math.round(p.paste_only), A], [Math.round(p.paste_words || 0), FG, .6], [Math.round(p.words_only || 0), FG, .18]], 10);
-  return '<p class="k">Prompts that were just a pasted error</p><p class="big">' + fmt(p.paste_only) + '%</p>' + art(w) + legend(parts) + '<p class="h s">' + line(L, 'paste', 'No words. Not even “help”.') + '</p>' + X.foot;
+  return '<p class="k">Prompts that were just a pasted error</p><p class="big">' + fmt(p.paste_only) + '%</p>' + art(w) + legend(parts) + '<p class="h s">' + line(L, 'paste', p.paste_only >= 30 ? 'No words. Not even “help”.' : p.paste_only >= 10 ? 'Sometimes the error says it all.' : 'Mostly your own words. Respect.') + '</p>' + X.foot;
 };
 
 F.groundhog = function (S, L, X) {
@@ -595,24 +624,27 @@ F.rage = function (S, L, X) {
     var a = P[Math.max(0, i - 1)], b = P[i], e = P[i + 1], f = P[Math.min(n - 1, i + 2)];
     d += ' C' + (b[0] + (e[0] - a[0]) / 6).toFixed(1) + ' ' + (b[1] + (e[1] - a[1]) / 6).toFixed(1) + ' ' + (e[0] - (f[0] - b[0]) / 6).toFixed(1) + ' ' + (e[1] - (f[1] - b[1]) / 6).toFixed(1) + ' ' + e[0].toFixed(1) + ' ' + e[1].toFixed(1);
   }
-  /* labels go in story order along x (polite -> hmm, no -> that's wrong -> WHY), at a third, two thirds and the
-     end of the session, on a rising ladder so they read in order even on a jagged curve; WHY sits above the top */
-  var q = P, i1 = Math.max(1, Math.round((n - 1) / 3)), i2 = Math.min(n - 2, Math.max(i1 + 1, Math.round(2 * (n - 1) / 3)));
-  var top = Math.min.apply(null, P.map(function (p) { return p[1]; })), y0 = Math.min(210, q[0][1] + 14), yW = Math.max(12, top - 10);
+  /* labels go in story order along x (polite -> hmm, no -> that's wrong -> WHY), with WHY at the curve's real peak
+     (its lowest "please" rate) and the two middle labels at a third and two thirds of the way there, on a rising ladder
+     so they read in order even on a jagged curve; a peak too early for them drops them */
+  var q = P, pk = c.indexOf(lo);
+  var i1 = pk >= 2 ? Math.max(1, Math.round(pk / 3)) : -1, i2 = pk >= 3 ? Math.min(pk - 1, Math.max(i1 + 1, Math.round(2 * pk / 3))) : -1;
+  var top = q[pk][1], y0 = Math.min(210, q[0][1] + 14), yW = Math.max(12, top - 10);
   var yl = function (f) { return y0 + (yW - y0) * f; };
   var dot = function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4" fill="var(--c-acc)"/>'; };
   var tx = function (x, y, anchor, t, w) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + anchor + '"' + (w ? ' font-weight="800"' : '') + '>' + t + '</text>'; };
   var tick = function (p, y) { var gap = y - p[1]; return Math.abs(gap) < 16 ? '' : '<line x1="' + p[0].toFixed(1) + '" y1="' + (p[1] + (gap > 0 ? 5 : -5)).toFixed(1) + '" x2="' + p[0].toFixed(1) + '" y2="' + (y + (gap > 0 ? -11 : 4)).toFixed(1) + '" stroke="var(--c-acc)" stroke-width="1" opacity=".45"/>'; };
   var clampX = function (x) { return Math.max(40, Math.min(160, x)); };
+  var wx = q[pk][0], wa = wx > 150 ? 'end' : wx < 50 ? 'start' : 'middle', wX = wa === 'end' ? Math.min(194, wx + 4) : wa === 'start' ? Math.max(6, wx - 4) : wx;
   var mins = num(r.session_minutes) ? r.session_minutes : null;
   /* "ends in caps" only if you really shouted: ALL CAPS + "that's wrong" in 1%+ of prompts */
   var cn = S.counters || {}, pr = get(S, 'totals.prompts'), lo2 = (num(cn.all_caps) ? cn.all_caps : 0) + (num(cn.thats_wrong) ? cn.thats_wrong : 0);
   var loud = num(pr) && pr > 0 ? lo2 / pr >= .01 : lo2 >= 20;
   var svg = '<svg class="chart rage" viewBox="0 0 200 230" aria-hidden="true"><path d="' + d + '" fill="none" stroke="var(--c-acc)" stroke-width="3.5" stroke-linecap="round"/>' +
     dot(q[0]) + tx(q[0][0] + 2, y0, 'start', '“could you please…”') +
-    dot(q[i1]) + tick(q[i1], yl(1 / 3)) + tx(clampX(q[i1][0]), yl(1 / 3), 'middle', '“hmm, no”') +
-    dot(q[i2]) + tick(q[i2], yl(2 / 3)) + tx(clampX(q[i2][0]), yl(2 / 3), 'middle', '“that’s wrong”') +
-    dot(q[n - 1]) + tx(Math.min(194, q[n - 1][0] + 4), yW, 'end', '“WHY”', 1) +
+    (i1 > 0 ? dot(q[i1]) + tick(q[i1], yl(1 / 3)) + tx(clampX(q[i1][0]), yl(1 / 3), 'middle', '“hmm, no”') : '') +
+    (i2 > 0 ? dot(q[i2]) + tick(q[i2], yl(2 / 3)) + tx(clampX(q[i2][0]), yl(2 / 3), 'middle', '“that’s wrong”') : '') +
+    dot(q[pk]) + tx(wX, yW, wa, '“WHY”', 1) +
     '<text x="10" y="222" opacity=".6" text-anchor="start">min 0</text>' + (mins ? '<text x="190" y="222" opacity=".6" text-anchor="end">min ' + fmt(mins) + '</text>' : '') + '</svg>';
   var fb = num(r.please_drop) && num(r.drop_after_minute) ? 'Your “please” rate drops ' + fmt(r.please_drop) + '% after minute ' + fmt(r.drop_after_minute) + '.' : 'Politeness has a half-life.';
   return '<p class="k">Your average ' + (mins ? fmt(mins) + '-minute ' : 'long ') + 'session</p><p class="h s">' + head(L, 'rage', loud ? 'Starts polite. Ends in caps.' : 'Starts polite. Ends in two words.') + '</p>' + svg + '<p class="sub">' + line(L, 'rage', fb) + '</p>' + X.foot;
@@ -723,7 +755,7 @@ F.eras = function (S, L, X) {
 F.titles = function (S, L, X) {
   /* titles are written in title case, so a product or client name at the start can't be told apart: only the agent's rewrites (L.titles) show */
   var t = arr(L.titles).filter(Boolean).slice(0, 10); if (t.length < 3) return null;
-  return '<p class="k">Your year, in session titles</p><div class="cnt titles" style="flex:1">' + t.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' + X.foot;
+  return '<p class="k">' + (X.quick ? 'Your year, in session titles (our guess)' : win(S) ? 'Your recent session titles' : 'Your year, in session titles') + '</p><div class="cnt titles" style="flex:1">' + t.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' + X.foot;
 };
 
 var AX = [['swarm', 'solo', 'swarm'], ['night', 'day', 'night'], ['trusts', 'checks', 'trusts'], ['brief', 'essay', 'brief']];
@@ -833,11 +865,16 @@ function build(S, L, opt) {
   }
   var X = privacy(S, L);
   L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
-  var out = [];
+  var out = [], w = X.quick ? null : win(S), tk = arr(get(S, 'sources.transcript_only_keys'));
+  var wnote = w ? '<p class="note">' + (arr(S.tools).length > 1 ? 'Claude Code data since ' : 'Since ') + esc(w.since) + '</p>' : '';
   CARDS.forEach(function (c) {
     if (X.quick && QUICK.indexOf(c[0]) < 0) return;
     var html = null;
     try { html = F[c[0]](S, L, X); } catch (e) { html = null; if (opt.debug) throw e; }
+    /* cards built on the transcripts alone say where those start, just above the footer */
+    if (html && wnote && tk.indexOf(own(STATS_KEY, c[0]) || c[0]) > -1) {
+      var at = html.lastIndexOf(X.foot); if (at > -1) html = html.slice(0, at) + wnote + html.slice(at);
+    }
     if (html) out.push({k: c[0], act: c[1], pal: c[2], t: c[3], dur: dur(c[0]), html: '<div class="wc" data-pal="' + c[2] + '">' + html + '</div>'});
   });
   return out;

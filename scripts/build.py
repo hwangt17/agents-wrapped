@@ -521,7 +521,7 @@ def write_output(out, S, cards, names, year, video_name, reel_info, media, look=
         tl,
         '%d cards' % len(names) + (' and a %d-second reel' % secs if reel_info else '')] if x)
     songs = len(media['songs'])
-    reeltext = ('%d seconds, %d cards%s. The same core cards for everyone, so you can compare.' % (secs, len(reel_info['order']), ', %s songs' % ['no', 'one', 'two', 'three', 'four'][min(songs, 4)] if songs else '')) if reel_info else ''
+    reeltext = ('%d seconds, %d cards%s. Mostly the same core cards for everyone (spare cards fill in where yours have no data), so you can compare.' % (secs, len(reel_info['order']), ', %s songs' % ['no', 'one', 'two', 'three', 'four'][min(songs, 4)] if songs else '')) if reel_info else ''
     rep = {'__CARDS__': json.dumps(L, ensure_ascii=False).replace('</', '<\\/'), '__META__': json.dumps(meta, ensure_ascii=False),
            '__HASVIDEO__': 'true' if video_name else 'false', '__VIDEO__': video_name or '', '__ZIP__': zname,
            '__PREFIX__': prefix, '__YEAR__': html.escape(str(year)), '__REELTEXT__': html.escape(reeltext)}

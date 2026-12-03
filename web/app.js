@@ -66,7 +66,7 @@ function open(p) {
     media: window.AWLive.manifestMedia(window.AW_MEDIA), look: 'glow', noHash: true,
     onCard: snd.onCard, onPause: snd.onPause, onView: snd.onView, onEnd: snd.onEnd,
     meta: p.q ? 'Quick edition · attach your export for the full stats' : [r.from && r.to ? ds(r.from) + ' – ' + ds(r.to) + ' ' + year : year, tools.join(', ')].filter(Boolean).join(' · '),
-    footer: 'Made with Agents Wrapped, an unofficial fan project. Your stats live only in this link; nothing was uploaded.'
+    footer: 'Made with Agents Wrapped, an unofficial fan project. Your stats live only in this link: there’s no server, nothing was sent to us. Fonts, GIFs and song previews load from Google, GIPHY and Apple.'
   });
   if (!V) { show('landing', 'That link has no cards in it.'); return; }
   var n = document.querySelectorAll('#grid .tile').length;

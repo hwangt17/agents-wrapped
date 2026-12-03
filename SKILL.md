@@ -5,7 +5,7 @@ description: Make the user's "Agents Wrapped": a Spotify-Wrapped-style recap of 
 
 # Agents Wrapped
 
-Everything runs on the user's computer. Their prompts never leave it. You, the agent running this skill, write the funny parts.
+Everything runs on the user's computer. There's no server: nothing is sent to us. You, the agent running this skill, read a redacted sample of their prompts (`digest.json`) and write the funny parts.
 
 ## 1. Check what's here
 
@@ -76,6 +76,14 @@ Headlines (`heads`, at most 6 words each): `heads.rage` and `heads.lazy`.
 
 Tone: spicy, dry and specific, like a friend who read their logs. Uncomfortable-funny is the goal; never cruel about the person, their body, their job or other people. Every joke must rest on a real number or snippet from the files. Never invent stats.
 
+Say what the numbers really are:
+- The cards in `sources.transcript_only_keys` (models, army, MCP, limits, receipt, wasted, trust, patience, Esc, phrases, session titles) come from Claude Code transcripts, which only reach back to `sources.coverage.transcript_since` (often 30 to 60 days), plus Codex. When that date is after the range start, don't call those numbers "this year" or "all year"; the cards add a "since" note.
+- `wasted` is a share of replies the person cut off, not of tokens; its `cost` is what those cut-off replies cost at list prices.
+- `trust.auto` is the share of turns that ran with no permission prompt at all, not commands they approved.
+- `patience.agent_words` and `patience.median_seconds` are medians: a typical reply and a typical answer, not totals.
+- Skill counts are all-time when `skills.all_time` is true.
+- Write dates day first ("29 Jan"), as the cards do, in the diary too.
+
 Privacy:
 - Quote at most 60 characters.
 - Never write secrets, names of other people, company or client names, project names, emails or paths anywhere in `llm.json` (aliases only).
@@ -103,7 +111,7 @@ Open the result with `open "$HOME/agents-wrapped/<year>/Open Agents Wrapped.comm
 Then tell the user:
 - where the folder is: `cards/` holds 1080×1920 PNGs, `video/` the MP4, and `index.html` the page
 - the three best cards in one line each
-- that nothing was uploaded anywhere
+- that there's no server, so nothing was sent to us (you read a redacted sample of their prompts to write the jokes)
 - that they can switch the cards to another style with the chips at the top of the page (Save and Share use the style they pick), and that you can re-render the video in another style if they ask ("make my wrapped video in Poster")
 - that if they also use ChatGPT or Claude.ai, they can export their data (ChatGPT: https://chatgpt.com/settings/data-controls → Export data, emailed and can take a few days; Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data, emailed within a few hours, up to 12) and send you the zip to add it
 

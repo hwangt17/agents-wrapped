@@ -76,6 +76,12 @@ def detect_harnesses(home):
     return found
 
 
+def default_year(today=None):
+    """This year, or last year in the first half of January (when this year has barely started)."""
+    d = today or datetime.date.today()
+    return d.year - 1 if (d.month == 1 and d.day <= 15) else d.year
+
+
 def year_bounds(year):
     start = time.mktime((year, 1, 1, 0, 0, 0, 0, 0, -1))
     end = time.mktime((year + 1, 1, 1, 0, 0, 0, 0, 0, -1))
@@ -97,7 +103,8 @@ def null_keys(stats):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Read local agent logs into stats.json and digest.json.")
     ap.add_argument("--out", required=True, help="output folder")
-    ap.add_argument("--year", type=int, default=datetime.date.today().year)
+    ap.add_argument("--year", type=int, default=default_year(),
+                    help="default: this year (last year until 15 January)")
     ap.add_argument("--chatgpt", help="ChatGPT export zip or folder")
     ap.add_argument("--claude-export", help="Claude.ai export zip or folder")
     ap.add_argument("--gemini-export", help="Gemini app Takeout zip, folder or MyActivity.json (My Activity → Gemini Apps, JSON)")

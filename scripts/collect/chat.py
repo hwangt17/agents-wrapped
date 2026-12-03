@@ -51,21 +51,67 @@ RAW_TEXT = (("first", "text"), ("first", "project"), ("night", "items"), ("ghost
             ("voice", "sample"), ("lang", "sample_secondary"))
 
 
+# Common abbreviations people type for their zone. Most aren't valid zone names, and an unknown name
+# silently becomes UTC, so they are mapped to the zone they usually mean.
+TZ_ABBR = {
+    "KST": "Asia/Seoul", "JST": "Asia/Tokyo", "HKT": "Asia/Hong_Kong", "SGT": "Asia/Singapore",
+    "IST": "Asia/Kolkata", "CST": "America/Chicago", "CDT": "America/Chicago", "EST": "America/New_York",
+    "EDT": "America/New_York", "MST": "America/Denver", "MDT": "America/Denver",
+    "PST": "America/Los_Angeles", "PDT": "America/Los_Angeles", "AKST": "America/Anchorage",
+    "HST": "Pacific/Honolulu", "BST": "Europe/London", "CET": "Europe/Paris", "CEST": "Europe/Paris",
+    "EET": "Europe/Athens", "EEST": "Europe/Athens", "WET": "Europe/Lisbon", "MSK": "Europe/Moscow",
+    "AEST": "Australia/Sydney", "AEDT": "Australia/Sydney", "AWST": "Australia/Perth",
+    "NZST": "Pacific/Auckland", "NZDT": "Pacific/Auckland", "BRT": "America/Sao_Paulo",
+}
+
+
+def _zone_ok(name):
+    try:
+        import zoneinfo
+    except ImportError:          # Python < 3.9: trust the name
+        return True
+    try:
+        zoneinfo.ZoneInfo(name)
+        return True
+    except Exception:
+        return False
+
+
 def set_tz(tz):
-    """Use the person's time zone: an IANA name (Europe/Paris) or an offset (+09:00, -5)."""
-    if not tz:
-        return None
-    m = re.match(r"^(?:UTC|GMT)?\s*([+-])(\d{1,2})(?::?(\d{2}))?$", tz.strip(), re.I)
-    if m:
+    """Use the person's time zone: an IANA name (Europe/Paris), a common abbreviation (KST) or an
+    offset (+09:00, -5). Returns the label for cards that show times: None when the time zone is the
+    person's own, "UTC" when none was given or the name was not recognised (with a warning)."""
+    name = (tz or "").strip()
+    label = None
+    m = re.match(r"^(?:UTC|GMT)?\s*([+-])(\d{1,2})(?::?(\d{2}))?$", name, re.I)
+    if not name:
+        os.environ["TZ"] = "UTC"
+        label = "UTC"
+    elif m:
         # POSIX TZ strings count the other way: UTC+9 is "XXX-9".
         sign = "-" if m.group(1) == "+" else "+"
-        posix = "AW%s%s:%s" % (sign, m.group(2), m.group(3) or "00")
-        os.environ["TZ"] = posix
+        os.environ["TZ"] = "AW%s%s:%s" % (sign, m.group(2), m.group(3) or "00")
+    elif name.upper() in ("UTC", "GMT", "Z"):
+        os.environ["TZ"] = "UTC"
     else:
-        os.environ["TZ"] = tz.strip()
+        zone = TZ_ABBR.get(name.upper(), name)
+        if _zone_ok(zone):
+            os.environ["TZ"] = zone
+        else:
+            sys.stderr.write("\n*** WARNING: unknown time zone %r. Using UTC: the clock, 3am and first-prompt "
+                             "cards will say (UTC). Pass an IANA name like Europe/Paris or an offset like "
+                             "+09:00. ***\n\n" % name)
+            os.environ["TZ"] = "UTC"
+            label = "UTC"
     if hasattr(time, "tzset"):
         time.tzset()
-    return time.strftime("%z")
+    return label
+
+
+def default_year(today=None):
+    """This year, or last year in the first half of January (when this year has barely started)."""
+    d = today or datetime.date.today()
+    return d.year - 1 if (d.month == 1 and d.day <= 15) else d.year
 
 
 def detect(path, common):
@@ -86,10 +132,10 @@ def detect(path, common):
     return None
 
 
-def collect_export(path, year, tz="UTC"):
+def collect_export(path, year, tz=None):
     """Read one export. Returns (stats, digest, kind)."""
     from . import chatgpt_export, claude_export, common, metrics
-    set_tz(tz)
+    tz_label = set_tz(tz)
     kind = detect(path, common)
     if kind is None:
         raise SystemExit("No conversations.json from ChatGPT or Claude.ai found in %s" % path)
@@ -102,6 +148,8 @@ def collect_export(path, year, tz="UTC"):
     for k in CHAT_NULL:
         if k in stats:
             stats[k] = None
+    if tz_label and isinstance(stats.get("range"), dict):
+        stats["range"]["tz"] = tz_label   # the cards say "(UTC)" instead of "local time"
     if stats.get("sources") is not None:
         stats["sources"]["notes"] = ["chat edition: %s export, time zone %s" % (kind, time.strftime("%z"))]
     return stats, digest, kind
@@ -215,8 +263,10 @@ def main(argv=None):
     ap.add_argument("export", nargs="?", help="ChatGPT or Claude.ai export zip (or its folder, or conversations.json)")
     ap.add_argument("--stats-out", help="write stats.json here")
     ap.add_argument("--digest-out", help="write digest.json (redacted samples, for you to read) here")
-    ap.add_argument("--year", type=int, default=datetime.date.today().year)
-    ap.add_argument("--tz", default="UTC", help="the person's time zone, e.g. America/New_York or -05:00 (default: UTC)")
+    ap.add_argument("--year", type=int, default=default_year(),
+                    help="default: this year (last year until 15 January)")
+    ap.add_argument("--tz", help="the person's time zone, e.g. America/New_York, KST or -05:00 "
+                                 "(default: UTC, and the cards say so)")
     ap.add_argument("--stats", help="stats.json to pack")
     ap.add_argument("--llm", help="llm.json to pack")
     ap.add_argument("--pack", help="also write the payload here (my-agents-wrapped.json)")
