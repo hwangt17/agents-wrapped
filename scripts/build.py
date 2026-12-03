@@ -27,16 +27,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TPL = os.path.join(ROOT, 'templates')
 MANIFEST = os.path.join(ROOT, 'media', 'manifest.json')
 HF_VERSION = os.environ.get('AGENTS_WRAPPED_HYPERFRAMES', 'hyperframes@0.10.10')
-LOOKS = ['glow', 'poster', 'term', 'edit', 'b-claude', 'b-chatgpt', 'b-codex', 'b-gemini', 'b-grok']
+LOOKS = ['glow', 'poster', 'term', 'edit', 'b-claude', 'b-chatgpt', 'b-codex', 'b-gemini', 'b-grok', 'recap']
 UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
 CONF_KEYS = {'cover', 'first', 'hours', 'level', 'summary'}
 CONF_COLS = ['#B6A6FF', '#FF9C8A', '#D4F26A', '#8FD0FF', '#FF9FD6', '#3DF5A0']
 TIN = [('y', 140), ('scale', 1.12), ('x', 260), ('y', -140)]
 PREVIEW_SECONDS = 29.5
 # the card background per look (and palette), so slide-ins in the video don't flash another colour
-LOOK_BG = {'glow': '#0B0A10', 'term': '#0C0D0B', 'edit': '#F6F4EE', 'b-claude': '#F4F0E8', 'b-chatgpt': '#FFFFFF', 'b-codex': '#0B0B0C', 'b-gemini': '#0F1324', 'b-grok': '#000000'}
+LOOK_BG = {'glow': '#0B0A10', 'term': '#0C0D0B', 'edit': '#F6F4EE', 'b-claude': '#F4F0E8', 'b-chatgpt': '#FFFFFF', 'b-codex': '#0B0B0C', 'b-gemini': '#0F1324', 'b-grok': '#000000', 'recap': '#FF2D4B'}
 LOOK_PAL_BG = {'poster': {1: '#F5C142', 2: '#6D5BFF', 3: '#1A1612', 4: '#FF7A45', 5: '#F49AC8', 6: '#2FB3F0'},
-               'b-claude': {2: '#D97757', 3: '#262522', 6: '#262522'}, 'b-chatgpt': {3: '#212121', 6: '#212121'}}
+               'b-claude': {2: '#D97757', 3: '#262522', 6: '#262522'}, 'b-chatgpt': {3: '#212121', 6: '#212121'},
+               'recap': {1: '#FFE7A1', 2: '#CDEBFF', 3: '#FF2D4B', 4: '#DCCDFF', 5: '#FFC2D9', 6: '#C9F5DF'}}
 
 
 def scene_bg(look, pal):

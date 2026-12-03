@@ -29,11 +29,12 @@ Once code runs and the zip is there, ask once, as a short numbered list:
 3. **Terminal**: amber on black, like a shell window
 4. **Editorial**: magazine look, cream paper and red
 5. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
+6. **Recap**: a year-end video recap: red and pastel, big condensed caps, oval titles
 
 **And which city's time are you on?** (so the 3am cards are really 3am)
 
 Map the style to its name: Glow `glow`, Poster `poster`, Terminal `term`, Editorial `edit`, Claude `b-claude`,
-ChatGPT `b-chatgpt`, Codex `b-codex`, Gemini `b-gemini`, Grok `b-grok`. Answers in their own words ("dark", "like a
+ChatGPT `b-chatgpt`, Codex `b-codex`, Gemini `b-gemini`, Grok `b-grok`, Recap `recap`. Answers in their own words ("dark", "like a
 magazine"): pick the closest. No answer or "you pick": `glow`.
 Turn the city into an IANA time zone (`America/New_York`, `Europe/Paris`, `Asia/Tokyo`); no answer: `UTC`.
 The year is the current year unless they ask for another.
@@ -188,7 +189,7 @@ def wrapped_link(stats, llm, look="glow"):
     out = "/mnt/data/my-agents-wrapped.json" if os.path.isdir("/mnt/data") else "my-agents-wrapped.json"
     with open(out, "w") as fh: json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
     c = zlib.compressobj(9, zlib.DEFLATED, -15); raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
-    q = "?look=" + look if look in ("poster", "term", "edit", "b-claude", "b-chatgpt", "b-codex", "b-gemini", "b-grok") else ""
+    q = "?look=" + look if look in ("poster", "term", "edit", "b-claude", "b-chatgpt", "b-codex", "b-gemini", "b-grok", "recap") else ""
     return "https://agents-wrapped.vercel.app/" + q + "#v1." + base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode().rstrip("=")
 print(tool, YEAR, "prompts:", len(P), "conversations:", len(sess), "time zone:", time.strftime("%z"))
 ```

@@ -8,7 +8,7 @@
 (function (root) {
 'use strict';
 var LOOKS = [['glow', 'Glow'], ['poster', 'Poster'], ['term', 'Terminal'], ['edit', 'Editorial'], ['b-claude', 'Claude'],
-  ['b-chatgpt', 'ChatGPT'], ['b-codex', 'Codex'], ['b-gemini', 'Gemini'], ['b-grok', 'Grok']];
+  ['b-chatgpt', 'ChatGPT'], ['b-codex', 'Codex'], ['b-gemini', 'Gemini'], ['b-grok', 'Grok'], ['recap', 'Recap']];
 var IDS = LOOKS.map(function (x) { return x[0]; });
 
 /* heat.d = [first day, [count per day]] -> heat.days (the inverse of scripts/collect/chat.py public_stats) */

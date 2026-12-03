@@ -209,31 +209,32 @@ body.landing > .glow{display:none}
   .lp-copy{align-self:auto;flex:none}
   .lp-rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px 26px;max-width:1240px;margin:56px auto 50px;padding:0 32px;overflow:visible}
 }
-/* the fanned hand of nine looks: only where all nine fit; narrower screens keep the swipe rail */
+/* the fanned hand of ten looks: only where all ten fit; narrower screens get the dealer's spread below */
 @media (min-width:1100px){
-  .lp-hand{--hb:min(calc(12.6vw / var(--z,1)),260px)}
+  .lp-hand{--hb:min(calc(11.35vw / var(--z,1)),236px)}
   .lp-hand{justify-content:center;gap:0;overflow:visible;padding:40px 20px 0;margin-top:40px}
   .lp-hand>li{flex:0 0 var(--hb);margin-left:calc(var(--hb) * -.24);transition:z-index 0s .2s}
   .lp-hand>li:first-child{margin-left:0}
   .lp-hand>li:hover{z-index:20;transition:none}
-  .lp-hand>li:nth-child(1) .lp-c{transform:translateY(48px) rotate(-14deg)}
-  .lp-hand>li:nth-child(2) .lp-c{transform:translateY(26px) rotate(-10.5deg)}
-  .lp-hand>li:nth-child(3) .lp-c{transform:translateY(11px) rotate(-7deg)}
-  .lp-hand>li:nth-child(4) .lp-c{transform:translateY(3px) rotate(-3.5deg)}
-  .lp-hand>li:nth-child(5) .lp-c{transform:none}
-  .lp-hand>li:nth-child(6) .lp-c{transform:translateY(3px) rotate(3.5deg)}
-  .lp-hand>li:nth-child(7) .lp-c{transform:translateY(11px) rotate(7deg)}
-  .lp-hand>li:nth-child(8) .lp-c{transform:translateY(26px) rotate(10.5deg)}
-  .lp-hand>li:nth-child(9) .lp-c{transform:translateY(48px) rotate(14deg)}
+  .lp-hand>li:nth-child(1) .lp-c{transform:translateY(48px) rotate(-14.0deg)}
+  .lp-hand>li:nth-child(2) .lp-c{transform:translateY(29px) rotate(-10.9deg)}
+  .lp-hand>li:nth-child(3) .lp-c{transform:translateY(15px) rotate(-7.8deg)}
+  .lp-hand>li:nth-child(4) .lp-c{transform:translateY(5px) rotate(-4.7deg)}
+  .lp-hand>li:nth-child(5) .lp-c{transform:translateY(1px) rotate(-1.6deg)}
+  .lp-hand>li:nth-child(6) .lp-c{transform:translateY(1px) rotate(1.6deg)}
+  .lp-hand>li:nth-child(7) .lp-c{transform:translateY(5px) rotate(4.7deg)}
+  .lp-hand>li:nth-child(8) .lp-c{transform:translateY(15px) rotate(7.8deg)}
+  .lp-hand>li:nth-child(9) .lp-c{transform:translateY(29px) rotate(10.9deg)}
+  .lp-hand>li:nth-child(10) .lp-c{transform:translateY(48px) rotate(14.0deg)}
   .lp-hand>li .lp-look:hover .lp-c{transform:translateY(-22px) rotate(0) scale(1.06)}
-  .lp-hand>li:nth-child(1) b,.lp-hand>li:nth-child(9) b{margin-top:60px}
-  .lp-hand>li:nth-child(2) b,.lp-hand>li:nth-child(8) b{margin-top:38px}
-  .lp-hand>li:nth-child(3) b,.lp-hand>li:nth-child(7) b{margin-top:23px}
-  .lp-hand>li:nth-child(4) b,.lp-hand>li:nth-child(6) b{margin-top:15px}
+  .lp-hand>li:nth-child(1) b,.lp-hand>li:nth-child(10) b{margin-top:60px}
+  .lp-hand>li:nth-child(2) b,.lp-hand>li:nth-child(9) b{margin-top:41px}
+  .lp-hand>li:nth-child(3) b,.lp-hand>li:nth-child(8) b{margin-top:27px}
+  .lp-hand>li:nth-child(4) b,.lp-hand>li:nth-child(7) b{margin-top:17px}
 }
 /* (desktop shows names under each card, so no caption) */
 .lp-hand-cap{display:none}
-/* phones and tablets: the nine looks as a dealer's spread. The arc runs off both edges and scrolls sideways;
+/* phones and tablets: the ten looks as a dealer's spread. The arc runs off both edges and scrolls sideways;
    landing.js turns each card along the arc as it moves, and the card in the middle stands up and is named. */
 @media (max-width:1099px){
   .lp-hand{--fw:min(44vw,230px);--fh:calc(var(--fw) * 16 / 9);display:flex;gap:0;overflow-x:auto;overflow-y:hidden;
