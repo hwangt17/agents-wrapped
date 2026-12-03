@@ -35,14 +35,14 @@ Open **Claude Code** or **Codex** and type:
 Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped
 ```
 
-Pick a style when it asks. About 10 minutes later your Wrapped opens: the video, every card, and a button to save or share each one. It runs on your computer and nothing about you is uploaded.
+Pick a style when it asks. About 10 minutes later your Wrapped opens: the video, every card, and a button to save or share each one. It runs on your computer. There's no server, so nothing is sent to us.
 
 | Where you talk to AI | What you do | What you get |
 |---|---|---|
 | **Claude Code, Codex** | Paste the prompt | Cards + video |
 | **ChatGPT, Claude.ai** | [Export your data](#chatgpt-and-claudeai), attach the zip, paste the prompt | A link to your cards |
 | **No export yet?** | Paste the prompt in ChatGPT or Claude.ai anyway | A quick version, right now |
-| **Cursor, Gemini, Grok** | Coming very soon | |
+| **Cursor, Gemini, Grok** | Coming very soon (Claude Code and Codex already read Cursor and Gemini CLI history if it's there, experimental) | |
 
 <table>
 <tr>
@@ -116,7 +116,7 @@ Your agent asks which one you want, and you can switch on the page afterwards. T
 
 ## Is it private?
 
-Yes. In Claude Code and Codex it runs on your computer and reads your local history (Claude Code, Codex, and Cursor or Gemini CLI if you have them). In ChatGPT and Claude.ai, your export goes only to the chat you attach it to, which already has your history. We never see any of it: there's no server, and the link to your cards carries counts and short lines, not your prompts. The cards show nicknames for your projects and paraphrases of your prompts, never the raw text or file paths. Look before you post anyway.
+There's no server: nothing is sent to us. In Claude Code and Codex it runs on your computer and reads your local history (Claude Code and Codex, plus Cursor and Gemini CLI history if it's there, experimental). In ChatGPT and Claude.ai, your export goes only to the chat you attach it to, which already has your history. Your AI agent reads a redacted sample of your prompts to write the jokes. Cards show nicknames for your projects and short snippets that pass a strict filter, never file paths; the link to your cards carries counts and those short lines. The page loads fonts, GIFs and song previews from Google, GIPHY and Apple. Look before you post anyway.
 
 ## ChatGPT and Claude.ai
 
