@@ -328,7 +328,7 @@ class StoryTest(unittest.TestCase):
         self.assertIn("if(b.dataset.share){share(item(b.dataset.share),'');return;}", h)
         self.assertIn("function shareFile(f,msg){return navigator.share(msg?{files:[f],title:'My '+YEAR+', wrapped',text:msg}:{files:[f]});}", h)
         self.assertNotRegex(h, r"navigator\.share\([^)]*url\s*:", "nothing shares a URL")
-        self.assertIn("function finish(){stop();ST.ended=true;bars();chrome();if(O.onEnd)O.onEnd();}", h, "the clock stops on the last card")
+        self.assertIn("function finish(){stop();ST.ended=true;if(O.reveal)O.reveal('end');bars();chrome();if(O.onEnd)O.onEnd();}", h, "the clock stops on the last card")
         self.assertIn("$('sends').hidden=!ST.ended", h)
         app = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
         self.assertIn("makeUrl: './?pick=1'", app, "Make yours goes to the landing page's picker")
@@ -441,6 +441,7 @@ class RevealTest(unittest.TestCase):
         self.assertIn("mountCur(0,true);", h, "a look change shows the card at once (the story clock keeps going)")
         self.assertIn("if(O.onStart)O.onStart(!!sound,CARDS[cur]);if(O.reveal)O.reveal('play');", h, "the first card's reveal plays after the Start tap")
         self.assertIn("if(O.reveal)O.reveal(paused?'pause':'resume');", h, "Pause freezes the reveal")
+        self.assertIn("ST.ended=true;if(O.reveal)O.reveal('end');", h, "the ending shows the last card built up, even if paused mid-reveal")
         self.assertIn("file:function(i){return getFile(item(String(i)))}", h, "Save video draws from the PNGs")
 
 

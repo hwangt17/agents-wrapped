@@ -237,8 +237,8 @@ button{font:inherit;color:inherit;cursor:pointer}
    joins in its place), hold(card) -> seconds, start (index to open on), gate (hold there until "Play with sound" or
    "Play silently"; sound: false offers just "Play"), onStart(withSound, card) (called inside that tap), onReplay(card)
    (inside the Replay tap), makeUrl (the ending's "Make yours" link), preload(card); mount(el, card, dir, {wait, still}) may sweep
-   (dir 1 forward, -1 back, 0 at once) and returns the card's .wc; reveal('play'|'pause'|'resume') drives the live card's
-   reveal (wait: behind the Start screen, still: paused or ended, no reveal) and lead(card) is its length in ms.
+   (dir 1 forward, -1 back, 0 at once) and returns the card's .wc; reveal('play'|'pause'|'resume'|'end') drives the live card's
+   reveal ('end' snaps it to its final state) (wait: behind the Start screen, still: paused or ended, no reveal) and lead(card) is its length in ms.
    The story always ends: the last card holds (no wrap to the first), with Share card (the PNG alone), Replay and Make yours. */
 /*aw:story*/
 /* the story's position, pure (tests/test_web.py runs it in node): n cards, cut = the indexes Story plays (null: all),
@@ -303,8 +303,9 @@ function render(dir){cur=ST.cur;var c=CARDS[cur];mountCur(dir);
  warm('cur');t0=performance.now();stop();if(!paused&&!ST.gated&&!ST.ended)tick();}
 function go(i,dir){ST.open(i);render(dir);}
 function step(d){var r=d>0?ST.next():ST.prev();if(r==='go')render(d);else if(r==='end')finish();}
-/* the last card: the clock stops and the card holds, with the ending's actions */
-function finish(){stop();ST.ended=true;bars();chrome();if(O.onEnd)O.onEnd();}
+/* the last card: the clock stops and the card holds, built up in full (a reveal frozen by Pause would stay half-built),
+   with the ending's actions */
+function finish(){stop();ST.ended=true;if(O.reveal)O.reveal('end');bars();chrome();if(O.onEnd)O.onEnd();}
 function tick(){timer=requestAnimationFrame(function(now){var p=Math.min(1,(now-t0)/holdMs(CARDS[cur]));var b=$('prog').children[ST.pos];if(b)b.firstChild.style.width=(p*100)+'%';if(p>=1)step(1);else tick();});}
 /* Start: inside the tap, so the music may start with it (O.onStart); the tap itself doesn't move the story */
 function begin(sound){if(!ST.start())return;chrome();if(O.onStart)O.onStart(!!sound,CARDS[cur]);if(O.reveal)O.reveal('play');t0=performance.now();stop();if(!paused)tick();}

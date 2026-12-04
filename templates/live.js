@@ -393,7 +393,7 @@ function start(p, cfg) {
     live: isLive,
     /* st = {wait: behind the Start screen (the reveal waits for reveal('play')), still: paused or ended (no reveal)} */
     mount: function (el, c, dir, st) { storyEl = el; return swap(el, c, dir, st); },
-    reveal: function (a) { var R = storyEl && storyEl._rv; if (R) { if (a === 'play') R.go(); else R.hold(a === 'pause'); } },
+    reveal: function (a) { var R = storyEl && storyEl._rv; if (R) { if (a === 'end') { R.stop(); storyEl._rv = null; } else if (a === 'play') R.go(); else R.hold(a === 'pause'); } },
     lead: function (c) { return c._lead || 0; },
     thumb: function (c) { return '<div class="lvbox" data-th="' + c.k + '"></div>'; },
     painted: function (grid) {
