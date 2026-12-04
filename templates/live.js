@@ -98,8 +98,8 @@ function start(p, cfg) {
   var q = new URLSearchParams(location.search).get('look');
   STATE.look = IDS.indexOf(q) > -1 ? q : IDS.indexOf(cfg.look) > -1 ? cfg.look : 'glow';
   if (cfg.fontCSS && typeof cfg.fontCSS === 'string') addCSS(cfg.fontCSS);
-  /* p.q = 1: the quick edition (no export yet): words only, no stats; p.q = 2: the chat-list edition (Claude.ai chat list counts) */
-  var live = cfg.built || root.AgentsWrapped.build(S, L, {media: cfg.media || {}, quick: !!p && p.q === 1, list: !!p && p.q === 2}), byK = {};
+  /* p.q = 1: the quick edition (no export yet): words only, no stats; p.q = 2: the chat-list edition (chat list counts; p.src 'claude' or 'chatgpt') */
+  var live = cfg.built || root.AgentsWrapped.build(S, L, {media: cfg.media || {}, quick: !!p && p.q === 1, list: !!p && p.q === 2, src: p && p.src}), byK = {};
   live.forEach(function (c) { byK[c.k] = c; });
   var list;
   if (cfg.pngs && cfg.pngs.length) {

@@ -1,8 +1,8 @@
-# Design: the chat-list edition (Claude.ai, no export)
+# Design: the chat-list edition (Claude.ai and ChatGPT, no export)
 
-Status: **built** on branch `chat-list-edition` (4 Dec 2026), after the probe below. Written first as a proposal on branch `no-export-path`. Where the proposal and the build differ, the "Probe results" and "Decisions" sections win; the rest is kept for the research trail.
+Status: **built** for Claude.ai on branch `chat-list-edition` (4 Dec 2026), after the probe below. **Extended to ChatGPT** on branch `chatgpt-recent-chats` (4 Dec 2026), after a second probe: see "ChatGPT: probe results (4 Dec 2026)" and "ChatGPT: decisions". Written first as a proposal on branch `no-export-path`. Where the proposal and the build differ, the "Probe results" and "Decisions" sections win; the rest is kept for the research trail.
 
-Where it lives: CHAT.md section L (the flow, the record cell and the compute block) and section P (What may be shown); `scripts/collect/chat.py` (`list_stats`, `list_genres`, `list_llm`, `list_link`, `coverage_label`, `LIST_PUBLIC`, `LIST_LLM`, and `--list` in `chat/wrapped_chat.py`); `templates/cards.js` (`LIST`, `listStats`, `listLlm`, `coverage`); `web/app.js` (accepts `q: 2`); tests in `tests/test_chat.py` (`ChatListTest`, `ShownRuleTest`).
+Where it lives: CHAT.md section L (the flow, the record cell and the compute block; ChatGPT in its subsection "ChatGPT: your recent chats") and section P (What may be shown); `scripts/collect/chat.py` (`list_stats`, `list_genres`, `list_llm`, `list_link`, `coverage_label`, `LIST_PUBLIC`, `LIST_LLM`, and `--list` in `chat/wrapped_chat.py`); `templates/cards.js` (`LIST`, `listStats`, `listLlm`, `coverage`); `web/app.js` (accepts `q: 2`); tests in `tests/test_chat.py` (`ChatListTest`, `ShownRuleTest`).
 
 ## The gap
 
@@ -62,6 +62,8 @@ What these reports mean for the design:
 
 ### ChatGPT
 
+> **Superseded (4 Dec 2026).** The conclusion below ("ChatGPT stays on quick or full") was written before probing. The probe found the list already sits in the model's context, with no tool: see "ChatGPT: probe results". The rest is kept for the research trail.
+
 **ChatGPT has no tool the model can use to list or enumerate past chats.**
 - "Reference chat history" lets ChatGPT "use relevant information from past conversations to personalize future responses". Controls are in Settings → Personalization → Memory and "can vary by plan, region, platform, and workspace settings" [8].
 - "Sources" under a reply can point to a past chat that shaped it [8]. That's provenance for one answer, not a list.
@@ -90,6 +92,35 @@ These replace the reported schema above.
 - **Privacy:** summaries can hold money, health, names and work details. The owner's first summary mentioned card spending and his name.
 
 Not probed: how many calls the model makes in one turn (the build caps it at 10), whether the sandbox keeps state between runs (the build writes rows to a file and the compute block re-reads it), and how the current chat shows up in the list (the model skips the newest entry).
+
+## ChatGPT: probe results (4 Dec 2026, the owner's ChatGPT account, new chat, nothing attached)
+
+- **In context, no tool call:** ChatGPT's hidden chat-history context shows the model the user's last **40** chats, each a title plus a compact timestamp.
+  - Formats seen: `20261204T11:23` and `20261120T13`, so some timestamps have only the hour. They are already in the user's local zone (ChatGPT said UTC+09:00).
+  - Mostly newest first, but **not strictly sorted** (one 20 Nov chat was listed before a 22 Nov chat).
+  - **Duplicates happen:** the same title and timestamp appeared twice.
+  - The probe covered 23 Sep to 4 Dec, 72 days. The newest entry was the current chat.
+  - Titles are a mix of Korean and English.
+- **More context:** excerpts of the user's own messages, attachment placeholders, and long-term memory summaries in 16 categories, some of them sensitive (relationships, family, business plans and the like).
+- **Tool:** `personal_context.search({query})` returns relevant snippets. It has no pagination, date range or count, so it can't be used for counting.
+- **Not available:** conversation ids, per-message timestamps or a lifetime count. Nothing says whether the timestamp is a chat's start or its last activity.
+- **Setting:** the OpenAI Help Center ("Memory in ChatGPT", fetched 4 Dec 2026) names it **Reference chat history**, under Settings → Personalization → Memory. It doesn't list plans; it says controls "can vary by plan, region, platform, and workspace settings" [8].
+
+## ChatGPT: decisions (as built)
+
+1. **Trigger:** in ChatGPT with no zip, if the model can *see* a list of recent chats with times in its own context, it offers the recent-chats version in one short message. If it can't, or it sees fewer than 10, it runs quick (Q) with one line about Reference chat history.
+2. **Same rows file and compute block** as Claude.ai, with `SRC = "chatgpt"` in the block's first line (`list_stats(..., src="chatgpt")`, `--src chatgpt` in the bundle). Rows are `["", time as shown, title as shown, genre tag]`: no ids exist, and the model never invents one.
+3. **Copied, never filled in:** the model copies the rows exactly as seen. It never adds rows or counts from `personal_context.search`, memory or the user's excerpts.
+4. **Clean-up in code:** the current chat is left out by the model (identified as this conversation, not by position, since the list isn't sorted). The block drops exact duplicates (same time string and title; a row with no id is keyed on both), sorts by time, skips and reports unreadable times, and doesn't run the "out of order" check.
+5. **Times:** compact local times are parsed by a regex (`YYYYMMDDTHH[:MM]`, also `HHMM`) and never converted. Hour-only rows count for the hour, day and month. The late-night printout shows them as an hour, and the model leaves `time` out of those `three_am` items (no invented minutes). Without a city, no "(UTC)" label is set, because the times are local anyway; the model still asks for or confirms the city once.
+6. **Coverage:** `range.since` is always set for ChatGPT, even when a chat is older than 1 January, so every counted card says "Your last 39 chats, since 23 Sep".
+7. **Link:** `{"v":1,"q":2,"src":"chatgpt",...}`. The page allowlists `src` (`claude`, `chatgpt`); a link with no `src` is a Claude.ai link (older links), and any other value is rejected by `valid()` in `web/app.js` (the cards fall back to Claude.ai text too).
+8. **Wording:** the footnote is "From your recent ChatGPT history (the last chats ChatGPT shows)"; the cover and the page meta say "from your recent ChatGPT history". Because the meaning of the timestamp is unknown, the hours, clock and place cards don't say "last active" for ChatGPT. The heat bounds ("at least", "up to") still hold either way.
+9. **Jokes:** roast, toast, eras, diary, book and genre surprise may use memory and the visible user excerpts, under section P. Relationships and dating, health, children and their names, and confidential business are never used. Section P now lists dating, children and confidential business explicitly.
+10. **Chart on the chats card:** the old code only charted months, from the first month reached. A 72-day window drew four wide bars with partial months at both ends, and a busy user's 40 chats in two weeks drew two giant bars. So a partial window now charts **days** (up to 31 days) or **weeks** (up to 16 weeks), summed in the page from `heat.days` (already in the link, no new stats field). Weeks end on the last day, so only the oldest week can be partial. Longer windows and complete lists keep months. This applies to Claude.ai partial lists too. Value labels near a chart edge are now anchored to the edge instead of being cut off.
+11. **Ship order:** as before, the site must deploy before or with CHAT.md reaching `main`, or a new ChatGPT link shows the Claude.ai footnote on the old page.
+
+Only a real ChatGPT run can confirm: that the model sees the list in a fresh chat on other accounts and plans, that it copies all ~40 rows faithfully, that it leaves the current chat out, whether the timestamp is start or last activity, and how it handles Projects and temporary chats.
 
 ## Decisions (as built)
 
