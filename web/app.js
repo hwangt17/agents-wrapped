@@ -1,6 +1,6 @@
 /* Agents Wrapped, web edition. Reads the stats from the link's #v1.<data> (never sent to any server) or from a
    dropped my-agents-wrapped.json, then opens the shared viewer with live cards (templates/live.js).
-   ?card=<key> starts the story at that card, ?look=<id> in that look (live.js). Music: web/sound.js.
+   ?card=<key> starts the story at that card, ?look=<id> in that look (live.js). Music: web/sound.js. Save video: web/video.js.
    window.AWApp.example({card, look, sound}) opens the example without a reload, so a tap on the landing page can
    start the music (web/landing.js); the URL still says #example, and Back returns to the landing page. */
 (function () {
@@ -68,6 +68,7 @@ function open(p) {
   var V = window.AWLive.start(p, {
     media: window.AWLive.manifestMedia(window.AW_MEDIA), look: 'glow', noHash: true,
     onCard: snd.onCard, onPause: snd.onPause, onView: snd.onView, onEnd: snd.onEnd,
+    makeVideo: window.AWVideo && window.AWVideo.ok() ? window.AWVideo.make : null, /* Save video (web/video.js) */
     meta: p.q === 1 ? 'Quick edition · attach your export for the full stats' : p.q === 2 ? 'Chat-list edition · ' + SRC[p.src || 'claude'] : [r.from && r.to ? ds(r.from) + ' – ' + ds(r.to) + ' ' + year : year, tools.join(', ')].filter(Boolean).join(' · '),
     footer: 'Made with Agents Wrapped, an unofficial fan project. Your stats live only in this link: there’s no server, nothing was sent to us. Fonts, GIFs and song previews load from Google, GIPHY and Apple.'
   });

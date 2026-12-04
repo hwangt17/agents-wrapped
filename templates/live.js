@@ -4,7 +4,7 @@
    AWLive.start(payload, cfg): payload = {s: stats, l: llm} (heat may be compact, as in a link), or null with
    cfg.built = the cards cards.js already made (the local page: no stats in the folder, only the finished cards);
    cfg = {media, built, fontCSS, look, pngLook, pngs: [{f,k,t}], meta, year, prefix, video, zip, footer, noHash,
-   onCard, onPause, onView, onEnd (passed through to the viewer)} */
+   onCard, onPause, onView, onEnd, makeVideo (passed through to the viewer; makeVideo = web/video.js AWVideo.make)} */
 (function (root) {
 'use strict';
 var LOOKS = [['glow', 'Glow'], ['recap', 'Recap'], ['poster', 'Poster'], ['term', 'Terminal'], ['edit', 'Editorial'], ['b-claude', 'Claude'],
@@ -113,7 +113,7 @@ function start(p, cfg) {
   var isLive = function (c) { return !!c.html && STATE.look !== png; };
   var V = root.awViewer({
     cards: list, meta: cfg.meta || '', video: cfg.video || '', year: STATE.year, prefix: prefix, zip: cfg.zip, footer: cfg.footer, noHash: cfg.noHash,
-    onCard: cfg.onCard, onPause: cfg.onPause, onView: cfg.onView, onEnd: cfg.onEnd,
+    onCard: cfg.onCard, onPause: cfg.onPause, onView: cfg.onView, onEnd: cfg.onEnd, makeVideo: cfg.makeVideo,
     looks: LOOKS, look: function () { return STATE.look; },
     setLook: function (id) {
       if (IDS.indexOf(id) < 0) return;

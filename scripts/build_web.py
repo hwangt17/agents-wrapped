@@ -7,7 +7,7 @@ Shared pieces, used as they are: templates/cards.js, templates/cards.css, templa
 (through scripts/build.py viewer_html, PAGE_CSS and ICONS) and media/manifest.json.
 Also templates/live.js (live cards + style chips, shared with the local page).
 Web-only pieces: web/landing.html, web/landing.css, web/landing.js, web/landing/ (its card images),
-web/web.css, web/app.js, web/sound.js and web/vendor/.
+web/web.css, web/app.js, web/sound.js, web/video.js (Save video) and web/vendor/ (html-to-image, mp4-muxer).
 Music: the four song chapters in media/manifest.json are looked up once here (iTunes Search API) and only their
 30-second preview links go into media.js; the browser streams them from Apple, nothing is rehosted. If the lookup
 fails (offline), the last good links from ~/.cache/agents-wrapped/web-songs.json are used, else the example is silent.
@@ -92,7 +92,8 @@ def page(build):
     h = h.replace('</head>', head + '</head>', 1)
     h = h.replace('<body>', '<body class="landing">\n' + read(WEB, 'landing.html'), 1)
     tail = ('<script src="viewer.js"></script>\n<script src="vendor/html-to-image.js"></script>\n<script src="media.js"></script>\n'
-            '<script src="cards.js"></script>\n<script src="live.js"></script>\n<script src="sound.js"></script>\n<script src="app.js"></script>\n')
+            '<script src="cards.js"></script>\n<script src="live.js"></script>\n<script src="sound.js"></script>\n'
+            '<script src="vendor/mp4-muxer.js"></script>\n<script src="video.js"></script>\n<script src="app.js"></script>\n')
     h = h.replace('</body>', tail + '</body>', 1)
     assert '__' not in h.replace('__proto__', ''), 'unfilled placeholder'
     assert '<script>' not in h and '<style' not in h and 'video/' not in h, 'inline script, style or video link left in the page'
@@ -150,7 +151,8 @@ def songs(man):
 
 def csp(man):
     """Content-Security-Policy: only this site, Google Fonts, and the media hosts in media/manifest.json
-    (images load from them, and the PNG export fetches them again, hence connect-src)."""
+    (images load from them, and the PNG export fetches them again, hence connect-src). The song previews are in
+    connect-src too: Save video (web/video.js) fetches and decodes them to put the music in the file."""
     hosts = sorted(set(re.findall(r'https://([^/"]+)/', json.dumps({k: man[k] for k in ('memes', 'gifs', 'photos')}))))
     media = ' '.join('https://' + h for h in hosts)
     return '; '.join([
@@ -158,7 +160,7 @@ def csp(man):
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",  # cards set CSS variables in style attributes
         "font-src 'self' data: https://fonts.gstatic.com",
         "img-src 'self' data: blob: " + media,
-        "connect-src 'self' data: blob: https://fonts.googleapis.com https://fonts.gstatic.com " + media,
+        "connect-src 'self' data: blob: https://fonts.googleapis.com https://fonts.gstatic.com " + media + ' ' + ' '.join(AUDIO_HOSTS),
         "media-src 'self' " + ' '.join(AUDIO_HOSTS),  # song previews stream straight from Apple (web/sound.js)
         "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"])
 
@@ -185,7 +187,7 @@ def main():
     with open(os.path.join(out, 'page.css'), 'w', encoding='utf-8') as fh:
         fh.write('/* scripts/build.py PAGE_CSS: live cards on a page */\n' + build.PAGE_CSS.strip() + '\n')
     for src, dst in ((('templates', 'cards.js'), 'cards.js'), (('templates', 'cards.css'), 'cards.css'), (('templates', 'live.js'), 'live.js'),
-                     (('web', 'app.js'), 'app.js'), (('web', 'sound.js'), 'sound.js'), (('web', 'web.css'), 'web.css'),
+                     (('web', 'app.js'), 'app.js'), (('web', 'sound.js'), 'sound.js'), (('web', 'video.js'), 'video.js'), (('web', 'web.css'), 'web.css'),
                      (('web', 'landing.css'), 'landing.css'), (('web', 'landing.js'), 'landing.js'),
                      (('web', 'favicon.svg'), 'favicon.svg'), (('web', 'apple-touch-icon.png'), 'apple-touch-icon.png'), (('web', 'og.jpg'), 'og.jpg')):
         shutil.copy2(os.path.join(ROOT, *src), os.path.join(out, dst))

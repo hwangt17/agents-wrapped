@@ -469,7 +469,9 @@ def shoot_stills(npx, proj, cards, out_cards):
 ICONS = {'SAVE': '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
          'SHARE': '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
          'SEND': '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
-         'PAUSE': '<path d="M9 5v14M15 5v14"/>', 'PLAY': '<path d="M7 4v16l13-8z"/>'}
+         'PAUSE': '<path d="M9 5v14M15 5v14"/>', 'PLAY': '<path d="M7 4v16l13-8z"/>',
+         'VIDEO': '<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>',
+         'CLOSE': '<path d="M18 6 6 18M6 6l12 12"/>'}
 COMMAND = '''#!/bin/zsh
 # Opens your Agents Wrapped recap in the browser (sharing needs it served, not opened as a file).
 cd "$(dirname "$0")"
