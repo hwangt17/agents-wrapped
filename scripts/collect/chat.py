@@ -163,10 +163,11 @@ def _strip_nulls(o):
     return o
 
 
-def public_stats(stats):
-    """The whitelist that goes into the link (PUBLIC): no free text, nulls dropped, heat as one array."""
+def public_stats(stats, whitelist=None):
+    """The whitelist that goes into the link (PUBLIC, or LIST_PUBLIC for the chat-list edition): no free text,
+    nulls dropped, heat as one array."""
     s = {}
-    for k, subs in PUBLIC.items():
+    for k, subs in (whitelist or PUBLIC).items():
         v = stats.get(k)
         if v is None:
             continue
@@ -211,23 +212,203 @@ QUICK_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "typ
              "roast", "toast")
 
 
+def _nod(v):
+    """The quick edition's text rule: no numbers. Drops shares, times, counts and any text with a digit in it."""
+    if isinstance(v, str):
+        return None if re.search(r"\d", v) else v
+    if isinstance(v, list):
+        return [x for x in (_nod(x) for x in v) if x not in (None, {}, [])]
+    if isinstance(v, dict):
+        o = {k: _nod(x) for k, x in v.items() if k not in ("share", "time", "n")}
+        return {k: x for k, x in o.items() if x not in (None, {}, [])}
+    return None
+
+
 def quick_llm(llm):
     """Only the quick fields; drop shares, times, counts and any text with a digit in it."""
-    def nod(v):
-        if isinstance(v, str):
-            return None if re.search(r"\d", v) else v
-        if isinstance(v, list):
-            return [x for x in (nod(x) for x in v) if x not in (None, {}, [])]
-        if isinstance(v, dict):
-            o = {k: nod(x) for k, x in v.items() if k not in ("share", "time", "n")}
-            return {k: x for k, x in o.items() if x not in (None, {}, [])}
-        return None
-    out = {k: nod(llm[k]) for k in QUICK_LLM if k in (llm or {})}
+    out = {k: _nod(llm[k]) for k in QUICK_LLM if k in (llm or {})}
     return {k: v for k, v in out.items() if v not in (None, {}, [])}
 
 
 def quick_link(llm, year, base=BASE, look=None):
     payload = {"v": 1, "q": 1, "s": {"year": int(year)}, "l": quick_llm(llm)}
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    data = base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode("ascii").rstrip("=")
+    q = "?look=" + look if look and look != "glow" and look in LOOKS else ""
+    return payload, base + q + "#v1." + data
+
+
+# Chat-list edition (Claude.ai, no export; chat/CHAT.md section L). The agent pages through recent_chats and
+# records, per chat, [uuid, updated_at, title, genre tag]. Every count is by LAST-ACTIVE time (updated_at):
+# the chat list has no created time. Link: {"v":1,"q":2,"s":list stats,"l":list llm}.
+# The stats that may go into a q:2 link: counts, dates and fixed labels only, never a title.
+LIST_PUBLIC = {
+    "year": None,
+    "range": ("from", "to", "days", "tz", "since"),   # since: set when the call budget ran out (partial coverage)
+    "totals": ("chats", "chats_by_month"),
+    "clock": ("buckets", "hourly", "peak"),
+    "heat": ("days", "streak", "streak_end", "longest_break"),   # streak is a lower bound, the break an upper bound
+    "night": ("count", "by_hour"),
+    "place": ("kind",),
+}
+# The llm fields of a q:2 link. Text keeps the quick edition's rule (any text with a digit is dropped); the only
+# numbers are the counted ones: genres[].share (0-100) and three_am[].time (HH:MM, the real last-active time).
+LIST_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book",
+            "roast", "toast", "place_why")
+LIST_FOOTNOTE = "From your Claude.ai chat list (chats in Projects not included)"
+_HHMM = re.compile(r"^(?:[01]?\d|2[0-3]):[0-5]\d$")
+_DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def list_llm(llm):
+    """The q:2 llm allowlist: the quick rule for every text, plus genre shares and real 3am times."""
+    llm = llm or {}
+    out = {k: _nod(llm[k]) for k in LIST_LLM if k in llm and k not in ("genres", "three_am")}
+    g = []
+    for x in llm.get("genres") or []:
+        if isinstance(x, dict) and isinstance(x.get("name"), str) and x["name"].strip() and not re.search(r"\d", x["name"]):
+            y = {"name": x["name"]}
+            if _num(x.get("share")) and 0 <= x["share"] <= 100:
+                y["share"] = x["share"]
+            g.append(y)
+    t = []
+    for x in llm.get("three_am") or []:
+        x = {"text": x} if isinstance(x, str) else x
+        if isinstance(x, dict) and isinstance(x.get("text"), str) and x["text"].strip() and not re.search(r"\d", x["text"]):
+            y = {"text": x["text"]}
+            if isinstance(x.get("time"), str) and _HHMM.match(x["time"]):
+                y["time"] = x["time"]
+            t.append(y)
+    out["genres"], out["three_am"] = g, t
+    return {k: v for k, v in out.items() if v not in (None, {}, [], "")}
+
+
+def _ts(v):
+    try:
+        return datetime.datetime.fromisoformat(str(v).strip().replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _shares(c):
+    """Whole-number shares that add up to 100 (largest remainders), as in CHAT.md path B."""
+    t = float(sum(c))
+    raw = [100.0 * x / t if t else 0 for x in c]
+    out = [int(r) for r in raw]
+    for i in sorted(range(len(c)), key=lambda i: raw[i] - out[i], reverse=True)[:(100 - sum(out)) if t else 0]:
+        out[i] += 1
+    return out
+
+
+def read_chatlist(path):
+    """The rows the agent recorded: one JSON array [uuid, updated_at, title, genre] (or an object) per line."""
+    rows = []
+    with open(path, encoding="utf-8") as fh:
+        for ln in fh:
+            ln = ln.strip()
+            if not ln:
+                continue
+            r = json.loads(ln)
+            if isinstance(r, dict):
+                r = [str(r.get("uuid") or r.get("url") or "").rsplit("/", 1)[-1], r.get("updated_at"), r.get("title") or "", r.get("genre") or ""]
+            rows.append((list(r) + ["", "", "", ""])[:4])
+    return rows
+
+
+def _list_rows(rows):
+    """Unique rows (the first copy of each uuid wins; page edges never overlap, but a re-read page could)."""
+    seen, out = set(), []
+    for r in rows:
+        uid, t = str(r[0]), _ts(r[1])
+        if t is None or uid in seen:
+            continue
+        seen.add(uid)
+        out.append((uid, t, str(r[2] or ""), str(r[3] or "").strip()))
+    return out
+
+
+def list_stats(rows, year, tz=None, end=False, today=None):
+    """Chat-list rows -> the q:2 stats. end=True when recent_chats said "No recent conversations found."; the list is
+    also complete when a recorded chat is older than 1 January. Otherwise range.since marks how far back it reaches."""
+    label = set_tz(tz)
+    lt = time.localtime
+    start = time.mktime((year, 1, 1, 0, 0, 0, 0, 0, -1))
+    stop = time.mktime((year + 1, 1, 1, 0, 0, 0, 0, 0, -1))
+    U = _list_rows(rows)
+    complete = bool(end) or any(t < start for _, t, _, _ in U)
+    T = sorted(t for _, t, _, _ in U if start <= t < stop)
+    S = {"year": year}
+    if not T:
+        return S
+    f = datetime.date.fromtimestamp(T[0])
+    e = max(min(today or datetime.date.today(), datetime.date(year, 12, 31)), datetime.date.fromtimestamp(T[-1]))
+    S["range"] = {"from": f.isoformat(), "to": e.isoformat(), "days": (e - f).days + 1}
+    if label:
+        S["range"]["tz"] = label
+    if not complete:
+        S["range"]["since"] = f.isoformat()
+    month, hourly, dow, days, nb = [0] * 12, [0] * 24, [0] * 7, {}, [0] * 4
+    for t in T:
+        x = lt(t)
+        month[x.tm_mon - 1] += 1
+        hourly[x.tm_hour] += 1
+        dow[x.tm_wday] += 1
+        d = time.strftime("%Y-%m-%d", x)
+        days[d] = days.get(d, 0) + 1
+        if 1 <= x.tm_hour <= 4:
+            nb[x.tm_hour - 1] += 1
+    S["totals"] = {"chats": len(T), "chats_by_month": month}
+    sh = _shares([sum(hourly[6:12]), sum(hourly[12:18]), sum(hourly[18:24]), sum(hourly[0:6])])
+    buckets = dict(zip(["6-12", "12-18", "18-24", "0-6"], sh))
+    S["clock"] = {"buckets": buckets, "hourly": hourly, "peak": {"dow": _DOW[dow.index(max(dow))], "hour": hourly.index(max(hourly))}}
+    ds = sorted(datetime.date.fromisoformat(d) for d in days)
+    best = run = 1
+    bend, brk = ds[0], 0
+    for a, b in zip(ds, ds[1:]):
+        gap = (b - a).days
+        run = run + 1 if gap == 1 else 1
+        brk = brk if gap == 1 else max(brk, gap - 1)
+        if run > best:
+            best, bend = run, b
+    S["heat"] = {"days": dict(sorted(days.items())), "streak": best, "streak_end": bend.isoformat(), "longest_break": brk}
+    S["night"] = {"count": sum(nb), "by_hour": nb}
+    kinds = {"0-6": "kitchen-night", "6-12": "office-morning", "12-18": "desk-day", "18-24": "couch-evening"}
+    S["place"] = {"kind": kinds[max(["6-12", "12-18", "18-24", "0-6"], key=lambda k: buckets[k])]}
+    return S
+
+
+def list_genres(rows, year, top=5):
+    """Genre shares counted over the chats seen this year that the agent tagged (set_tz must already be set)."""
+    start = time.mktime((year, 1, 1, 0, 0, 0, 0, 0, -1))
+    stop = time.mktime((year + 1, 1, 1, 0, 0, 0, 0, 0, -1))
+    tags = [g for _, t, _, g in sorted(_list_rows(rows), key=lambda x: x[1]) if start <= t < stop and g and not re.search(r"\d", g)]
+    if not tags:
+        return []
+    count = {}
+    for g in tags:
+        count[g] = count.get(g, 0) + 1
+    names = sorted(count, key=lambda k: (-count[k], tags.index(k)))
+    sh = _shares([count[k] for k in names])
+    return [{"name": k, "share": s} for k, s in zip(names, sh)][:top]
+
+
+def coverage_label(stats):
+    """What the counted cards cover when the call budget ran out ("Your last 200 chats, since 3 Jun"), else None."""
+    r, n = stats.get("range") or {}, (stats.get("totals") or {}).get("chats")
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", str(r.get("since") or ""))
+    if not m or not _num(n) or n <= 0:
+        return None
+    mon = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[int(m.group(2)) - 1]
+    return "Your last %d chat%s, since %d %s" % (n, "" if n == 1 else "s", int(m.group(3)), mon)
+
+
+def list_link(stats, llm, base=BASE, look=None):
+    payload = {"v": 1, "q": 2, "s": public_stats(stats, LIST_PUBLIC), "l": list_llm(llm)}
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
     data = base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode("ascii").rstrip("=")
@@ -272,6 +453,8 @@ def main(argv=None):
     ap.add_argument("--pack", help="also write the payload here (my-agents-wrapped.json)")
     ap.add_argument("--look", choices=LOOKS, help="the style they picked (glow is the default)")
     ap.add_argument("--quick", action="store_true", help="quick edition: a link from --llm alone, no export")
+    ap.add_argument("--list", help="chat-list edition: the chat list rows the agent recorded (JSON lines)")
+    ap.add_argument("--end", action="store_true", help="with --list: recent_chats said there are no older chats")
     ap.add_argument("--base", default=BASE)
     a = ap.parse_args(argv)
     stats = None
@@ -288,6 +471,23 @@ def main(argv=None):
         print("no data for: " + ", ".join(nulls))
         if a.stats_out:
             print("wrote " + a.stats_out + (" and " + a.digest_out if a.digest_out else ""))
+    if a.list:
+        rows = read_chatlist(a.list)
+        stats = list_stats(rows, a.year, a.tz, a.end)
+        llm = _load(a.llm) if a.llm else {}
+        if "genres" not in llm:
+            llm["genres"] = list_genres(rows, a.year)
+        if a.stats_out:
+            _write(a.stats_out, stats)
+        t = stats.get("totals") or {}
+        print("chat list, %d: %d chats by last activity, time zone %s%s" % (
+            a.year, t.get("chats", 0), time.strftime("%z"), "; " + coverage_label(stats) if coverage_label(stats) else ""))
+        payload, url = list_link(stats, llm, a.base, a.look)
+        if a.pack:
+            _write(a.pack, payload, indent=None)
+        print("LIST LINK (%d characters):" % len(url))
+        print(url)
+        return 0
     if a.quick:
         payload, url = quick_link(_load(a.llm) if a.llm else {}, a.year, a.base, a.look)
         if a.pack:

@@ -31,6 +31,7 @@ All times are the user's local time. "The year" is 1 Jan to today. Cards that on
 - **`wasted`** is a share of replies (turns), not tokens. `interrupted`: replies the person cut off with Esc. `ghosted`: the only reply of a session with a single human turn, which was never answered (a session resumed later doesn't count). The last reply of a longer session is where the work ended, so it counts as kept. `cost` is what the interrupted replies cost at list prices.
 - **`skills`**: with Claude Code's lifetime `skillUsage` counter, the counts are all-time (`all_time: true`): the lifetime count, or the transcript count where that is higher. `first` is the first use seen in this year's logs.
 - **`rage`** needs at least 10 "please" prompts in every 5-minute bin, or it is null.
+- **Chat-list edition** (Claude.ai, no export; link `q: 2`; `scripts/collect/chat.py` `list_stats`, CHAT.md section L): every count is by a chat's **last-active time** (`updated_at`), because the chat list has no start times. `totals.chats` is the number of chats last active in the year and `totals.chats_by_month` splits it by month. `clock`, `night` and `heat` count chats, not prompts. A chat shows only on its last-active day, so `heat.streak` is a lower bound and `heat.longest_break` an upper bound. `range.since` is set when the call budget (10 calls, about 200 chats) ran out before 1 January; the counted cards then say "Your last N chats, since <date>". Only `LIST_PUBLIC` goes into the link.
 - **`range.tz`** is set only by the chat edition, to `"UTC"`, when no time zone was given or the name wasn't recognised; the cards then say "(UTC)" instead of "local time".
 - Cards built only on Claude Code transcripts (`sources.transcript_only_keys`, plus project PR counts) carry a "since <date>" note when the transcripts start after the range does.
 - **`context`**: `count` is the number of context compactions (Claude Code `compact_boundary`, Codex `ContextCompaction`); `per_week` is that count over the weeks since the oldest transcript.
@@ -52,5 +53,5 @@ All times are the user's local time. "The year" is 1 Jan to today. Cards that on
 
 - Use only the Python standard library, Python 3.9 or newer, macOS / Linux / Windows paths.
 - Never send anything over the network.
-- Redact snippets before writing them: emails, API keys and tokens, long hex or base64 strings, URLs with queries, phone numbers, home-directory usernames in paths. Snippets are at most 60 characters.
+- Redact snippets before writing them: emails, API keys and tokens, long hex or base64 strings, URLs with queries, phone numbers, exact money amounts ("$16,326", "₩3.4M"), home-directory usernames in paths. Snippets are at most 60 characters. Tool, skill, app, plugin, MCP server and model names are kept: they may be shown (chat/CHAT.md, section P "What may be shown").
 - Prices in `receipt` use public list prices per model family, in a table in the code with its date, and are labelled "at list prices".

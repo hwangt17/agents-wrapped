@@ -98,11 +98,27 @@ def node_cards(payload, quick=False):
     """Card keys and plain text that templates/cards.js makes from a link payload."""
     js = ("const A=require(process.argv[1]);const p=JSON.parse(process.argv[2]);const s=p.s;"
           "if(s.heat&&s.heat.d){const d0=new Date(s.heat.d[0]+'T00:00:00Z'),o={};s.heat.d[1].forEach((v,i)=>{if(v)o[new Date(d0.getTime()+i*864e5).toISOString().slice(0,10)]=v});s.heat.days=o;delete s.heat.d}"
-          "const c=A.build(s,p.l||{},{quick:!!p.q});console.log(JSON.stringify(c.map(x=>[x.k,x.html.replace(/<[^>]+>/g,' ')])));")
+          "const c=A.build(s,p.l||{},{quick:p.q===1,list:p.q===2});console.log(JSON.stringify(c.map(x=>[x.k,x.html.replace(/<[^>]+>/g,' ')])));")
     r = subprocess.run([NODE, "-e", js, CARDS_JS, json.dumps(payload)], capture_output=True, text=True, timeout=60)
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
+
+
+def list_block():
+    with open(CHAT_MD, encoding="utf-8") as fh:
+        md = fh.read()
+    blocks = [b for b in re.findall(r"```python\n(.*?)```", md, re.S) if b.startswith("ROWS, YEAR, TZ, END, LOOK")]
+    assert len(blocks) == 1, "CHAT.md should have exactly one chat-list block"
+    return blocks[0]
+
+
+def chat_md_section(letter):
+    with open(CHAT_MD, encoding="utf-8") as fh:
+        md = fh.read()
+    m = re.search(r"^## %s\. .*?(?=^## |\Z)" % letter, md, re.S | re.M)
+    assert m, "CHAT.md has no section " + letter
+    return m.group(0)
 
 
 def run_fallback(zip_path, tz, cwd):
@@ -301,6 +317,275 @@ class ChatTest(unittest.TestCase):
         r = subprocess.run([NODE, "-e", js, CARDS_JS], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertLess(int(r.stdout.strip()), 2000)
+
+
+
+
+# ---------- chat-list edition (Claude.ai, no export; link q:2) ----------
+
+def iso(y, mo, d, h, mi, tz="UTC"):
+    from zoneinfo import ZoneInfo
+    return datetime.datetime(y, mo, d, h, mi, 7, 123456, tzinfo=ZoneInfo(tz)).astimezone(datetime.timezone.utc).isoformat()
+
+
+def list_rows():
+    """Rows as the agent records them, newest first: New York chats around both DST changes, late nights, a duplicate
+    at a page edge, an empty title, and one chat last active on New Year's Eve 2025 (so the list is complete)."""
+    ny = "America/New_York"
+    rows = [
+        ["u-dec", iso(2026, 12, 2, 2, 40, ny), "Why does my sourdough collapse", "Cooking"],
+        ["u-nov2", iso(2026, 11, 1, 1, 30, ny), "Fix the Figma plugin", "Coding"],         # after DST ends (EST)
+        ["u-nov1", iso(2026, 11, 1, 0, 50, ny), "Trip ideas for Lisbon", "Trip planning"],  # before it ends (EDT)
+        ["u-oct", iso(2026, 10, 31, 23, 10, ny), "", ""],                                    # empty title and summary
+        ["u-oct", iso(2026, 10, 31, 23, 10, ny), "", ""],                                    # the same chat again
+        ["u-mar2", iso(2026, 3, 8, 3, 15, ny), "Budget spreadsheet formulas", "Spreadsheets"],  # after DST starts
+        ["u-mar1", iso(2026, 3, 7, 22, 0, ny), "Refactor the login test", "Coding"],
+        ["u-mar0", iso(2026, 3, 6, 9, 5, ny), "Rename the /swap skill", "Coding"],
+        ["u-jan", iso(2026, 1, 1, 0, 30, ny), "New year goals", "Planning"],
+        ["u-old", iso(2025, 12, 31, 23, 30, ny), "Toast for the party", "Writing"],
+    ]
+    return rows
+
+
+@unittest.skipIf(sys.version_info < (3, 9), "zoneinfo needed")
+class ChatListTest(unittest.TestCase):
+    def test_counts_by_last_activity(self):
+        from zoneinfo import ZoneInfo
+        rows = list_rows()
+        s = chat.list_stats(rows, 2026, "America/New_York", today=datetime.date(2026, 12, 4))
+        uniq = {r[0]: r for r in rows if r[1].startswith("2026") or "2026-01-01" in r[1]}
+        local = [datetime.datetime.fromisoformat(r[1]).astimezone(ZoneInfo("America/New_York")) for r in uniq.values()]
+        local = [d for d in local if d.year == 2026]
+        self.assertEqual(s["totals"]["chats"], 8)
+        self.assertEqual(s["totals"]["chats"], len(local))
+        months = [0] * 12
+        hours = [0] * 24
+        for d in local:
+            months[d.month - 1] += 1
+            hours[d.hour] += 1
+        self.assertEqual(s["totals"]["chats_by_month"], months)
+        self.assertEqual(s["clock"]["hourly"], hours)
+        self.assertEqual(s["night"]["count"], sum(1 for d in local if 1 <= d.hour <= 4))
+        self.assertEqual(s["night"]["count"], 3)
+        self.assertEqual(s["heat"]["streak"], 3)                 # 6, 7, 8 Mar
+        self.assertEqual(s["heat"]["streak_end"], "2026-03-08")
+        self.assertEqual(s["range"]["from"], "2026-01-01")
+        self.assertNotIn("since", s["range"])                     # a chat older than 1 Jan: complete
+        self.assertNotIn("tz", s["range"])
+        self.assertIsNone(chat.coverage_label(s))
+        self.assertEqual(sum(s["clock"]["buckets"].values()), 100)
+        g = chat.list_genres(rows, 2026)
+        self.assertEqual(g[0], {"name": "Coding", "share": 43})   # 3 of the 7 tagged chats this year
+        self.assertEqual(sum(x["share"] for x in chat.list_genres(rows, 2026, top=99)), 100)
+
+    def test_coverage_label(self):
+        rows = [r for r in list_rows() if r[0] not in ("u-old", "u-jan")]
+        s = chat.list_stats(rows, 2026, "America/New_York", today=datetime.date(2026, 12, 4))
+        self.assertEqual(s["range"]["since"], "2026-03-06")
+        self.assertEqual(chat.coverage_label(s), "Your last 7 chats, since 6 Mar")
+        s = chat.list_stats(rows, 2026, "America/New_York", end=True, today=datetime.date(2026, 12, 4))
+        self.assertNotIn("since", s["range"])                     # the tool said there are no more
+        self.assertIsNone(chat.coverage_label(s))
+        self.assertEqual(chat.coverage_label({"range": {"since": "2026-06-03"}, "totals": {"chats": 1}}), "Your last 1 chat, since 3 Jun")
+        s = chat.list_stats(rows, 2026, "", today=datetime.date(2026, 12, 4))
+        self.assertEqual(s["range"]["tz"], "UTC")
+
+    def payload(self, partial=False, **extra):
+        rows = [r for r in list_rows() if not (partial and r[0] in ("u-old", "u-jan"))]
+        s = chat.list_stats(rows, 2026, "America/New_York", today=datetime.date(2026, 12, 4))
+        s.update({"totals": dict(s["totals"], hours=4321, prompts=98765), "models": {"top": [{"name": "Opus", "share": 90}]},
+                  "esc": {"count": 777}, "session_titles": ["Lunch with Jennifer"], "first": {"time": "00:30", "text": "secret"}})
+        llm = {"titles": ["Fix the Figma plugin", "Rent was $2,400", "Rename the /swap skill", "Trip ideas for Lisbon"],
+               "three_am": [{"time": "02:40", "text": "Why does my sourdough collapse"}, {"time": "3am", "text": "x"}, {"time": "01:30", "text": "Call at 9"}],
+               "genres": chat.list_genres(rows, 2026), "roast": "Forty chats, zero naps.", "toast": "You kept at it 24/7.",
+               "type_name": "The Night Baker", "type_code": "SNCB", "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "The Bread Era"}],
+               "diary": ["They asked about bread again.", "Day 3 was rough."], "book": {"title": "Forty Ways to Proof", "blurb": "A novel."},
+               "groundhog": {"bug": "login", "times": 9}, "phrases": [{"text": "x", "n": 3}], "hits": [{"text": "continue", "n": 41}],
+               "words": [{"w": "actually", "n": 9}], "lines": {"hours": "sneaky"}}
+        llm.update(extra)
+        return chat.list_link(s, llm, look="term")
+
+    def test_link_roundtrip_and_allowlist(self):
+        payload, url = self.payload()
+        self.assertIn("/?look=term#v1.", url)
+        back = chat.unpack(url)
+        self.assertEqual(back, json.loads(json.dumps(payload, ensure_ascii=False)))
+        self.assertEqual(back["q"], 2)
+        S = back["s"]
+        self.assertFalse(set(S) - set(chat.LIST_PUBLIC))
+        for k, subs in chat.LIST_PUBLIC.items():
+            if subs and k in S:
+                self.assertFalse(set(S[k]) - set(subs) - {"d"}, k)
+        self.assertNotIn("hours", S["totals"])
+        self.assertNotIn("prompts", S["totals"])
+        # the counted fields keep their numbers (no digit stripping there)
+        self.assertEqual(S["totals"]["chats"], 8)
+        self.assertEqual(sum(S["totals"]["chats_by_month"]), 8)
+        self.assertEqual(S["heat"]["streak"], 3)
+        self.assertEqual(chat.expand_heat(json.loads(json.dumps(S)))["heat"]["days"]["2026-03-08"], 1)
+        blob = json.dumps(S, ensure_ascii=False)
+        for title in ("Figma", "Lisbon", "sourdough", "Jennifer", "secret"):
+            self.assertNotIn(title, blob)
+        L = back["l"]
+        self.assertFalse(set(L) - set(chat.LIST_LLM))
+        self.assertEqual(L["titles"], ["Fix the Figma plugin", "Rename the /swap skill", "Trip ideas for Lisbon"])  # digit rule
+        self.assertEqual(L["three_am"], [{"text": "Why does my sourdough collapse", "time": "02:40"}, {"text": "x"}])
+        self.assertEqual(L["genres"][0], {"name": "Coding", "share": 43})
+        self.assertEqual(L["roast"], "Forty chats, zero naps.")
+        for k in ("toast", "groundhog", "phrases", "hits", "words", "lines"):
+            self.assertNotIn(k, L, k)
+        self.assertEqual(L["diary"], ["They asked about bread again."])
+        self.assertFalse(re.search(r"\d", json.dumps({k: v for k, v in L.items() if k not in ("genres", "three_am")}, ensure_ascii=False)))
+
+    def test_old_links_still_decode(self):
+        S = read_json(ROOT, "examples", "sample-stats.json")
+        L = read_json(ROOT, "examples", "sample-llm.json")
+        full = chat.unpack(chat.link(S, L)[1])
+        quick = chat.unpack(chat.quick_link(L, 2026)[1])
+        self.assertNotIn("q", full)
+        self.assertEqual(quick["q"], 1)
+        with open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8") as fh:
+            valid = re.search(r"^function valid\(p\) \{.*\}$", fh.read(), re.M).group(0)
+        if not NODE:
+            return
+        js = valid + ";const t=JSON.parse(process.argv[1]);console.log(JSON.stringify(t.map(p=>!!valid(p))));"
+        tests = [full, quick, chat.unpack(self.payload()[1]), dict(quick, q=3), dict(quick, q="2"), dict(full, v=2)]
+        r = subprocess.run([NODE, "-e", js, json.dumps(tests)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(json.loads(r.stdout), [True, True, True, False, False, False], r.stderr)
+        fk = [k for k, _ in node_cards(full)]
+        qk = [k for k, _ in node_cards(quick)]
+        self.assertIn("hours", fk)
+        self.assertIn("models", fk)
+        self.assertEqual(qk[0], "cover")
+        self.assertNotIn("hours", qk)
+
+    @unittest.skipUnless(NODE, "node needed")
+    def test_list_cards(self):
+        LIST = json.loads(subprocess.run([NODE, "-e", "console.log(JSON.stringify(require(process.argv[1]).LIST))", CARDS_JS],
+                                         capture_output=True, text=True).stdout)
+        foot = chat.LIST_FOOTNOTE
+        counted = ("hours", "clock", "heat", "3am", "genres", "place", "summary")
+        cards = node_cards(chat.unpack(self.payload()[1]))
+        keys = [k for k, _ in cards]
+        self.assertTrue(set(keys) <= set(LIST), keys)
+        for k in counted:
+            self.assertIn(k, keys)
+        self.assertNotIn("models", keys)
+        self.assertNotIn("esc", keys)
+        for k, text in cards:
+            for n in ("4321", "4,321", "98765", "98,765", "777", "Jennifer", "secret"):
+                self.assertNotIn(n, text, k)
+            if k != "more":
+                self.assertNotRegex(text, re.compile(r"prompt", re.I), k)
+            self.assertNotIn("Your last", text, k)                        # complete list: no coverage label
+            self.assertEqual(foot in text, k in counted, k)
+        text = dict(cards)
+        self.assertIn(" 8 ", text["hours"])
+        self.assertIn("chats", text["hours"])
+        self.assertIn("At least 3 days in a row", text["heat"])
+        self.assertIn("Fix the Figma plugin", text["titles"])             # real titles, as written
+        self.assertNotIn("our guess", text["titles"])
+        self.assertIn("02:40", text["3am"].replace("2:40", "02:40"))
+        self.assertIn("43%", text["genres"])
+        # partial: every counted card says what it covers, and nothing claims the year
+        cards = node_cards(chat.unpack(self.payload(partial=True)[1]))
+        for k, text in cards:
+            self.assertNotRegex(text, re.compile(r"this year|your year", re.I), k)
+            if k in counted:
+                self.assertIn("Your last 7 chats, since 6 Mar", text, k)
+        self.assertIn("Since 6 Mar you were in", dict(cards)["hours"])
+
+    def test_bundle_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "rows.jsonl")
+            with open(p, "w", encoding="utf-8") as fh:
+                for r in list_rows():
+                    fh.write(json.dumps(r) + "\n")
+            out = run_bundle(["--list", p, "--year", "2026", "--tz", "America/New_York", "--look", "poster"], d)
+            self.assertIn("8 chats by last activity", out)
+            url = re.search(r"^https://\S+$", out, re.M).group(0)
+            back = chat.unpack(url)
+            self.assertEqual(back["q"], 2)
+            self.assertEqual(back["l"]["genres"][0]["name"], "Coding")
+
+    def test_chat_md_block_matches_module(self):
+        """The CHAT.md section L block gives the same stats and the same link as scripts/collect/chat.py."""
+        for partial, end in ((False, False), (True, False), (True, True)):
+            rows = [r for r in list_rows() if not (partial and r[0] in ("u-old", "u-jan"))]
+            with tempfile.TemporaryDirectory() as d:
+                p = os.path.join(d, "aw-chatlist.jsonl")
+                with open(p, "w", encoding="utf-8") as fh:
+                    for r in rows:
+                        fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+                code = list_block().split("\n", 1)
+                self.assertTrue(code[0].startswith('ROWS, YEAR, TZ, END, LOOK = "~/aw-chatlist.jsonl"'), code[0])
+                llm = {"titles": ["Fix the Figma plugin", "Rent was $2,400"], "three_am": [{"time": "02:40", "text": "Bread"}], "roast": "ok"}
+                src = ("llm = %r\nROWS, YEAR, TZ, END, LOOK = %r, 2026, 'America/New_York', %r, 'glow'\n" % (llm, p, end)) + code[1]
+                src += "\nimport json as _j\nprint('STATS=' + _j.dumps(S))\n"
+                r = subprocess.run([sys.executable, "-I", "-c", src], cwd=d, capture_output=True, text=True, timeout=120,
+                                   env=dict(os.environ, HOME=d))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                b = json.loads(re.search(r"^STATS=(.*)$", r.stdout, re.M).group(1))
+                m = chat.list_stats(rows, 2026, "America/New_York", end=end)
+                self.assertEqual(b, m, (partial, end))
+                self.assertIn("covers: " + (chat.coverage_label(m) or "the whole year"), r.stdout)
+                self.assertIn("unique: %d out of order: 0" % len({x[0] for x in rows}), r.stdout)
+                url = re.search(r"^LINK: (\S+)$", r.stdout, re.M).group(1)
+                want = dict(llm, genres=chat.list_genres(rows, 2026))
+                self.assertEqual(chat.unpack(url), json.loads(json.dumps(chat.list_link(m, want)[0], ensure_ascii=False)))
+                self.assertTrue(os.path.exists(os.path.join(d, "my-agents-wrapped.json")))
+
+    def test_section_l_rules(self):
+        """Section L carries the probe's paging rules, the budget, the privacy rule and the footnote wording."""
+        L = chat_md_section("L")
+        for must in ("recent_chats(n=20)", "before=", "10 calls", "No recent conversations found.", "Skip this chat",
+                     "last-active", "word for word", "section P", "Never quote a summary", "Content:",
+                     "Search and reference chats", "chats in Projects not"):
+            self.assertIn(must, L, must)
+        P = chat_md_section("P")
+        for must in ("cities", "MCP server", "people's names", "companies, clients and employers", "exact addresses",
+                     "exact money amounts", "health, legal and relationship", "account IDs, emails, keys"):
+            self.assertIn(must, P, must)
+        with open(os.path.join(ROOT, "SKILL.md"), encoding="utf-8") as fh:
+            self.assertIn("What may be shown", fh.read())
+
+
+class ShownRuleTest(unittest.TestCase):
+    """The shared "What may be shown" rule in the redaction code and the cards' snippet filter."""
+
+    def test_redact_money(self):
+        from collect import redact
+        self.assertEqual(redact.clean("Paid $16,326 for rent"), "Paid [amount] for rent")
+        self.assertEqual(redact.clean("the ₩3.4M quote"), "the [amount] quote")
+        self.assertEqual(redact.clean("월세 50만원 냈어"), "월세 [amount] 냈어")
+        self.assertEqual(redact.clean("a 1,200 USD invoice"), "a [amount] invoice")
+        for keep in ("budget spreadsheet", "fix the Figma plugin", "use the /swap skill", "legalize-kr search",
+                     "echo $HOME", "v1.2 release", "3 apples"):
+            self.assertEqual(redact.clean(keep), keep)
+
+    @unittest.skipUnless(NODE, "node needed")
+    def test_card_filter(self):
+        js = ("const A=require(process.argv[1]);const S=JSON.parse(process.argv[2]);const out={};"
+              "for(const t of JSON.parse(process.argv[3])){S.hits={top:[{text:t,n:5}]};const c=A.build(S,{},{}).filter(x=>x.k==='hits')[0];out[t]=!!c&&c.html.indexOf(A.esc(t))>-1}"
+              "console.log(JSON.stringify(out));")
+        S = {"year": 2026, "totals": {"prompts": 10}, "skills": {"top": [{"name": "swap", "calls": 4}, {"name": "acme-site", "calls": 2}]},
+             "projects": [{"name": "acme-site", "prompts": 3}], "mcp": [{"name": "legalize-kr", "calls": 3}]}
+        texts = ["fix the Figma plugin", "run the /swap skill again", "ask legalize-kr", "now try Opus", "ask Jennifer about it",
+                 "rent is $2,400", "send it to /Users/x/notes", "email bob@example.com"]
+        r = subprocess.run([NODE, "-e", js, CARDS_JS, json.dumps(S), json.dumps(texts)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertEqual(got, {"fix the Figma plugin": True, "run the /swap skill again": True, "ask legalize-kr": True, "now try Opus": True,
+                               "ask Jennifer about it": False, "rent is $2,400": False, "send it to /Users/x/notes": False,
+                               "email bob@example.com": False})
+        # skill and MCP names are shown as they are, even one that shares a project's name
+        js2 = ("const A=require(process.argv[1]);const c=A.build(JSON.parse(process.argv[2]),{},{});"
+               "console.log(JSON.stringify(c.filter(x=>x.k==='skills'||x.k==='mcp').map(x=>x.html)))")
+        r = subprocess.run([NODE, "-e", js2, CARDS_JS, json.dumps(dict(S, skills={"top": [{"name": "acme-site", "calls": 4}]}))],
+                           capture_output=True, text=True, timeout=60)
+        html = " ".join(json.loads(r.stdout))
+        self.assertIn("/acme-site", html)
+        self.assertIn("legalize-kr", html)
 
 
 if __name__ == "__main__":

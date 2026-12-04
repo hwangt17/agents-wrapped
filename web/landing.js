@@ -175,7 +175,7 @@ function loadCards() {
   ready = fetch('sample.json').then(function (r) { return r.json(); }).then(function (p) {
     if (!window.AgentsWrapped || !window.AWLive) throw new Error('cards.js not loaded');
     var S = window.AWLive.expandHeat(p.s || {});
-    var list = window.AgentsWrapped.build(S, p.l || {}, { media: window.AWLive.manifestMedia(window.AW_MEDIA), quick: !!p.q });
+    var list = window.AgentsWrapped.build(S, p.l || {}, { media: window.AWLive.manifestMedia(window.AW_MEDIA), quick: p.q === 1, list: p.q === 2 });
     list.forEach(function (c) { CARDS[c.k] = c; });
     CARDS._year = /^\d{4}$/.test(String(S.year)) ? String(S.year) : '';
     return list;

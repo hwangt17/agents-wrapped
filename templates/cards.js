@@ -223,10 +223,25 @@ function namesRe(names) {
   parts.sort(function (x, y) { return y.length - x.length; });
   return parts.length ? new RegExp('(^|[^\\p{L}\\p{N}_])(' + parts.join('|') + ')(?=$|[^\\p{L}\\p{N}_])', 'giu') : null;
 }
-/* a strict check for a raw snippet: no paths, @, links, long numbers, project names, or capitalised words mid-sentence */
+/* exact money amounts ("$16,326", "₩3.4M", "50만원", "1,200 USD"): never shown (chat/CHAT.md "What may be shown").
+   Money in general ("budget spreadsheet") is fine. */
+var MONEY = /[$€£¥₩]\s?\d|\d[\d,.]*\s?(?:원|만|억|천만)|\b\d[\d,.]*\s?(?:k|m|bn)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?|won|yen)\b/i;
+/* tool, app, model, skill and MCP names may be shown (chat/CHAT.md "What may be shown"): these capitalised words
+   pass the name check below, as do the person's own skill, MCP server, model and tool names (privacy() adds them) */
+var TOOLW = ('claude chatgpt codex gemini grok cursor copilot windsurf opus sonnet haiku fable mythos gpt openai anthropic mcp api cli sdk '
+  + 'figma github gitlab vercel supabase firebase netlify heroku cloudflare aws gcp azure slack notion linear jira discord telegram whatsapp '
+  + 'docker kubernetes python javascript typescript react next.js nextjs vue svelte swift swiftui xcode kotlin rust golang node node.js deno bun '
+  + 'postgres postgresql mysql sqlite redis mongodb stripe tailwind css html sql json yaml markdown ios android macos linux windows ubuntu '
+  + 'chrome safari firefox excel sheets docs gmail drive dropbox zoom obsidian raycast homebrew npm pnpm git vim neovim vscode terminal '
+  + 'tmux bash zsh playwright puppeteer selenium jest pytest django flask fastapi rails laravel wordpress shopify webflow framer canva '
+  + 'midjourney whisper ollama llama mistral deepseek qwen hugging huggingface langchain').split(' ').reduce(function (o, w) { o[w] = 1; return o; }, {});
+function toolWord(t, X) { t = String(t || '').replace(/^[\/]+/, '').replace(/[^\p{L}\p{N}._-]+$/u, '').replace(/[.]+$/, '').toLowerCase(); return !!t && (own(TOOLW, t) || !!(X && X.tools && own(X.tools, t))); }
+/* a strict check for a raw snippet: no paths, @, links, long numbers, money amounts, project names, or capitalised
+   words mid-sentence (unless they are tool names). "/skill" is fine when it is one of the person's own skills. */
 function safeText(s, X) {
   if (s == null) return null; s = String(s).trim(); if (!s) return null;
-  if (/[\/\\~@]/.test(s) || URLISH.test(s) || /\d{6,}/.test(s)) return null;
+  var bare = s.replace(/(^|\s)\/([A-Za-z0-9][\w-]*)(?=$|[\s.,!?:;)])/g, function (m, pre, n) { return X && X.tools && own(X.tools, n.toLowerCase()) ? pre + n : m; });
+  if (/[\/\\~@]/.test(bare) || URLISH.test(s) || /\d{6,}/.test(s) || MONEY.test(s)) return null;
   if (X && X.pre) { X.pre.lastIndex = 0; if (X.pre.test(s)) return null; }
   if (CJK.test(s) && /\s/.test(s)) return null; /* names can't be told apart in these scripts: single words only */
   var w = s.split(/\s+/);
@@ -235,6 +250,7 @@ function safeText(s, X) {
     if (!/^\p{Lu}/u.test(t)) continue;
     if (i === 0 || /[.!?…]["”’)\]]*$/.test(w[i - 1])) continue;
     if (/^I(?:$|['’](?:m|ll|ve|d)\b)/.test(t)) continue;
+    if (toolWord(t, X)) continue;
     return null;
   }
   return s;
@@ -339,6 +355,15 @@ var CARDS = [
 ];
 /* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats */
 var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'book', 'roast', 'more'];
+/* chat-list edition (Claude.ai, no export; link q:2): real chat counts from the chat list, by last-active time.
+   LIST_S / LIST_L mirror scripts/collect/chat.py LIST_PUBLIC / LIST_LLM: anything else in the link is ignored. */
+var LIST = ['cover', 'hours', 'clock', 'heat', '3am', 'genres', 'diary', 'eras', 'titles', 'type', 'place', 'book', 'roast', 'summary', 'more'];
+var LIST_S = {year: null, range: ['from', 'to', 'days', 'tz', 'since'], totals: ['chats', 'chats_by_month'], clock: ['buckets', 'hourly', 'peak'],
+  heat: ['days', 'streak', 'streak_end', 'longest_break'], night: ['count', 'by_hour'], place: ['kind']};
+var LIST_L = ['handle', 'genres', 'genre_surprise', 'three_am', 'type_name', 'type_code', 'diary', 'eras', 'titles', 'book', 'roast', 'toast', 'place_why'];
+var LIST_COUNTED = ['hours', 'clock', 'heat', '3am', 'genres', 'place', 'summary'];
+var LIST_FOOT = 'From your Claude.ai chat list (chats in Projects not included)';
+var LIST_T = {hours: 'Chats this year', clock: 'Chat clock', heat: 'Days in a chat', '3am': 'Your late-night chats', genres: 'Top chat genres', titles: 'Your chat titles', place: 'Where you chat', more: 'Get the full stats'};
 var ACTS = ['open', 'when', 'stack', 'rig', 'habits', 'words', 'agent', 'you', 'end'];
 var CORE = ['cover', 'hours', 'clock', 'genres', 'skills', 'models', 'level', 'wasted', 'esc', 'rage', 'receipts', 'phrases', 'type', 'roast', 'summary'];
 var WILD = ['first', '3am', 'ghost', 'groundhog', 'caught'];
@@ -348,9 +373,43 @@ var POOL = ['hits', 'lang', 'patience', 'paste', 'lazy', 'trust', 'limits', 'rec
 var STATS_KEY = {titles: 'session_titles'};
 function dur(k) { return k === 'cover' ? 2.5 : k === 'summary' ? 4.5 : 3; }
 
+/* the quick edition's text rule: no numbers (drops shares, times, counts and any text with a digit) */
+function nod(v) {
+  if (typeof v === 'string') return /\d/.test(v) ? undefined : v;
+  if (Array.isArray(v)) return v.map(nod).filter(function (x) { return x !== undefined; });
+  if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { if (k === 'share' || k === 'time' || k === 'n') return; var x = nod(v[k]); if (x !== undefined) o[k] = x; }); return o; }
+  return typeof v === 'number' ? undefined : v;
+}
+/* q:2 stats: only LIST_S (counts, dates, fixed labels) */
+function listStats(S) {
+  var o = {};
+  Object.keys(LIST_S).forEach(function (k) {
+    var v = own(S, k), subs = LIST_S[k]; if (v == null) return;
+    if (!subs) { o[k] = v; return; }
+    if (typeof v !== 'object' || Array.isArray(v)) return;
+    var w = {}; subs.forEach(function (f) { var x = own(v, f); if (x != null) w[f] = x; }); o[k] = w;
+  });
+  return o;
+}
+/* q:2 llm: the quick rule for every text; the only numbers are genres[].share (0-100) and three_am[].time (HH:MM) */
+function listLlm(L) {
+  var o = {};
+  LIST_L.forEach(function (k) { var v = own(L, k); if (v == null || k === 'genres' || k === 'three_am') return; v = nod(v); if (v !== undefined) o[k] = v; });
+  o.genres = arr(own(L, 'genres')).filter(function (x) { return x && typeof x.name === 'string' && x.name.trim() && !/\d/.test(x.name); }).map(function (x) {
+    var y = {name: x.name}; if (num(x.share) && x.share >= 0 && x.share <= 100) y.share = x.share; return y; });
+  o.three_am = arr(own(L, 'three_am')).map(function (x) { return typeof x === 'string' ? {text: x} : x; }).filter(function (x) {
+    return x && typeof x.text === 'string' && x.text.trim() && !/\d/.test(x.text); }).map(function (x) {
+    var y = {text: x.text}; if (typeof x.time === 'string' && /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(x.time)) y.time = x.time; return y; });
+  return o;
+}
+/* what the counted cards cover when the call budget ran out: "Your last 200 chats, since 3 Jun"; null when complete */
+function coverage(S) {
+  var since = get(S, 'range.since'), n = get(S, 'totals.chats');
+  return ymd(since) && num(n) && n > 0 ? 'Your last ' + times(n, 'chat') + ', since ' + dShort(since) : null;
+}
 function typeName(S, L) { return L.type_name ? esc(L.type_name) : get(S, 'type.code') ? 'Type ' + esc(S.type.code) : null; }
-/* skills and MCP servers, minus any named after one of your projects */
-function named(list, X) { return arr(list).filter(function (x) { if (!x || !x.name) return false; if (X.pre) { X.pre.lastIndex = 0; if (X.pre.test(x.name)) return false; } return true; }); }
+/* skills and MCP servers with a name. Tool and skill names are shown as they are (chat/CHAT.md "What may be shown"). */
+function named(list, X) { return arr(list).filter(function (x) { return x && typeof x.name === 'string' && x.name; }); }
 function topModel(S) { var t = arr(get(S, 'models.top')).filter(function (m) { return m && m.name && m.name !== 'others'; }); return t[0] || null; }
 
 var F = {};
@@ -358,8 +417,9 @@ var F = {};
 F.cover = function (S, L, X) {
   var r = S.range || {}, y = X.year;
   var k = r.from && r.to ? esc(dShort(r.from)) + ' – ' + esc(dShort(r.to)) + (num(r.days) ? ' · ' + times(r.days, 'day') : '') : esc(y);
-  var tools = X.quick ? 'Quick edition · from what your AI already knows about you' : arr(S.tools).map(esc).join(' · ');
+  var tools = X.quick ? 'Quick edition · from what your AI already knows about you' : X.list ? 'Chat-list edition · from your Claude.ai chat list' : arr(S.tools).map(esc).join(' · ');
   if (X.quick) k = 'Quick edition';
+  if (X.list && X.cov) k = esc(X.cov);
   return '<p class="k">' + k + '</p>' + SP + '<p class="big" style="font-size:17cqw;line-height:.95">Your<br>' + esc(y) + ',<br>wrapped.</p>' + SP + (tools ? '<p class="sub">' + tools + '</p>' : '') + X.foot;
 };
 
@@ -381,6 +441,17 @@ F.first = function (S, L, X) {
 };
 
 F.hours = function (S, L, X) {
+  if (X.list) {
+    /* chats, not hours: counted by last activity; a partial list charts only the months it reaches */
+    var c = S.totals || {}; if (!has(c.chats)) return null;
+    var cm = arr(c.chats_by_month), ch = null, since = ymd(get(S, 'range.since')), m0 = since ? since[1] - 1 : 0;
+    if (cm.length === 12 && maxOf(cm) > 0) {
+      var v = cm.slice(m0), hi2 = v.indexOf(maxOf(v));
+      ch = bars(v, MON.slice(m0), {hi: hi2, val: fmt(v[hi2]) + ' in ' + MLONG[hi2 + m0], title: 'Chats per month (by last activity)'});
+    }
+    return '<p class="k">' + (since ? 'Since ' + esc(dShort(S.range.since)) + ' you were in' : 'This year you were in') + '</p><p class="big">' + fmt(c.chats) + '</p><p class="h">' + (c.chats === 1 ? 'chat' : 'chats') + '</p>' +
+      art(ch) + '<p class="sub">Counted by when each chat was last active.</p>' + X.foot;
+  }
   var t = S.totals || {}; if (!has(t.hours)) return null;
   var meta = [has(t.prompts) ? times(t.prompts, 'prompt') : '', has(t.sessions) ? times(t.sessions, 'session') : '', has(t.projects) ? times(t.projects, 'project') : ''].filter(Boolean).join(' · ');
   var hm_ = arr(t.hours_by_month), chart = null;
@@ -399,24 +470,25 @@ F.clock = function (S, L, X) {
   var hr = arr(c.hourly), chart = null, pk = c.peak || {}, hi = null;
   if (hr.length === 24 && maxOf(hr) > 0) {
     hi = hr.indexOf(maxOf(hr)); /* the tallest bar is the one we label */
-    chart = bars(hr, ['0', '', '', '', '', '', '6', '', '', '', '', '', '12', '', '', '', '', '', '18', '', '', '', '', ''], {hi: hi, val: ('0' + hi).slice(-2) + ':00', gap: 1.5, title: 'Prompts by hour'});
+    chart = bars(hr, ['0', '', '', '', '', '', '6', '', '', '', '', '', '12', '', '', '', '', '', '18', '', '', '', '', ''], {hi: hi, val: ('0' + hi).slice(-2) + ':00', gap: 1.5, title: X.list ? 'Chats by hour (last active)' : 'Prompts by hour'});
   } else if (num(pk.hour)) hi = pk.hour;
   var fb = [pk.dow ? 'Busiest day: ' + esc(pk.dow) + '.' : '', hi != null ? 'Busiest hour: ' + ('0' + hi).slice(-2) + ':00.' : ''].filter(Boolean).join(' ') || 'Your busiest hours, in your own time zone.';
-  return '<p class="k">Your prompt clock (' + (tzWord(S) || 'local time') + ')</p><p class="h">' + SHIFT[top] + '</p>' + stubs + art(chart) + '<p class="sub">' + line(L, 'clock', fb) + '</p>' + X.foot;
+  return '<p class="k">Your ' + (X.list ? 'chat' : 'prompt') + ' clock (' + (tzWord(S) || 'local time') + ')</p><p class="h">' + SHIFT[top] + '</p>' + stubs + art(chart) + '<p class="sub">' + line(L, 'clock', fb) + '</p>' + X.foot;
 };
 
 F.heat = function (S, L, X) {
   var h = S.heat || {}; if (!h.days || !Object.keys(h.days).length) return null;
-  var hh = num(h.streak) && h.streak > 1 ? fmt(h.streak) + '-day streak.' : 'Your year, one square a day.';
+  /* chat list: a chat shows only on its last-active day, so the streak is a lower bound and the break an upper bound */
+  var hh = num(h.streak) && h.streak > 1 ? (X.list ? 'At least ' + fmt(h.streak) + ' days in a row.' : fmt(h.streak) + '-day streak.') : X.list ? 'Your chats, one square a day.' : 'Your year, one square a day.';
   var e = ymd(h.streak_end), to = ymd(get(S, 'range.to'));
   if (num(h.streak) && e && !(to && e[0] === to[0] && e[1] === to[1] && e[2] === to[2])) {
     var nd = new Date(Date.UTC(e[0], e[1] - 1, e[2] + 1)); hh += ' Then ' + MLONG[nd.getUTCMonth()] + ' happened.';
   }
   var bits = [];
-  if (num(h.longest_break)) bits.push('Longest break: ' + fmt(h.longest_break) + ' day' + (h.longest_break === 1 ? '' : 's') + '.');
+  if (num(h.longest_break)) bits.push('Longest break: ' + (X.list ? 'up to ' : '') + fmt(h.longest_break) + ' day' + (h.longest_break === 1 ? '' : 's') + '.');
   var ls = h.longest_session;
   if (ls && num(ls.minutes)) bits.push('Longest session: ' + Math.floor(ls.minutes / 60) + 'h ' + (ls.minutes % 60) + 'm' + (ls.date ? ' on ' + esc(dShort(ls.date)) : '') + '.');
-  return '<p class="k">Every day you prompted</p><p class="h s">' + hh + '</p>' + heat(h.days, X.year) + (bits.length ? '<p class="sub">' + bits.join(' ') + '</p>' : '') + X.foot;
+  return '<p class="k">' + (X.list ? 'Days you were in a chat' : 'Every day you prompted') + '</p><p class="h s">' + hh + '</p>' + heat(h.days, X.year) + (bits.length ? '<p class="sub">' + bits.join(' ') + '</p>' : '') + X.foot;
 };
 
 F['3am'] = function (S, L, X) {
@@ -427,12 +499,13 @@ F['3am'] = function (S, L, X) {
     return '<p class="k">Your 3am energy</p><div class="cnt">' + v.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' +
       art(GIF(X.M, '3am', ''), 1) + '<p class="sub">' + line(L, '3am', 'Nobody makes good decisions at 3am.') + '</p>' + X.foot;
   }
-  var items = arr(L.three_am).length ? arr(L.three_am).filter(function (i) { return i && i.text; }) : safeList(get(S, 'night.items'), X, 'text');
+  var items = arr(L.three_am).length || X.list ? arr(L.three_am).filter(function (i) { return i && i.text; }) : safeList(get(S, 'night.items'), X, 'text');
   items = items.slice(0, 4); if (!items.length) return null;
   var c3 = items.filter(function (i) { return /^0?3:/.test(i.time || ''); })[0] || items[0];
   var n = get(S, 'night.count');
   var fb = num(n) && n > 0 ? 'Nobody makes good decisions at 3am. You made ' + fmt(n) + '.' : 'Nobody makes good decisions at 3am.';
-  return '<p class="k">Between 1 and 5am' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') + ' you asked about</p><div class="cnt">' + items.map(function (i) { return '<p>' + esc(i.text) + ' <b>' + esc(hm(i.time)) + '</b></p>'; }).join('') + '</div>' +
+  if (X.list) fb = num(n) && n > 0 ? 'Nobody makes good decisions at 3am. You were in ' + times(n, 'chat') + ' that late.' : 'Nobody makes good decisions at 3am.';
+  return '<p class="k">' + (X.list ? 'Your chats between 1 and 5am' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') : 'Between 1 and 5am' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') + ' you asked about') + '</p><div class="cnt">' + items.map(function (i) { return '<p>' + esc(i.text) + ' <b>' + esc(hm(i.time)) + '</b></p>'; }).join('') + '</div>' +
     art(GIF(X.M, '3am', c3.time ? 'me at ' + hm(c3.time) + 'am' : ''), 1) + '<p class="sub">' + line(L, '3am', fb) + '</p>' + X.foot;
 };
 
@@ -440,8 +513,8 @@ F.genres = function (S, L, X) {
   var g = arr(L.genres).filter(function (x) { return x && x.name; }).slice(0, 5); if (!g.length) return null;
   var sub = L.genre_surprise ? 'The genre you didn’t know you had: <b>' + esc(L.genre_surprise) + '</b>.' : line(L, 'genres', 'Mostly ' + esc(g[0].name).toLowerCase() + '.');
     var shares = !X.quick && g.some(function (x) { return num(x.share); });
-  return '<p class="k">Your top task genres' + (X.quick ? ' (our guess)' : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' +
-    (shares ? '<p class="tiny">Shares are your agent’s rough guess.</p>' : '') + X.foot;
+  return '<p class="k">Your top ' + (X.list ? 'chat' : 'task') + ' genres' + (X.quick ? ' (our guess)' : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' +
+    (shares ? '<p class="tiny">' + (X.list ? 'Shares of the chats seen, sorted by your agent.' : 'Shares are your agent’s rough guess.') + '</p>' : '') + X.foot;
 };
 
 F.projects = function (S, L, X) {
@@ -755,14 +828,15 @@ F.eras = function (S, L, X) {
 F.titles = function (S, L, X) {
   /* titles are written in title case, so a product or client name at the start can't be told apart: only the agent's rewrites (L.titles) show */
   var t = arr(L.titles).filter(Boolean).slice(0, 10); if (t.length < 3) return null;
-  return '<p class="k">' + (X.quick ? 'Your year, in session titles (our guess)' : win(S) ? 'Your recent session titles' : 'Your year, in session titles') + '</p><div class="cnt titles" style="flex:1">' + t.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' + X.foot;
+  var k = X.list ? (X.cov ? 'Your recent chat titles' : 'Your year, in chat titles') : X.quick ? 'Your year, in session titles (our guess)' : win(S) ? 'Your recent session titles' : 'Your year, in session titles';
+  return '<p class="k">' + k + '</p><div class="cnt titles" style="flex:1">' + t.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' + X.foot;
 };
 
 var AX = [['swarm', 'solo', 'swarm'], ['night', 'day', 'night'], ['trusts', 'checks', 'trusts'], ['brief', 'essay', 'brief']];
 F.type = function (S, L, X) {
   var t = S.type || {}, ax = t.axes || {}, code = String(t.code || '');
   /* quick edition: the agent's guess at the 4 letters (L.type_code), no axes */
-  if (X.quick) { t = {}; ax = {}; code = /^[WS][ND][TC][BE]$/.test(String(L.type_code || '').toUpperCase()) ? String(L.type_code).toUpperCase() : ''; }
+  if (X.quick || X.list) { t = {}; ax = {}; code = /^[WS][ND][TC][BE]$/.test(String(L.type_code || '').toUpperCase()) ? String(L.type_code).toUpperCase() : ''; }
   if (code.length !== 4) return null;
   var codeH = '<div class="code">' + AX.map(function (a, i) { var v = ax[a[0]]; return '<div><b>' + esc(code[i]) + '</b><small>' + (num(v) && v < 50 ? a[1] : a[2]) + '</small></div>'; }).join('') + '</div>';
   var axes = '<div class="axes">' + AX.filter(function (a) { return num(ax[a[0]]); }).map(function (a) { return '<p><span>' + a[1] + '</span><i style="--x:' + ax[a[0]] + '%"></i><span>' + a[2] + '</span></p>'; }).join('') + '</div>';
@@ -787,14 +861,14 @@ var PLACES = {
 F.place = function (S, L, X) {
   var kind = get(S, 'place.kind'), P = own(PLACES, kind), title = get(L, 'lines.place') || (P && P[0]); if (!title || !P) return null;
   var share = get(S, 'clock.buckets.' + P[1]);
-  var why = L.place_why || (num(share) && share > 0 ? 'Because ' + fmt(share) + '% of your prompts landed ' + P[2] + '.' : '');
+  var why = L.place_why || (num(share) && share > 0 ? 'Because ' + fmt(share) + (X.list ? '% of your chats were last active ' : '% of your prompts landed ') + P[2] + '.' : '');
   var ph = PH(X.M, 'place-' + kind);
-  return '<p class="k">Your prompting place</p>' + (ph || SP) + '<p class="h s">' + esc(title) + '</p>' + (why ? '<p class="sub">' + esc(why) + '</p>' : '') + X.foot;
+  return '<p class="k">Your ' + (X.list ? 'chatting' : 'prompting') + ' place</p>' + (ph || SP) + '<p class="h s">' + esc(title) + '</p>' + (why ? '<p class="sub">' + esc(why) + '</p>' : '') + X.foot;
 };
 
 F.book = function (S, L, X) {
   var b = L.book || {}; if (!b.title) return null;
-  return '<p class="k">If your year were a book</p><div class="book"><div class="bt">' + esc(b.title) + '</div>' + (b.blurb ? '<div class="bs">' + esc(b.blurb) + '</div>' : '') + '<div class="ba">by you &amp; your agent</div></div>' + X.foot;
+  return '<p class="k">If your ' + (X.cov ? 'chats were' : 'year were') + ' a book</p><div class="book"><div class="bt">' + esc(b.title) + '</div>' + (b.blurb ? '<div class="bs">' + esc(b.blurb) + '</div>' : '') + '<div class="ba">by you &amp; your agent</div></div>' + X.foot;
 };
 
 F.roast = function (S, L, X) {
@@ -803,12 +877,32 @@ F.roast = function (S, L, X) {
 };
 
 F.more = function (S, L, X) {
+  if (X.list) {
+    return '<p class="k">That was the chat-list edition</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Attach your export for the full stats.</p>' + SP +
+      '<p class="sub">Your hours, your prompts, your first prompt and your greatest hits. Send the same prompt with your export zip.</p><p class="tiny">Incognito, deleted and Project chats aren’t on your chat list.</p>' + X.foot;
+  }
   if (!X.quick) return null;
   return '<p class="k">That was the quick edition</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Attach your export for the full stats.</p>' + SP +
     '<p class="sub">Your hours, your real 3am questions, your streaks, your model loyalty. Send the same prompt with your export zip.</p>' + X.foot;
 };
 
 F.summary = function (S, L, X) {
+  if (X.list) {
+    var c = S.totals || {}, cm = arr(c.chats_by_month), hr = arr(get(S, 'clock.hourly')), g0 = arr(L.genres)[0], T2 = [];
+    if (!has(c.chats)) return null;
+    T2.push(['Chats', fmt(c.chats)]);
+    var ad = Object.keys(get(S, 'heat.days') || {}).length; if (ad) T2.push(['Days in a chat', fmt(ad)]);
+    if (cm.length === 12 && maxOf(cm) > 0) T2.push(['Busiest month', MLONG[cm.indexOf(maxOf(cm))]]);
+    if (hr.length === 24 && maxOf(hr) > 0) T2.push(['Busiest hour', ('0' + hr.indexOf(maxOf(hr))).slice(-2) + ':00']);
+    if (g0 && g0.name) T2.push(['Top genre', esc(g0.name)]);
+    if (has(get(S, 'night.count'))) T2.push(['Late-night chats', fmt(S.night.count)]);
+    if (T2.length % 2) T2 = T2.slice(0, T2.length - 1);
+    var bk = get(L, 'book.title'), tn2 = typeName(S, L);
+    var sz2 = function (v, wide) { var n = String(v).replace(/&[a-z]+;|<[^>]+>/g, 'x').length; return n > (wide ? 34 : 22) ? ' class="xl"' : n > (wide ? 22 : 13) ? ' class="l"' : ''; };
+    return '<p class="k">' + (X.cov ? 'Your chats, wrapped' : 'Your ' + esc(X.year) + ', wrapped') + '</p>' + (tn2 ? '<p class="h s' + (tn2.length > 24 ? ' long' : '') + '">' + tn2 + '</p>' : '') + '<div class="sum">' +
+      T2.map(function (x, i) { return '<div' + (i === 0 ? ' class="hot"' : '') + '><small>' + x[0] + '</small><b' + sz2(x[1]) + '>' + x[1] + '</b></div>'; }).join('') +
+      (bk ? '<div class="w"><small>' + (X.cov ? 'Your chats as a book' : 'Your year as a book') + '</small><b' + sz2(esc(bk), 1) + '>' + esc(bk) + '</b></div>' : '') + '</div>' + X.foot;
+  }
   var T = [], t = S.totals || {}, tm = topModel(S), sk = named(get(S, 'skills.top'), X)[0], mc = named(S.mcp, X)[0], g = arr(L.genres)[0], ws = words(S, L, X), w = ws[0], lv = S.level || {};
   if (num(t.hours)) T.push(['Hours', fmt(Math.round(t.hours))]);
   if (num(t.prompts)) T.push(['Prompts', fmt(t.prompts)]);
@@ -836,7 +930,7 @@ function squash(s) { return String(s).toLowerCase().replace(/[\s_\-]+/g, ''); }
 function privacy(S, L) {
   var names = arr(S.projects).map(function (p) { return p && p.name; }).filter(Boolean);
   if (get(S, 'first.project')) names.push(S.first.project);
-  var X = {pre: namesRe(names)}, map = L.projects && typeof L.projects === 'object' && !Array.isArray(L.projects) ? L.projects : {}, gen = {}, k = 0;
+  var X = {pre: namesRe(names), tools: {}}, map = L.projects && typeof L.projects === 'object' && !Array.isArray(L.projects) ? L.projects : {}, gen = {}, k = 0;
   arr(S.projects).forEach(function (p) { if (p && p.name && p.name !== '~' && !own(gen, p.name)) gen[p.name] = 'project ' + (++k); });
   X.alias = function (name) {
     var a = pickL(own(map, name));
@@ -850,6 +944,8 @@ function privacy(S, L) {
     if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (kk) { o[kk] = top && kk === 'projects' ? v[kk] : scrub(v[kk]); }); return o; }
     return v;
   };
+  arr(get(S, 'skills.top')).concat(arr(S.mcp), arr(get(S, 'models.top'))).forEach(function (x) { if (x && typeof x.name === 'string' && x.name.length <= 40) X.tools[x.name.toLowerCase()] = 1; });
+  arr(S.tools).forEach(function (t) { if (typeof t === 'string') String(t).toLowerCase().split(/\s+/).forEach(function (w) { X.tools[w] = 1; }); });
   X.L = scrub(L, true);
   return X;
 }
@@ -859,23 +955,28 @@ function build(S, L, opt) {
   if (opt.quick) {
     /* no stats at all, and no number in any text: the quick edition is all words */
     S = {year: S.year};
-    var nod = function (v) { if (typeof v === 'string') return /\d/.test(v) ? undefined : v; if (Array.isArray(v)) return v.map(nod).filter(function (x) { return x !== undefined; });
-      if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { if (k === 'share' || k === 'time' || k === 'n') return; var x = nod(v[k]); if (x !== undefined) o[k] = x; }); return o; } return typeof v === 'number' ? undefined : v; };
     L = nod(L) || {};
+  } else if (opt.list) {
+    /* chat-list edition: only the counted chat-list stats, and the quick rule for every text */
+    S = listStats(S); L = listLlm(L);
   }
   var X = privacy(S, L);
-  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
+  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.list = !opt.quick && !!opt.list; X.cov = X.list ? coverage(S) : null; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
   var out = [], w = X.quick ? null : win(S), tk = arr(get(S, 'sources.transcript_only_keys'));
   var wnote = w ? '<p class="note">' + (arr(S.tools).length > 1 ? 'Claude Code data since ' : 'Since ') + esc(w.since) + '</p>' : '';
+  /* chat list: every counted card says where its numbers come from (and what they cover, when the list is partial) */
+  var lnote = X.list ? '<p class="note ln">' + (X.cov ? esc(X.cov) + '. ' : '') + LIST_FOOT + '</p>' : '';
   CARDS.forEach(function (c) {
     if (X.quick && QUICK.indexOf(c[0]) < 0) return;
+    if (X.list && LIST.indexOf(c[0]) < 0) return;
     var html = null;
     try { html = F[c[0]](S, L, X); } catch (e) { html = null; if (opt.debug) throw e; }
     /* cards built on the transcripts alone say where those start, just above the footer */
     if (html && wnote && tk.indexOf(own(STATS_KEY, c[0]) || c[0]) > -1) {
       var at = html.lastIndexOf(X.foot); if (at > -1) html = html.slice(0, at) + wnote + html.slice(at);
     }
-    if (html) out.push({k: c[0], act: c[1], pal: c[2], t: c[3], dur: dur(c[0]), html: '<div class="wc" data-pal="' + c[2] + '">' + html + '</div>'});
+    if (html && lnote && LIST_COUNTED.indexOf(c[0]) > -1) { var at2 = html.lastIndexOf(X.foot); if (at2 > -1) html = html.slice(0, at2) + lnote + html.slice(at2); }
+    if (html) out.push({k: c[0], act: c[1], pal: c[2], t: X.list && own(LIST_T, c[0]) ? LIST_T[c[0]] : c[3], dur: dur(c[0]), html: '<div class="wc" data-pal="' + c[2] + '">' + html + '</div>'});
   });
   return out;
 }
@@ -888,6 +989,6 @@ function reel(cards) {
   return cards.filter(function (c) { return keys.indexOf(c.k) > -1; });
 }
 
-var API = {build: build, reel: reel, CARDS: CARDS, QUICK: QUICK, ACTS: ACTS, CORE: CORE, WILD: WILD, POOL: POOL, PLACES: PLACES, esc: esc, fmt: fmt, safeText: safeText};
+var API = {build: build, reel: reel, CARDS: CARDS, QUICK: QUICK, LIST: LIST, LIST_S: LIST_S, LIST_L: LIST_L, LIST_FOOT: LIST_FOOT, coverage: coverage, ACTS: ACTS, CORE: CORE, WILD: WILD, POOL: POOL, PLACES: PLACES, esc: esc, fmt: fmt, safeText: safeText};
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.AgentsWrapped = API;
 })(typeof window !== 'undefined' ? window : this);

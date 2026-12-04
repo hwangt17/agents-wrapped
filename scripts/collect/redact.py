@@ -1,8 +1,9 @@
 """Redaction for every snippet that leaves the reader.
 
 Rules (docs/STATS.md): emails, API keys and tokens, long hex or base64
-strings, URLs with queries, phone numbers and home-directory usernames in
-paths are removed. Snippets are at most 60 characters.
+strings, URLs with queries, phone numbers, exact money amounts and home-directory
+usernames in paths are removed. Snippets are at most 60 characters. Tool, skill, app and
+model names stay: they may be shown (chat/CHAT.md, "What may be shown").
 """
 
 import re
@@ -26,6 +27,12 @@ _UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 _HEX = re.compile(r"\b[0-9a-f]{20,}\b", re.I)
 _B64 = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
 _PHONE = re.compile(r"(?<![\w.])\+?\d[\d ().-]{7,}\d(?![\w.])")
+# Exact money amounts ("$16,326", "₩3.4M", "50만원", "1,200 USD"). Money in general ("budget") stays.
+_MONEY = re.compile(
+    r"[$€£¥₩]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn|b)\b)?"
+    r"|(?<![\d.,])\d[\d,]*(?:\.\d+)?\s?(?:천만\s?원|만\s?원|억\s?원|천만|만|억|원)"
+    r"|(?<![\w.,])\d[\d,]*(?:\.\d+)?\s?(?:k|m|bn)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?|won|yen)\b",
+    re.I)
 _HOME_PATH = re.compile(
     r"(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)[^/\\\s]+", re.I)
 
@@ -69,6 +76,7 @@ def clean(text, home_user=None):
     s = _UUID.sub("[id]", s)
     s = _HEX.sub("[hex]", s)
     s = _B64.sub(_b64_sub, s)
+    s = _MONEY.sub("[amount]", s)
     s = _PHONE.sub(_phone_sub, s)
     s = _WS.sub(" ", s).strip()
     return s

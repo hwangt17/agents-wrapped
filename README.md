@@ -47,6 +47,8 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 > [!NOTE]
 > **No export needed for a quick version.** In ChatGPT or Claude.ai, paste the prompt with nothing attached. In about a minute you get cards written from what the assistant already remembers about you (plus past-chat search in Claude.ai, if it's on). The quick version has no numbers.
 >
+> **Claude.ai on a paid plan, with chat search on** (Settings → Your Claude → Search and reference chats): you also get real chat counts from your chat list, with no export.
+>
 > For the **full version** with real stats (hours, counts, 3am times), attach your data export. It takes hours (Claude.ai) to days (ChatGPT) to arrive, so run the quick one now and the full one when it lands.
 
 <table>
@@ -132,6 +134,8 @@ Two ways, and you can do both:
 
 > [!NOTE]
 > The quick version has no numbers: no hours, counts or 3am times. Those need the export, which takes hours (Claude.ai) to days (ChatGPT) to arrive. Run the quick one now and send the same prompt with the zip when it lands.
+>
+> On a Claude.ai paid plan with **Search and reference chats** on, the prompt reads your chat list instead: real chat counts by month, hour and day, your late-night chats and your chat titles, with no export. It counts chats (by when each was last active), not hours or prompts, and chats in Projects aren't on the list.
 
 Chat apps keep your history online, so for the full version download it first and attach the zip:
 

@@ -332,6 +332,7 @@
 .wc .sum{align-content:stretch}
 .wc .foot{flex-shrink:0}
 .wc .note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;flex-shrink:0}
+.wc .note.ln{-webkit-line-clamp:3;line-clamp:3} /* chat-list edition: coverage + "From your Claude.ai chat list" */
 /* the first prompt, kept private: no quote marks, quieter type */
 .wc .q.hid{font:500 5cqw/1.25 var(--c-font);opacity:.75;text-align:center}.wc .q.hid::before,.wc .q.hid::after{content:none}
 /* long values: smaller, clamped, never cut mid-line */
