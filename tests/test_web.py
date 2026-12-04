@@ -1,5 +1,6 @@
 """Tests for the web edition's Save video (web/video.js timing, run in node) and how the page wires it up
-(templates/viewer.html, scripts/build_web.py).
+(templates/viewer.html, scripts/build_web.py), and the landing page's "Open <app> with the prompt" links
+(web/landing.js URL builder in node, web/landing.html wiring).
 
 Run: python3 -m unittest discover -s tests
 """
@@ -176,6 +177,92 @@ class WebWiringTest(unittest.TestCase):
         self.assertLess(html.index('src="video.js"'), html.index('src="app.js"'))
         for f in ("mp4-muxer.js", "mp4-muxer.LICENSE"):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, "web", "vendor", f)))
+
+
+LANDING_JS = os.path.join(ROOT, "web", "landing.js")
+LANDING_HTML = os.path.join(ROOT, "web", "landing.html")
+
+
+def node_openin(calls):
+    """Run [fn, args...] calls against web/landing.js's exports in node; also returns PROMPT and APPS."""
+    js = ("const L=require(process.argv[1]);const c=JSON.parse(process.argv[2]);"
+          "console.log(JSON.stringify({PROMPT:L.PROMPT,APPS:L.APPS,out:c.map(x=>L[x[0]].apply(null,x.slice(1)))}));")
+    r = subprocess.run([NODE, "-e", js, LANDING_JS, json.dumps(calls)], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+def landing_html():
+    with open(LANDING_HTML, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def code_text(html, el_id):
+    m = re.search(r'<code id="%s">(.*?)</code>' % re.escape(el_id), html, re.S)
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", m.group(1))).strip()
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class OpenInAppTest(unittest.TestCase):
+    PROMPT = "Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped"
+    ENC = "Make%20my%20Agents%20Wrapped%3A%20https%3A%2F%2Fgithub.com%2Fhwangt17%2Fagents-wrapped"
+
+    def test_per_app_patterns(self):
+        r = node_openin([["openUrl", "gpt"], ["openUrl", "cai"], ["openUrl", "grok"], ["openUrl", "gem"],
+                         ["openUrl", "cc"], ["openUrl", "cx"], ["openUrl", "nope"]])
+        self.assertEqual(r["PROMPT"], self.PROMPT)
+        self.assertEqual(r["out"], [
+            "https://chatgpt.com/?q=" + self.ENC,
+            "https://claude.ai/new?q=" + self.ENC,
+            "https://grok.com/?q=" + self.ENC,
+            "https://gemini.google.com/app",  # no prefill parameter: a plain new chat, the prompt is on the clipboard
+            "", "", ""])  # terminal tools have no links
+
+    def test_encoding(self):
+        tricky = "a b&c=d#e?f/g+h%i \u00e9 \U0001F600\nline2"
+        r = node_openin([["openUrl", "gpt", tricky], ["openUrl", "cai", "  spaced\t out  "], ["openUrl", "grok", ""],
+                         ["openUrl", "gpt", None]])
+        from urllib.parse import parse_qs, urlsplit
+        got = urlsplit(r["out"][0])
+        self.assertEqual((got.scheme, got.netloc, got.path), ("https", "chatgpt.com", "/"))
+        self.assertEqual(parse_qs(got.query), {"q": ["a b&c=d#e?f/g+h%i \u00e9 \U0001F600 line2"]}, "whitespace folds to one space")
+        self.assertNotIn("#", r["out"][0])
+        self.assertNotIn(" ", r["out"][0])
+        self.assertEqual(r["out"][1], "https://claude.ai/new?q=spaced%20out")
+        self.assertEqual(r["out"][2], "https://grok.com/", "an empty prompt opens a plain new chat")
+        self.assertEqual(r["out"][3], "https://chatgpt.com/?q=" + self.ENC, "no prompt given: the default one")
+
+    def test_mobile_detection(self):
+        uas = [
+            ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1", 5, True),
+            ("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36", 5, True),
+            ("Mozilla/5.0 (Linux; Android 15; SM-X910) AppleWebKit/537.36 Chrome/131.0 Safari/537.36", 5, True),
+            ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15", 5, True),  # iPadOS
+            ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15", 0, False),
+            ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36", 0, False),
+            ("", 0, False)]
+        r = node_openin([["isMobile", ua, tp] for ua, tp, _ in uas])
+        self.assertEqual(r["out"], [m for _, _, m in uas])
+
+    def test_landing_wiring(self):
+        h = landing_html()
+        r = node_openin([["openUrl", a, self.PROMPT] for a in ("gpt", "cai", "grok")])
+        want = dict(zip(("gpt", "cai", "grok"), r["out"]))
+        links = re.findall(r'<a class="lp-go lp-go-open" href="([^"]+)"[^>]*data-lp-app="([a-z]+)" data-lp-prompt="([a-z-]+)"[^>]*>([^<]+)</a>', h)
+        self.assertEqual(sorted(a for _, a, _, _ in links), ["cai", "gpt", "grok"], "one open link each for ChatGPT, Claude.ai, Grok")
+        for href, app, src, label in links:
+            self.assertIn(app, r["APPS"])
+            self.assertEqual(href, want[app], "the no-JS href matches the builder")
+            self.assertEqual(code_text(h, src), self.PROMPT, "the link opens with the prompt shown in its section")
+            self.assertIn('id="lp-path-%s"' % app, h[:h.index(href)].rsplit('class="lp-path"', 1)[1], "the link sits in its own section")
+            self.assertTrue(label.startswith("Open ") and label.endswith(" with the prompt"))
+        for path in ("cc", "cx", "gcli", "cur", "else"):  # terminal tools and not-yet paths stay copy-only
+            sec = re.search(r'<div class="lp-path" id="lp-path-%s".*?(?=<div class="lp-path"|<label class="lp-drop")' % path, h, re.S).group(0)
+            self.assertNotIn("data-lp-app", sec, path)
+        for el_id in ("aw-prompt", "lp-prompt-cx", "lp-prompt-gpt", "lp-prompt-cai", "lp-prompt-grok"):
+            self.assertEqual(code_text(h, el_id), self.PROMPT, el_id)
+        self.assertRegex(h, r'<div class="lp-toast" id="lp-toast" role="status" aria-live="polite"></div>')
 
 
 if __name__ == "__main__":
