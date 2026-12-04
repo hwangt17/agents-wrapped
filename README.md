@@ -135,7 +135,7 @@ Two ways, and you can do both:
 > [!NOTE]
 > The quick version has no numbers: no hours, counts or 3am times. Those need the export, which takes hours (Claude.ai) to days (ChatGPT) to arrive. Run the quick one now and send the same prompt with the zip when it lands.
 >
-> On a Claude.ai paid plan with **Search and reference chats** on, the prompt reads your chat list instead: real chat counts by month, hour and day, your late-night chats and your chat titles, with no export. It counts chats (by when each was last active), not hours or prompts, and chats in Projects aren't on the list.
+> On a Claude.ai paid plan with **Search and reference chats** on, the prompt reads your chat list instead: real chat counts by month, hour and day, your late-night chats and your chat titles, with no export. It counts chats (by when each was last active, up to your most recent 200 or so), not hours or prompts, and chats in Projects aren't on the list.
 
 Chat apps keep your history online, so for the full version download it first and attach the zip:
 
