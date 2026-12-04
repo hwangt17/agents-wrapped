@@ -176,7 +176,7 @@ class HighlightPickTest(unittest.TestCase):
         lst_got = self.check(lst)
         self.assertEqual(lst_got, [k for k in lst if k != "more"], "the chat-list edition fits whole (14 cards)")
         self.assertEqual(lst_got[-2:], ["roast", "summary"])
-        self.assertEqual(q[-1], "roast", "the quick edition (no summary) ends on the roast")
+        self.assertEqual(q[-2:], ["roast", "summary"], "the quick edition ends on its share card too")
 
     def test_hold_table(self):
         h = node("const V=require(process.argv[1]);console.log(JSON.stringify(['cover','roast','summary','clock','titles','hours','zzz'].map(V.hold)));", VIDEO_JS)
@@ -258,6 +258,79 @@ def sample_keys():
           "const L=JSON.parse(fs.readFileSync(process.argv[3]));const k=c=>c.map(x=>x.k);"
           "console.log(JSON.stringify({full:k(A.build(S,L,{})),quick:k(A.build(S,L,{quick:true})),list:k(A.build(S,L,{list:true}))}));")
     return node(js, CARDS_JS, os.path.join(ROOT, "examples", "sample-stats.json"), os.path.join(ROOT, "examples", "sample-llm.json"))
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class ShareCardTest(unittest.TestCase):
+    """The story's last card, the one Share card sends (templates/cards.js F.summary): My <year>, a hero tile, up to six
+    tiles, the roast's zinger whole, a strip and the site's address, in every edition."""
+
+    def cards(self, S, L, o):
+        js = ("const A=require(process.argv[1]);const c=A.build(JSON.parse(process.argv[2]),JSON.parse(process.argv[3]),JSON.parse(process.argv[4]))"
+              ".filter(x=>x.k==='summary')[0];console.log(JSON.stringify(c?c.html:null));")
+        return node(js, CARDS_JS, S, L, o)
+
+    def sample(self):
+        with open(os.path.join(ROOT, "examples", "sample-stats.json"), encoding="utf-8") as fh:
+            S = json.load(fh)
+        with open(os.path.join(ROOT, "examples", "sample-llm.json"), encoding="utf-8") as fh:
+            L = json.load(fh)
+        return S, L
+
+    def tiles(self, h):
+        return re.findall(r'<div class="c[2-6] [nwl]">', h)
+
+    def test_full_edition(self):
+        S, L = self.sample()
+        h = self.cards(S, L, {})
+        self.assertIn('class="wc sc"', h)
+        self.assertIn("My <span>2026</span>", h)
+        self.assertIn("The Evening Swarm · WDTB", h)
+        self.assertIn('<b class="shn" style="--len:5">1,284</b>', h, "the hero number, which counts up")
+        self.assertEqual(len(self.tiles(h)), 6)
+        for v in (">47<", ">212<", ">318<", ">March<", ">Opus<", "×1,402", "absolutely right"):
+            self.assertIn(v, h)
+        self.assertIn("You typed “make it pop” 37 times.<br>That’s not a spec, it’s a hostage note.", h, "the roast's set-up and punchline, whole")
+        self.assertIn('class="syr"', h, "every day of the year along the bottom")
+        self.assertIn("Don&#39;t Stop Me Now".replace("&#39;", "'"), h)
+        self.assertIn("agents-wrapped.vercel.app", h)
+        self.assertIn("Unofficial fan project", h)
+        self.assertNotIn("Top ", re.sub(r"<small>Top (model|genre)</small>", "", h).replace("Top model", ""), "no ranking")
+
+    def test_quick_edition_has_words_only(self):
+        S, L = self.sample()
+        L = dict(L, roast="You asked for “one quick thing” all year. None of them were quick. That’s not a workflow, it’s a cry for help.")
+        h = self.cards(S, L, {"quick": True})
+        text = re.sub(r"<[^>]+>|style=\"[^\"]*\"", "", h)
+        self.assertNotRegex(text.replace("2026", "").replace("3am energy", ""), r"\d", "no numbers in the quick edition (the labels are fixed words)")
+        self.assertIn("Forty Ways to", h)
+        self.assertIn(">Debugging<", h)
+        self.assertIn('class="ser"', h, "the eras along the bottom")
+        self.assertLessEqual(len(self.tiles(h)), 4)
+
+    def test_chat_list_edition(self):
+        S = {"year": 2026, "range": {"from": "2026-01-01", "to": "2026-12-03", "days": 337}, "totals": {"chats": 545, "chats_by_month": [40, 30, 90, 40, 40, 40, 40, 40, 40, 60, 60, 25]},
+             "clock": {"hourly": [5] * 23 + [40]}, "heat": {"days": {"2026-03-0%d" % d: 2 for d in range(1, 8)}, "streak": 7}, "night": {"count": 85},
+             "esc": {"count": 777}}
+        h = self.cards(S, {"roast": "Pick a lane.", "type_name": "The Night Baker", "type_code": "SNCB", "songs": [{"part": "end", "title": "Dancing Queen", "artist": "ABBA"}]}, {"list": True})
+        self.assertIn(">545<", h)
+        self.assertIn(">7+<", h, "the streak is a lower bound on a chat list")
+        self.assertIn(">23:00<", h)
+        self.assertIn('class="sck"', h, "the chat clock along the bottom")
+        self.assertIn("Dancing Queen", h)
+        self.assertNotIn("777", h)
+        self.assertNotRegex(h, re.compile("prompt", re.I))
+
+    def test_zinger(self):
+        js = "const A=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(r=>A.zinger({roast:r}))));"
+        long1 = "214 “quick questions”. None were quick. You typed “make it pop” 37 times. That’s not a spec, it’s a hostage note."
+        got = node(js, CARDS_JS, ["Short and sweet.", long1, "A" * 30 + ". " + "B" * 95 + ". C is fine, really it is, honestly.", "x" * 150])
+        self.assertEqual(got[0], "Short and sweet.")
+        self.assertEqual(got[1], "You typed “make it pop” 37 times. That’s not a spec, it’s a hostage note.")
+        self.assertEqual(got[2], "C is fine, really it is, honestly.", "the punchline alone when set-up and punchline are too long")
+        self.assertEqual(got[3], "x" * 150, "never cut: the layout makes it smaller")
+        for z in got[:3]:
+            self.assertLessEqual(len(z), 90)
 
 
 @unittest.skipUnless(NODE, "node not installed")
@@ -389,7 +462,7 @@ class RevealTest(unittest.TestCase):
                  "genres": [{"t": "k"}, {"t": "list", "n": 5, "g": "list"}, {"t": "text"}, {"t": "text"}],
                  "titles": [{"t": "k"}, {"t": "list", "n": 10, "g": "list"}],
                  "roast": [{"t": "k"}, {"t": "roast", "parts": [4, 1]}],
-                 "summary": [{"t": "k"}, {"t": "head"}, {"t": "text"}, {"t": "list", "n": 9, "g": "tile"}, {"t": "text"}],
+                 "summary": [{"t": "k"}, {"t": "cu"}, {"t": "list", "n": 6, "g": "tile"}, {"t": "text"}, {"t": "text"}, {"t": "text"}],
                  "heat": [{"t": "k"}, {"t": "head"}, {"t": "chart", "n": 365, "g": "cell"}]}
         got = node_reveal("const S=JSON.parse(process.argv[2]),o={};for(const k in S)o[k]=R.plan(S[k]);"
                           "console.log(JSON.stringify({p:o,RV:R.RV,gaps:[4,5,10].map(n=>R.plan([{t:'list',n,g:'list'}]).gap[0])}));", steps)

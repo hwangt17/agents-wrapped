@@ -383,14 +383,14 @@ var CARDS = [
 /* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats.
    L.via 'answers': the interview edition (the assistant knew nothing about them, so it asked); L.x_posts: themes of
    their public X posts (Grok Bot, opt-in) */
-var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'xposts', 'book', 'roast', 'more'];
+var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'xposts', 'book', 'roast', 'summary', 'more'];
 /* chat-list edition (no export; link q:2): real chat counts from the chat list. Link src: 'claude' (recent_chats, by
    last-active time; the default, older links have no src) or 'chatgpt' (the ~40 recent chats ChatGPT shows the model).
    LIST_S / LIST_L mirror scripts/collect/chat.py LIST_PUBLIC / LIST_LLM: anything else in the link is ignored. */
 var LIST = ['cover', 'hours', 'clock', 'heat', '3am', 'genres', 'diary', 'eras', 'titles', 'type', 'place', 'book', 'roast', 'summary', 'more'];
 var LIST_S = {year: null, range: ['from', 'to', 'days', 'tz', 'since'], totals: ['chats', 'chats_by_month'], clock: ['buckets', 'hourly', 'peak'],
   heat: ['days', 'streak', 'streak_end', 'longest_break'], night: ['count', 'by_hour'], place: ['kind']};
-var LIST_L = ['handle', 'genres', 'genre_surprise', 'three_am', 'type_name', 'type_code', 'type_why', 'diary', 'eras', 'titles', 'book', 'roast', 'toast', 'place_why'];
+var LIST_L = ['handle', 'genres', 'genre_surprise', 'three_am', 'type_name', 'type_code', 'type_why', 'diary', 'eras', 'titles', 'book', 'roast', 'toast', 'place_why', 'songs'];
 var LIST_COUNTED = ['hours', 'clock', 'heat', '3am', 'genres', 'place', 'summary'];
 var LIST_FOOT = 'From your Claude.ai chat list (chats in Projects not included)';
 /* per source: footnote, cover line, "more" card note, and the time words (ChatGPT's list may not be by last activity) */
@@ -1013,41 +1013,184 @@ F.more = function (S, L, X) {
     '<p class="sub">' + (X.answers ? 'With memory on, your assistant can write it from what it knows about you. ' : '') + 'Your hours, your real 3am questions, your streaks, your model loyalty. Send the same prompt with your export zip.</p>' + X.foot;
 };
 
-F.summary = function (S, L, X) {
-  if (X.list) {
-    var c = S.totals || {}, cm = arr(c.chats_by_month), hr = arr(get(S, 'clock.hourly')), g0 = arr(L.genres)[0], T2 = [];
-    if (!has(c.chats)) return null;
-    T2.push(['Chats', fmt(c.chats)]);
-    var ad = Object.keys(get(S, 'heat.days') || {}).length; if (ad) T2.push(['Days in a chat', fmt(ad)]);
-    if (cm.length === 12 && maxOf(cm) > 0) T2.push(['Busiest month', MLONG[cm.indexOf(maxOf(cm))]]);
-    if (hr.length === 24 && maxOf(hr) > 0) T2.push(['Busiest hour', ('0' + hr.indexOf(maxOf(hr))).slice(-2) + ':00']);
-    if (g0 && g0.name) T2.push(['Top genre', esc(g0.name)]);
-    if (has(get(S, 'night.count'))) T2.push(['Late-night chats', fmt(S.night.count)]);
-    if (T2.length % 2) T2 = T2.slice(0, T2.length - 1);
-    var bk = get(L, 'book.title'), tn2 = typeName(S, L);
-    var sz2 = function (v, wide) { var n = String(v).replace(/&[a-z]+;|<[^>]+>/g, 'x').length; return n > (wide ? 34 : 22) ? ' class="xl"' : n > (wide ? 22 : 13) ? ' class="l"' : ''; };
-    return '<p class="k">' + (X.cov ? 'Your chats, wrapped' : 'Your ' + esc(X.year) + ', wrapped') + '</p>' + (tn2 ? '<p class="h s' + (tn2.length > 24 ? ' long' : '') + '">' + tn2 + '</p>' : '') + '<div class="sum">' +
-      T2.map(function (x, i) { return '<div' + (i === 0 ? ' class="hot"' : '') + '><small>' + x[0] + '</small><b' + sz2(x[1]) + '>' + x[1] + '</b></div>'; }).join('') +
-      (bk ? '<div class="w"><small>' + (X.cov ? 'Your chats as a book' : 'Your year as a book') + '</small><b' + sz2(esc(bk), 1) + '>' + esc(bk) + '</b></div>' : '') + '</div>' + X.foot;
+/* ---------- the share card: the story's last card, the one "Share card" sends ----------
+   One image for the whole year, a bento in the card's own look: "My 2026", the handle and the agent type on top; a hero
+   tile (the biggest number and its bars; the book title in the quick edition); up to 6 tiles in at most 3 rows (a row
+   of three short numbers, rows of two, a wide row for a quote or the song); the roast's zinger, whole; a strip along
+   the bottom (every day of the year, the chat clock, or the eras) and the site's address. Each tile: [label, value,
+   kind 'n' short number | 'w' word | 'l' wide, small line under it]. */
+/* "One. Two." -> ["One.", "Two."] */
+function sents(t) {
+  var out = [], cur = '';
+  String(t).trim().split(/(\s+)/).forEach(function (w) { cur += w; if (/[.!?…][”’"')\]]*$/.test(w)) { out.push(cur.trim()); cur = ''; } });
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+/* the zinger: the whole roast when it's short, else its last two sentences (set-up and punchline) when they fit in about
+   90 characters, else the last one, else the shortest that still says something; never cut */
+var ZMAX = 90;
+function zinger(L) {
+  var src = [L.roast, L.toast, get(L, 'lines.type')].concat(arr(L.diary)).filter(function (x) { return typeof x === 'string' && x.trim(); })[0];
+  if (!src) return null;
+  src = src.trim(); if (src.length <= ZMAX) return src;
+  var s = sents(src), n = s.length, two = n > 1 ? s[n - 2] + ' ' + s[n - 1] : '';
+  if (two && two.length <= ZMAX) return two;
+  if (s[n - 1].length >= 25 && s[n - 1].length <= ZMAX) return s[n - 1];
+  var ok = s.filter(function (x) { return x.length >= 25 && x.length <= ZMAX; }).sort(function (a, b) { return a.length - b.length; });
+  return ok[0] || s.slice().sort(function (a, b) { return a.length - b.length; })[0];
+}
+/* the song: the agent's pick for the ending, else its first */
+function song(L) {
+  var sg = arr(L.songs).filter(function (x) { return x && typeof x.title === 'string' && x.title.trim() && typeof x.artist === 'string' && x.artist.trim(); });
+  return sg.filter(function (x) { return x.part === 'end'; })[0] || sg[0] || null;
+}
+/* the chat-list hero's bars: days (up to 31) or weeks (up to 16) of a short window, else the months it covers */
+function chatSeries(S) {
+  var cm = arr(get(S, 'totals.chats_by_month')), since = ymd(get(S, 'range.since')), to = ymd(get(S, 'range.to')), hd = get(S, 'heat.days'), m0 = since ? since[1] - 1 : 0;
+  var span = since && to ? Math.round((Date.UTC(to[0], to[1] - 1, to[2]) - Date.UTC(since[0], since[1] - 1, since[2])) / 864e5) + 1 : 0;
+  if (span > 0 && span <= 112 && hd && typeof hd === 'object') {
+    var per = span <= 31 ? 1 : 7, nb = Math.ceil(span / per), off = span - nb * per, v = [];
+    for (var b = 0; b < nb; b++) {
+      var n0 = 0;
+      for (var j = Math.max(0, off + b * per); j < off + (b + 1) * per; j++) { var x = own(hd, new Date(Date.UTC(since[0], since[1] - 1, since[2] + j)).toISOString().slice(0, 10)); if (num(x)) n0 += x; }
+      v.push(n0);
+    }
+    if (maxOf(v) > 0) return {v: v, labs: null, by: per === 1 ? 'day' : 'week'};
   }
-  var T = [], t = S.totals || {}, tm = topModel(S), sk = named(get(S, 'skills.top'), X)[0], mc = named(S.mcp, X)[0], g = arr(L.genres)[0], ws = words(S, L, X), w = ws[0], lv = S.level || {};
-  if (num(t.hours)) T.push(['Hours', fmt(Math.round(t.hours))]);
-  if (num(t.prompts)) T.push(['Prompts', fmt(t.prompts)]);
-  if (sk && sk.name) T.push(['Top skill', '/' + esc(sk.name)]);
-  if (mc && mc.name) T.push(['Top MCP', esc(mc.name)]);
-  if (g && g.name) T.push(['Top genre', esc(g.name)]);
-  if (w && w.w) { var tw = ws.reduce(function (a, x) { return num(x.n) && x.n > a.n ? x : a; }, w); T.push(['Your word', esc(tw.w)]); }
-  if (tm) T.push(['Top model', esc(tm.name) + (num(tm.share) ? ' · ' + fmt(tm.share) + '%' : '')]);
-  if (num(get(S, 'army.subagents')) && S.army.subagents > 0) T.push(['Subagents', fmt(S.army.subagents)]);
-  if (T.length % 2) T = T.slice(0, T.length - 1);
-  var book = get(L, 'book.title');
-  /* long values get smaller type so the grid never pushes the footer off the card */
-  var sz = function (v, wide) { var n = String(v).replace(/&[a-z]+;|<[^>]+>/g, 'x').length; return n > (wide ? 34 : 22) ? ' class="xl"' : n > (wide ? 22 : 13) ? ' class="l"' : ''; };
-  var tiles = T.map(function (x, i) { return '<div' + (i === 0 ? ' class="hot"' : '') + '><small>' + x[0] + '</small><b' + sz(x[1]) + '>' + x[1] + '</b></div>'; }).join('') + (book ? '<div class="w"><small>Your year as a book</small><b' + sz(esc(book), 1) + '>' + esc(book) + '</b></div>' : '');
-  var r = S.range || {}, cc = get(S, 'sources.claude_code.transcript_days'), note = '';
-  if (r.from && r.to) note = 'Covers ' + esc(dShort(r.from)) + ' – ' + esc(dShort(r.to)) + '.' + (num(cc) && num(r.days) && cc < r.days ? ' Claude Code deletes old logs: set cleanupPeriodDays to 400.' : '');
-  var tn = typeName(S, L), lvl = num(lv.lv) ? 'Level ' + fmt(lv.lv) + (lv.title ? ' · ' + esc(lv.title) : '') : '';
-  return '<p class="k">Your ' + esc(X.year) + ', wrapped</p>' + (tn ? '<p class="h s' + (tn.length > 24 ? ' long' : '') + '">' + tn + '</p>' : '') + (lvl ? '<p class="sub">' + lvl + '</p>' : '') + '<div class="sum">' + tiles + '</div>' + (note ? '<p class="note">' + note + '</p>' : '') + X.foot;
+  return cm.length === 12 && maxOf(cm) > 0 ? {v: cm.slice(m0), labs: MON.slice(m0), by: 'month'} : null;
+}
+function busiest(v) { v = arr(v); return v.length === 12 && maxOf(v) > 0 ? MLONG[v.indexOf(maxOf(v))] : null; }
+function hh(h) { return ('0' + h).slice(-2) + ':00'; }
+/* bars: the hero's (series, labels or none) and the clock strip's */
+function sbars(v, labs, cls) {
+  var mx = maxOf(v), hi = v.indexOf(mx);
+  return '<div class="' + cls + '">' + v.map(function (n, i) { return '<i' + (i === hi ? ' class="hi"' : '') + ' style="--h:' + Math.max(8, pct(num(n) ? n : 0, mx)) + '%"></i>'; }).join('') + '</div>' +
+    (labs ? '<div class="' + cls + ' lab">' + labs.map(function (l) { return '<span>' + l + '</span>'; }).join('') + '</div>' : '');
+}
+/* every day of the year, a column a week (Monday first), like a contribution graph */
+function yearStrip(days, year) {
+  var ref = heatRef(days), t0 = Date.UTC(year, 0, 1), t1 = Date.UTC(year, 11, 31), start = t0 - ((new Date(t0).getUTCDay() + 6) % 7) * 864e5, h = '';
+  for (var t = start; t <= t1 || (t - start) / 864e5 % 7; t += 864e5) h += t < t0 || t > t1 ? '<i class="o"></i>' : '<i style="--v:' + heatV(own(days, new Date(t).toISOString().slice(0, 10)), ref) + '%"></i>';
+  return '<div class="syr">' + h + '</div>';
+}
+/* a tile's value: its longest line in characters (the look scales it by its font's width), so it is as big as its box
+   allows across (cards.css: .tv is a size container) and down (--ln lines) */
+/* text laid out in at most two lines, broken here rather than by the browser (the PNG export copies each box's size, so
+   a line that wraps differently there would spill): -> {h: html with a <br> at the best break, n: its widest line in
+   characters, ln: lines}. Numbers keep one line. */
+function lines2(v, one) {
+  var plain = function (s) { return s.replace(/&[a-z#0-9]+;/g, 'x').replace(/<[^>]+>/g, '').length; };
+  var ws = String(v).split(' '), n = plain(String(v)), at = 0;
+  if (!one) for (var i = 1; i < ws.length; i++) { var m = Math.max(plain(ws.slice(0, i).join(' ')), plain(ws.slice(i).join(' '))); if (m < n) { n = m; at = i; } }
+  return at ? {h: ws.slice(0, at).join(' ') + '<br>' + ws.slice(at).join(' '), n: n, ln: 2} : {h: String(v), n: n, ln: 1};
+}
+/* the zinger in lines of about 40 characters, broken evenly at spaces (same reason as lines2) -> {h, n: widest line} */
+function linesN(s) {
+  var ws = String(s).split(' '), N = Math.max(1, Math.ceil(s.length / 40)), per = s.length / N, out = [], cur = '';
+  if (N === 2) {
+    /* two lines: the most even break, but a sentence or clause end wins if it's nearly as even */
+    var best = null;
+    for (var i = 1; i < ws.length; i++) {
+      var a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), c = Math.max(a.length, b.length) - (/[.!?…,;:]["”’)]*$/.test(a) ? 8 : 0);
+      if (!best || c < best[0]) best = [c, a, b];
+    }
+    out = best ? [best[1], best[2]] : [s];
+  } else {
+    ws.forEach(function (w) { if (cur && out.length < N - 1 && (cur + ' ' + w).length > per + 4) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; });
+    out.push(cur);
+  }
+  return {h: out.map(esc).join('<br>'), n: Math.max.apply(null, out.map(function (x) { return x.length; }))};
+}
+function tile(x, i, k) {
+  /* a wide tile's small line (the count, the artist) goes up next to its label, so the value gets the whole width */
+  var top = k === 'l' && x[3] ? '<p class="tk"><small>' + x[0] + '</small><em' + (x[3].length > 7 ? ' class="s"' : '') + '>' + x[3] + '</em></p>' : '<small>' + x[0] + '</small>';
+  /* a short phrase stays on one line (it's bigger that way) */
+  var v = lines2(x[1], k === 'n' || x[1].length <= (k === 'l' ? 28 : 16));
+  return '<div class="c' + (i % 5 + 2) + ' ' + k + '">' + top + '<span class="tv"><b style="--len:' + Math.max(v.n, k === 'n' ? 2 : 4) + ';--ln:' + v.ln + '">' + v.h + '</b></span>' + (x[3] && k !== 'l' ? '<em>' + x[3] + '</em>' : '') + '</div>';
+}
+/* the rows: three short numbers side by side when there are three, then pairs, with one wide tile second; at most 3 rows */
+function packTiles(c, most) {
+  var nums = c.filter(function (x) { return x[2] === 'n'; }), rows = [];
+  if (nums.length >= 3) rows.push({k: 'r3', t: nums.slice(0, 3)});
+  var used = rows.length ? rows[0].t : [], rest = c.filter(function (x) { return used.indexOf(x) < 0 && x[2] !== 'l'; }), wide = c.filter(function (x) { return x[2] === 'l'; });
+  while (rows.length < most) {
+    if (wide.length && (rows.length === 1 || rest.length < 2 || (most === 2 && rows.length && rows[0].k === 'r3'))) rows.push({k: 'r1', t: [wide.shift()]});
+    else if (rest.length >= 2) rows.push({k: 'r2', t: rest.splice(0, 2)});
+    else if (rest.length) rows.push({k: 'r1', t: rest.splice(0, 1)});
+    else break;
+  }
+  var i = 0;
+  return rows.map(function (r) { return '<div class="sr ' + r.k + '">' + r.t.map(function (x) { return tile(x, i++, r.k === 'r1' ? 'l' : x[2]); }).join('') + '</div>'; }).join('');
+}
+F.summary = function (S, L, X) {
+  var tn = typeName(S, L), code = String(get(S, 'type.code') || L.type_code || '').toUpperCase(), sg = song(L), hero = null, T = [], strip = '', when = '';
+  code = /^[WS][ND][TC][BE]$/.test(code) ? code : '';
+  var ident = tn ? tn + (code && tn.indexOf(code) < 0 ? ' · ' + code : '') : '';
+  var gs = arr(L.genres).filter(function (x) { return x && x.name; }), hr = arr(get(S, 'clock.hourly')), heatD = get(S, 'heat.days'), st = get(S, 'heat.streak');
+  var sgl = sg ? '♪ ' + esc(sg.title) + ' · ' + esc(sg.artist) : '';
+  if (X.quick) {
+    /* no numbers at all: the book is the hero, the tiles are words, the eras are the strip */
+    var bk = get(L, 'book.title'), eras = arr(L.eras).filter(function (x) { return x && x.name; }).slice(0, 6);
+    if (bk) hero = {lab: X.cov ? 'My chats as a book' : 'My year as a book', v: esc(bk), w: 1, em: 'by me &amp; my agent'};
+    else if (tn) { hero = {lab: 'My agent type', v: tn, w: 1, em: code}; ident = ''; }
+    if (gs[0]) T.push(['Top genre', esc(gs[0].name), 'w']);
+    if (pickL(L.genre_surprise)) T.push(['Secret genre', esc(L.genre_surprise), 'w']);
+    else if (gs[1]) T.push(['Runner-up', esc(gs[1].name), 'w']);
+    var am = arr(L.three_am).map(function (x) { return typeof x === 'string' ? x : x && x.text; }).filter(function (x) { return typeof x === 'string' && x.trim(); })[0];
+    if (am) T.push(['3am energy', '“' + esc(am) + '”', 'l']);
+    if (sg) T.push(['Soundtrack', esc(sg.title), 'l', esc(sg.artist)]);
+    if (eras.length >= 2) strip = '<div class="ss"><p class="ssl"><span>My eras</span></p><div class="ser">' + eras.map(function (e, i) { return '<div class="c' + (i % 5 + 2) + '"><small>' + esc(e.months || '') + '</small><b style="--len:' + Math.max(8, lines2(esc(e.name)).n) + '">' + lines2(esc(e.name)).h + '</b></div>'; }).join('') + '</div></div>';
+    sgl = '';
+  } else if (X.list) {
+    var c = S.totals || {}; if (!has(c.chats)) return null;
+    var se = chatSeries(S), since = get(S, 'range.since');
+    hero = {lab: since ? 'Chats since ' + esc(dShort(since)) : 'Chats this year', v: fmt(c.chats), ser: se, em: se ? 'Chats per ' + se.by + X.ls.act : ''};
+    if (has(st) && st > 1) T.push(['Days in a row', fmt(st) + '+', 'n']);
+    if (has(get(S, 'night.count'))) T.push(['Chats 1–5am', fmt(S.night.count), 'n']);
+    var ad = heatD ? Object.keys(heatD).length : 0; if (ad) T.push(['Days in a chat', fmt(ad), 'n']);
+    if (hr.length === 24 && maxOf(hr) > 0) T.push(['Busiest hour', hh(hr.indexOf(maxOf(hr))), 'w']);
+    if (se && se.by === 'month' && se.v.length > 2) T.push(['Busiest month', busiest(c.chats_by_month), 'w']);
+    if (gs[0]) T.push(['Top genre', esc(gs[0].name), 'w']);
+    if (get(L, 'book.title')) T.push([X.cov ? 'My chats as a book' : 'My year as a book', esc(L.book.title), 'l']);
+    else if (sg) { T.push(['Soundtrack', esc(sg.title), 'l', esc(sg.artist)]); sgl = ''; }
+    if (hr.length === 24 && maxOf(hr) > 0) strip = '<div class="ss"><p class="ssl"><span>My chat clock' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') + '</span>' + (sgl ? '<span>' + sgl + '</span>' : '') + '</p>' +
+      sbars(hr, ['0', '', '', '', '', '', '6', '', '', '', '', '', '12', '', '', '', '', '', '18', '', '', '', '', ''], 'sck') + '</div>';
+  } else {
+    var t = S.totals || {}, tm = topModel(S), pk = get(S, 'clock.peak') || {};
+    var hm2 = arr(t.hours_by_month), pm = arr(get(S, 'lazy.prompts_by_month'));
+    if (has(t.hours)) hero = {lab: 'Hours together', v: fmt(Math.round(t.hours)), ser: hm2.length === 12 && maxOf(hm2) > 0 ? {v: hm2, labs: MON} : null,
+      em: [has(t.prompts) ? times(t.prompts, 'prompt') : '', has(t.sessions) ? times(t.sessions, 'session') : ''].filter(Boolean).join(' · ')};
+    else if (has(t.prompts)) hero = {lab: 'Prompts', v: fmt(t.prompts), ser: pm.length === 12 && maxOf(pm) > 0 ? {v: pm, labs: MON} : null};
+    if (has(st) && st > 1) T.push(['Day streak', fmt(st), 'n']);
+    if (has(get(S, 'night.count'))) T.push(['Prompts 1–5am', fmt(S.night.count), 'n']);
+    if (has(get(S, 'esc.count'))) T.push(['Esc presses', fmt(S.esc.count), 'n']);
+    var bm = busiest(hm2) || busiest(pm); if (bm) T.push(['Busiest month', bm, 'w']);
+    if (tm) T.push(['Top model', esc(tm.name), 'w', num(tm.share) ? fmt(tm.share) + '% of the time' : '']);
+    var ph = arr(L.phrases).filter(function (x) { return x && x.text && num(x.n); });
+    if (!ph.length) ph = safeList(S.phrases, X, 'text').filter(function (x) { return num(x.n); });
+    var yar = ph.filter(function (x) { return /absolutely right/i.test(x.text); })[0] || ph[0];
+    if (yar && has(yar.n)) T.push(['Your agent said', '“' + esc(cap1(yar.text)) + '”', 'l', '×' + fmt(yar.n)]);
+    if (gs[0]) T.push(['Top genre', esc(gs[0].name), 'w']);
+    if (pk.dow && num(pk.hour)) T.push(['Peak hour', esc(String(pk.dow).slice(0, 3)) + ' ' + hh(pk.hour), 'w']);
+    if (heatD && Object.keys(heatD).length) strip = '<div class="ss"><p class="ssl"><span>Every day of ' + esc(X.year) + '</span>' + (sgl ? '<span>' + sgl + '</span>' : '') + '</p>' + yearStrip(heatD, X.year) + '</div>';
+    else if (hr.length === 24 && maxOf(hr) > 0) strip = '<div class="ss"><p class="ssl"><span>Prompts by hour</span>' + (sgl ? '<span>' + sgl + '</span>' : '') + '</p>' + sbars(hr, null, 'sck') + '</div>';
+    var r = S.range || {}; if (r.from && r.to) when = esc(dShort(r.from)) + ' – ' + esc(dShort(r.to));
+  }
+  var z = zinger(L), zl = z ? z.length : 0;
+  /* the quick edition's eras strip and a very long zinger take a row's room */
+  T = T.filter(function (x) { return x[1]; }).slice(0, 6);
+  if (!hero && T.length < 3) return null;
+  var hx = '';
+  if (hero) {
+    /* a number hero: its label and small line share the top row, the number sits next to its bars */
+    hx = hero.w ? '<div class="sh c1 w"><small>' + hero.lab + '</small><b class="shw" style="--len:' + Math.max(4, lines2(hero.v).n) + '">' + lines2(hero.v).h + '</b>' + (hero.em ? '<em>' + hero.em + '</em>' : '') + '</div>' :
+      '<div class="sh c1"><p class="shk"><small>' + hero.lab + '</small>' + (hero.em ? '<em>' + hero.em + '</em>' : '') + '</p><div class="shr"><b class="shn" style="--len:' + hero.v.length + '">' + hero.v + '</b>' +
+      (hero.ser ? sbars(hero.ser.v, null, 'sbr') : '') + '</div></div>';
+  }
+  var top = '<div class="st"><p class="sty">' + (X.cov ? 'My <span>chats</span>' : 'My <span>' + esc(X.year) + '</span>') + '</p>' + (ident ? '<p class="sti" style="--len:' + Math.max(22, lines2(ident, 1).n) + '">' + ident + '</p>' : '') +
+    '<p class="sth">@' + esc(handleOf(L)) + (when ? ' · ' + when : '') + '</p></div>';
+  return top + hx + (T.length ? '<div class="sg">' + packTiles(T, X.quick || zl > 110 ? 2 : 3) + '</div>' : '') +
+    (z ? '<p class="sz" style="--len:' + Math.max(20, linesN(z).n) + '"><span>' + linesN(z).h + '</span></p>' : '') + strip + X.sfoot;
 };
 
 /* ---------- build ---------- */
@@ -1090,6 +1233,8 @@ function build(S, L, opt) {
   }
   var X = privacy(S, L);
   L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.answers = X.quick && L.via === 'answers'; X.guess = X.quick ? (X.answers ? ' (from your answers)' : ' (our guess)') : ''; X.list = !opt.quick && !!opt.list; X.src = listSrc(opt.src); X.ls = LIST_SRC[X.src]; X.cov = X.list ? coverage(S) : null; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
+  /* the share card's footer: the site's address (a shared image brings people back) and what this is */
+  X.sfoot = '<div class="foot sf"><span class="url"><i class="mk"></i>agents-wrapped.vercel.app</span><span>Unofficial fan project</span></div>';
   var out = [], w = X.quick ? null : win(S), tk = arr(get(S, 'sources.transcript_only_keys'));
   var wnote = w ? '<p class="note">' + (arr(S.tools).length > 1 ? 'Claude Code data since ' : 'Since ') + esc(w.since) + '</p>' : '';
   /* chat list: every counted card says where its numbers come from (and what they cover, when the list is partial) */
@@ -1100,11 +1245,12 @@ function build(S, L, opt) {
     var html = null;
     try { html = F[c[0]](S, L, X); } catch (e) { html = null; if (opt.debug) throw e; }
     /* cards built on the transcripts alone say where those start, just above the footer */
+    var ft = c[0] === 'summary' ? X.sfoot : X.foot;
     if (html && wnote && tk.indexOf(own(STATS_KEY, c[0]) || c[0]) > -1) {
-      var at = html.lastIndexOf(X.foot); if (at > -1) html = html.slice(0, at) + wnote + html.slice(at);
+      var at = html.lastIndexOf(ft); if (at > -1) html = html.slice(0, at) + wnote + html.slice(at);
     }
-    if (html && lnote && LIST_COUNTED.indexOf(c[0]) > -1) { var at2 = html.lastIndexOf(X.foot); if (at2 > -1) html = html.slice(0, at2) + lnote + html.slice(at2); }
-    if (html) out.push({k: c[0], act: c[1], pal: c[2], t: X.list && own(LIST_T, c[0]) ? LIST_T[c[0]] : c[3], dur: dur(c[0]), html: '<div class="wc" data-pal="' + c[2] + '">' + html + '</div>'});
+    if (html && lnote && LIST_COUNTED.indexOf(c[0]) > -1) { var at2 = html.lastIndexOf(ft); if (at2 > -1) html = html.slice(0, at2) + lnote + html.slice(at2); }
+    if (html) out.push({k: c[0], act: c[1], pal: c[2], t: X.list && own(LIST_T, c[0]) ? LIST_T[c[0]] : c[3], dur: dur(c[0]), html: '<div class="wc' + (c[0] === 'summary' ? ' sc' : '') + '" data-pal="' + c[2] + '">' + html + '</div>'});
   });
   return out;
 }
@@ -1117,6 +1263,6 @@ function reel(cards) {
   return cards.filter(function (c) { return keys.indexOf(c.k) > -1; });
 }
 
-var API = {build: build, reel: reel, CARDS: CARDS, QUICK: QUICK, LIST: LIST, LIST_S: LIST_S, LIST_L: LIST_L, LIST_FOOT: LIST_FOOT, LIST_SRC: LIST_SRC, listSrc: listSrc, coverage: coverage, ACTS: ACTS, CORE: CORE, WILD: WILD, POOL: POOL, PLACES: PLACES, esc: esc, fmt: fmt, safeText: safeText};
+var API = {build: build, reel: reel, CARDS: CARDS, QUICK: QUICK, LIST: LIST, LIST_S: LIST_S, LIST_L: LIST_L, LIST_FOOT: LIST_FOOT, LIST_SRC: LIST_SRC, listSrc: listSrc, coverage: coverage, ACTS: ACTS, CORE: CORE, WILD: WILD, POOL: POOL, PLACES: PLACES, esc: esc, fmt: fmt, safeText: safeText, zinger: zinger};
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.AgentsWrapped = API;
 })(typeof window !== 'undefined' ? window : this);
