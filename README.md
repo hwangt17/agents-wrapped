@@ -148,7 +148,7 @@ Chat apps keep your history online, so for the full version download it first an
 
 - **ChatGPT:** open [chatgpt.com/settings/data-controls](https://chatgpt.com/settings/data-controls) and click **Export data**. ChatGPT emails you a download link when it's ready; its email says this "may take a few days".
 - **Claude.ai:** open [claude.ai → Settings → Privacy](https://claude.ai/new#settings/data-privacy-controls) and click **Export data**. Claude emails you when it's ready, usually within a few hours and at most about 12.
-- **Grok:** you can download your data at [accounts.x.ai/data](https://accounts.x.ai/data) (also under grok.com → Settings → Data Controls): a zip with your conversations as JSON. The chat edition doesn't read it yet, so use the quick or interview version for now.
+- **Grok:** xAI lets you download your account data (at the time of writing from [accounts.x.ai/data](https://accounts.x.ai/data)). The chat edition doesn't read that export yet, so use the quick or interview version for now.
 
 ## Good to know
 
