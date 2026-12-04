@@ -327,10 +327,10 @@ llm = {
   "type_why": ["You finish one thing first.", "Your best ideas show up after dark.", "You ask for sources.", "Your prompts read like briefs."],
                                           # one short line per letter, in order, from what you know; "" for a letter you can't back up
   "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "..."}],  # 2-6 eras; "months" only if you know roughly when
-  "diary": ["They asked me to rename everything. Again.", "..."],  # 3 short entries from the AI's side
+  "diary": ["They asked me to rename everything. Again.", "..."],  # 4 short entries from the AI's side
   "book": {"title": "Forty Ways to Say Fix It", "blurb": "A novel in too many prompts."},
   "titles": ["Fix the flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 typical chat titles
-  "genres": [{"name": "Debugging"}, {"name": "Writing"}, {"name": "Trip planning"}],  # 3-5 kinds of task, no percentages
+  "genres": [{"name": "Flaky test hunts"}, {"name": "Toast writing"}, {"name": "Trip planning"}],  # 3-5 specific kinds of task, no percentages
   "genre_surprise": "Renaming things",
   "three_am": ["Can cats eat grapes", "Is it too late to learn piano"],  # the 3am vibe: 2-4 short questions, no times
 }
@@ -340,6 +340,8 @@ Rules for the quick edition:
 
 - **No numbers anywhere:** no hours, counts, money, percentages, times or dates. Any text with a digit in it is dropped.
 - The same tone as step 3, and section P (What may be shown).
+- Genres are specific and characterful ("Menu translation", "Race pacing math"), never generic buckets like
+  "Research", "Language" or "Writing".
 - If you know too little about them, say so in one line and suggest waiting for the export instead.
 - In Claude.ai without the `recent_chats` tool, add one line: "On a paid plan, turn on Settings → Your Claude → Search
   and reference chats and start a new chat, and I can count your real chats (section L)."
@@ -565,14 +567,25 @@ probably off).
    - **Never guess, invent or "fill in" a chat**, a time or a title. Never add rows or counts from
      `personal_context.search`, memory or the excerpts of their messages: only the list itself counts. There are no
      conversation ids; don't make any up.
-   - Genre tags as in L3, from the title (and what the excerpts make obvious), under section P.
+   - Genre tags from the title (and what the excerpts make obvious), under section P, but **specific and
+     characterful**, not L3's generic ones: "Menu translation", "Hairstyle prompts", "Race pacing math", never
+     "Research", "Language", "Writing" or "Coding". Reuse one tag for chats that share it, so the top five cover
+     much of the list: the shares are counted over the listed chats.
 3. **Count in code:** the L4 block with `SRC = "chatgpt"`, `END = False` and `TZ` from the city. It always sets the
    coverage label ("Your last 39 chats, since 23 Sep"), because ChatGPT only ever shows the most recent window.
    A late-night time without minutes prints as hour only: leave `time` out of that `three_am` item.
-4. **Write `llm`** as in L5, with `titles` and `three_am` from the list. The roast, toast, eras, diary, book and genre
-   surprise may also draw on what you remember about them and the excerpts of their own messages you can see, under
-   section P. Never use anything about relationships or dating, health, children or their names, or confidential
-   business (plans, deals, clients, funding or job applications), even when memory has it, not even as a joke.
+4. **Write `llm`** as in L5. You see only titles, memory and excerpts of their own past messages, so work harder:
+   - `titles`: 8 titles picked from the whole list for variety and humour, not just the newest. Word for word in their
+     original language (Korean is fine) when they pass section P.
+   - `three_am`: every chat the block printed between 1 and 5am, up to 4.
+   - **Required:** `type_code` and `type_why`, at least 4 `diary` entries, and a `roast` that names 2–3 concrete things
+     from the titles.
+   - `eras`: inside the window the cards cover, e.g. "Late Sep", "Oct", "Nov", "Dec so far". Memory from before the
+     window can feed the jokes, not the eras.
+   - The roast, toast, eras, diary, book and genre surprise may also draw on memory and the excerpts of their own
+     messages for flavour (their phrasing, habits, running jokes), under section P. Never quote anything private.
+     Never use anything about relationships or dating, health, children or their names, or confidential business
+     (plans, deals, clients, funding or job applications), even when memory has it, not even as a joke.
 5. **Link and reply** as in L6 and L7, but the counted line is: "Counted from your recent ChatGPT history (the last
    chats ChatGPT shows me). Your export has the whole year: hours, prompts and more." Then say what the cards cover
    ("your last 39 chats, since 23 Sep"), the titles line and the rows file line.
