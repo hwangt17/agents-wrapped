@@ -1,5 +1,5 @@
 /* Agents Wrapped, web edition: "Save video". Makes a 1080x1920 story video of the cards in the browser, with no upload:
-   each card is drawn once with the PNG export (templates/live.js, through the viewer's file cache), held about 3.5 s,
+   a highlight reel of up to 12 cards (pick), each drawn once with the PNG export (templates/live.js, through the viewer's file cache), held about 3.5 s,
    cross-faded into the next, and set to the story's songs (the same chapters and start points as web/sound.js).
    Fast path: WebCodecs (H.264 + AAC) into an MP4 with mp4-muxer (web/vendor, MIT), faster than real time.
    Fallback: MediaRecorder on canvas.captureStream() in real time, MP4 where the browser records it, else WebM.
@@ -7,12 +7,32 @@
    and says so. Audio never stops the video.
      AWVideo.ok()       can this browser make a video at all
      AWVideo.make(o)    o = {keys: [card keys], file(i) -> Promise<File> (the card PNG), progress(done, total, phase),
-                        signal: {aborted}} -> Promise<{blob, ext, type, audio: bool, note}>
-     AWVideo.plan(keys, chapterOf, opts), AWVideo.frameAt(plan, f)  the timing, pure (tests/test_web.py runs them in node) */
+                        signal: {aborted}, all: false} -> Promise<{blob, ext, type, audio: bool, note}>; a highlight reel of
+                        up to 12 cards (under a minute, see pick) unless o.all
+     AWVideo.pick(keys), AWVideo.plan(keys, chapterOf, opts), AWVideo.frameAt(plan, f)  card choice and timing, pure (tests/test_web.py runs them in node) */
 (function (root) {
 'use strict';
 var W = 1080, H = 1920, FPS = 30, SR = 44100, VOL = 0.85;
 var HOLD = 3.5, TRANS = 0.5, LAST = 4.5, XFADE = 0.8, END_FADE = 1.5;
+
+/* ---------- the highlight reel (pure) ---------- */
+/* Under a minute, so a Story doesn't split it: the cover, the roast and the summary, then the strongest cards there
+   are, up to MAX, played in story order. Never the "get the full stats" card. */
+var MAX = 12, MUST = ['cover', 'roast', 'summary'], SKIP = ['more'];
+var BEST = ['hours', '3am', 'esc', 'models', 'phrases', 'type', 'first', 'genres', 'clock', 'heat', 'level', 'skills', 'rage',
+  'receipts', 'wasted', 'caught', 'diary', 'eras', 'book', 'titles', 'hits', 'place', 'cloud', 'army', 'limits', 'trust', 'xposts'];
+/* -> indexes into keys, ascending */
+function pick(keys, max) {
+  max = max || MAX;
+  var ok = [], take = {};
+  keys.forEach(function (k, i) { if (SKIP.indexOf(k) < 0) ok.push(i); });
+  var want = MUST.concat(BEST);
+  ok.forEach(function (i) { if (want.indexOf(keys[i]) < 0) want.push(keys[i]); }); /* anything else, in story order */
+  for (var w = 0, n = 0; w < want.length && n < max; w++) {
+    for (var j = 0; j < ok.length; j++) if (keys[ok[j]] === want[w] && !take[ok[j]]) { take[ok[j]] = 1; n++; break; }
+  }
+  return ok.filter(function (i) { return take[i]; });
+}
 
 /* ---------- timing (pure) ---------- */
 /* Card i owns frames [i*hold, i*hold + hold) (the last card: last frames). The final trans frames of each slot cross-fade
@@ -256,6 +276,9 @@ function encodeRec(P, o, abuf, actx) {
 /* ---------- make ---------- */
 function make(o) {
   var sig = o.signal || {}, chapterOf = o.chapterOf || (root.AWSound && root.AWSound.chapterOf);
+  /* the highlight reel unless o.all: the planner and drawer see only the picked cards */
+  var idx = o.all ? o.keys.map(function (k, i) { return i; }) : pick(o.keys, o.max), file = o.file;
+  o = Object.assign({}, o, {keys: idx.map(function (i) { return o.keys[i]; }), file: function (j) { return file(idx[j]); }});
   var P = plan(o.keys, chapterOf, o.timing);
   if (!P.n) return Promise.reject(new Error('no cards'));
   var note = null, SILENT = 'Music couldn’t be added in this browser, so the video is silent.';
@@ -292,7 +315,7 @@ function make(o) {
   }).catch(function (e) { if (actx && actx.state !== 'closed') actx.close(); throw e; });
 }
 
-var API = {ok: ok, make: make, plan: plan, frameAt: frameAt, W: W, H: H};
+var API = {ok: ok, make: make, pick: pick, plan: plan, frameAt: frameAt, W: W, H: H};
 root.AWVideo = API;
 if (typeof module === 'object' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : this);

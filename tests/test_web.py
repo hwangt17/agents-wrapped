@@ -7,6 +7,7 @@ Run: python3 -m unittest discover -s tests
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -93,6 +94,63 @@ class VideoPlanTest(unittest.TestCase):
         P, F = node_plan(["cover", "hours"], {"hold": 4, "trans": 0.4, "last": 4, "fps": 25})
         self.assertEqual(P["frames"], 200)
         self.assertEqual(sum(1 for x in F if x["b"] == 1), 10)
+
+
+def node_pick(keys):
+    js = "const V=require(process.argv[1]);const k=JSON.parse(process.argv[2]);console.log(JSON.stringify(V.pick(k).map(i=>k[i])));"
+    r = subprocess.run([NODE, "-e", js, VIDEO_JS, json.dumps(keys)], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+def card_lists():
+    """CARDS (story order), QUICK and LIST from templates/cards.js."""
+    with open(os.path.join(ROOT, "templates", "cards.js"), encoding="utf-8") as fh:
+        js = fh.read()
+    block = re.search(r"^var CARDS = \[(.*?)^\];", js, re.S | re.M).group(1)
+    full = re.findall(r"\['([^']+)', '[a-z]+', \d", block)
+    lists = {name: re.findall(r"'([^']+)'", re.search(r"^var %s = \[(.*?)\];" % name, js, re.M).group(1)) for name in ("QUICK", "LIST")}
+    return full, lists["QUICK"], lists["LIST"]
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class HighlightPickTest(unittest.TestCase):
+    """Save video makes a highlight reel under a minute: about 10-12 cards in story order."""
+
+    def check(self, keys):
+        got = node_pick(keys)
+        self.assertLessEqual(len(got), 12)
+        self.assertEqual(got, [k for k in keys if k in got], "story order")
+        self.assertNotIn("more", got, "never the get-the-full-stats card")
+        for k in ("cover", "roast", "summary"):
+            if k in keys:
+                self.assertIn(k, got)
+        self.assertLess((len(got) - 1) * 3.5 + 4.5, 60)
+        return got
+
+    def test_full_edition(self):
+        full, _, _ = card_lists()
+        keys = [k for k in full if k != "more"]
+        got = self.check(full)
+        self.assertEqual(len(got), 12)
+        for k in ("hours", "3am", "esc", "models", "phrases", "type"):
+            self.assertIn(k, got)
+        self.assertEqual(got[0], "cover")
+        self.assertLess(len(got), len(keys))
+
+    def test_chat_editions_keep_what_exists(self):
+        _, quick, lst = card_lists()
+        q = self.check(quick)
+        self.assertEqual(q, [k for k in quick if k != "more"], "a short edition keeps every card but the last")
+        lst_got = self.check(lst)
+        self.assertGreaterEqual(len(lst_got), 10)
+        self.assertEqual(lst_got[-2:], ["roast", "summary"])
+
+    def test_missing_cards_and_tiny_decks(self):
+        self.assertEqual(node_pick(["cover", "more"]), ["cover"])
+        self.assertEqual(node_pick(["cover", "zzz", "hours", "more"]), ["cover", "zzz", "hours"])
+        self.check(["cover"] + ["x%d" % i for i in range(30)] + ["roast"])
 
 
 class WebWiringTest(unittest.TestCase):
