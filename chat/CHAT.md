@@ -3,8 +3,11 @@
 For the chat model. The person asked for their Agents Wrapped, usually with their ChatGPT or Claude.ai export zip
 attached. You give back **one link** that opens their story cards. There is no video in the chat edition.
 
-**No zip attached?** Don't just ask for it. After step 0, do the quick edition (section Q at the end) unless they'd
-rather wait.
+**No zip attached?** Don't just ask for it. After step 0: in Claude.ai with the past-chats tool `recent_chats`, offer
+the chat-list edition (section L, real chat counts, no export); otherwise do the quick edition (section Q), unless
+they'd rather wait.
+
+Everything you write for the cards follows **What may be shown** (section P).
 
 Follow these steps in order. Keep your messages to the person short.
 
@@ -16,7 +19,7 @@ If you can't run code, stop and tell the person how to turn it on, then to send 
 - **ChatGPT:** code runs by default on most plans. If it's off, start a new chat with a model that can analyze files.
 - **Claude.ai:** Settings → Capabilities (or Features) → turn on **Code execution and file creation**.
 
-If no zip is attached, go to section Q. The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
+If no zip is attached, go to section L (Claude.ai with the `recent_chats` tool) or section Q (everything else). The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
 
 ## 1. Ask one question (two parts)
 
@@ -224,7 +227,7 @@ uses a plain line. Unknown keys are ignored.
 ```
 llm = {
   "handle": "sam",                                 # the name signed on every card (instead of @you): their own first name or handle, if you know it; leave out if not
-  "titles": ["Fix flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 conversation titles, paraphrased; leave out if they're all "New chat"
+  "titles": ["Fix flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 conversation titles, word for word unless private (section P); leave out if they're all "New chat"
   "first": {"text": "fix the build pls"},          # the year's first prompt, at most 8 words, paraphrased if it's private
   "three_am": [{"time": "02:14", "text": "Why is prod down"}],  # up to 4 prompts sent 01:00-04:59, their real local time, short
   "hits_shortest": "y",                            # the shortest prompt (one or two words are fine as they are)
@@ -247,11 +250,10 @@ Chat edition notes:
 - Skip the coding-only fields: `skill_card`, `groundhog`, `esc_after`, `priciest`, `voice_sample`, `projects`.
 - Use the real numbers from the stats you computed; never invent a count.
 - `words`: count them yourself in their prompts. Only everyday habit words ("actually", "quick", "again", "why"),
-  never a name, a company, a place or anything from the sensitive list below. The link carries no words of its own.
+  never a name, a company or anything private under section P. The link carries no words of its own.
 - Every text is short, and paraphrased when it's private.
-- **Sensitive topics never appear, not even paraphrased or as a joke:** real names of people; banks or other
-  financial institutions; tax; property, addresses and unit numbers; health; legal matters; salaries or money
-  amounts tied to a person; client or company names. Leave a field out rather than risk it.
+- **What may be shown** (section P) decides every text: private details never appear, not even paraphrased or as a
+  joke. Leave a field out rather than risk it.
 
 ## 4. Make the link
 
@@ -278,6 +280,28 @@ Reply with a short message:
 4. One line: they can save each card as an image and share it, and switch styles on the page if they change their mind.
 
 Don't paste stats, tables or the digest into the chat.
+
+## P. What may be shown (every edition)
+
+This rule covers every text that reaches a card: titles, prompt snippets, phrases, session names, anything you
+write from summaries or conversations. It is the same rule for the Claude Code and Codex skill (SKILL.md). It does not
+touch computed stats: hours, counts and the receipt stay as they are.
+
+**Fine word for word:**
+- general places: cities, countries, "the gym";
+- tool, skill, app, plugin, MCP server and model names: "legalize-kr", "Figma plugin", "/swap skill", "Opus";
+- money in general: "budget spreadsheet", "saving for a trip".
+
+**Private: reword it to a generic version, or leave it out:**
+- people's names (the person's own `handle` is the one exception);
+- companies, clients and employers (and, in Claude Code and Codex, project names: they get aliases);
+- exact addresses;
+- exact money amounts: "$16,326", "₩3.4M";
+- health, legal and relationship details;
+- account IDs, emails, keys and URLs with IDs.
+
+Private details never appear, not even paraphrased or as a joke. "Lunch with Jennifer at Acme" becomes "Lunch plans";
+"Fix the Figma plugin" stays as it is.
 
 ## Q. Quick edition (no export yet)
 
@@ -312,8 +336,10 @@ llm = {
 Rules for the quick edition:
 
 - **No numbers anywhere:** no hours, counts, money, percentages, times or dates. Any text with a digit in it is dropped.
-- The same tone, privacy rules and sensitive-topics list as step 3.
+- The same tone as step 3, and section P (What may be shown).
 - If you know too little about them, say so in one line and suggest waiting for the export instead.
+- In Claude.ai without the `recent_chats` tool, add one line: "On a paid plan, turn on Settings → Your Claude → Search
+  and reference chats and start a new chat, and I can count your real chats (section L)."
 
 Make the link in the same code cell as `llm` (define `llm` first; `<style>` is the name from step 1, `glow` for Glow;
 the year is this year, or last year until 15 January):
@@ -339,3 +365,159 @@ Reply as in step 5, with two changes: line 2 becomes "Your Wrapped lives only in
 and say it's the quick edition, and that they can send the same prompt with their export
 zip later for the full stats (ChatGPT: https://chatgpt.com/settings/data-controls → Export data; Claude.ai:
 https://claude.ai/new#settings/data-privacy-controls → Export data). There is no `my-agents-wrapped.json` to offer.
+
+## L. Chat-list edition (Claude.ai, no export)
+
+Real chat counts without an export, from the person's own Claude.ai chat list. Use it when **all** of these hold:
+you're in Claude.ai, no zip is attached, code runs (step 0), and you have the past-chats tool `recent_chats` (it can
+show as `mcp__claude_ai__recent_chats`). Otherwise do the quick edition (section Q), adding one line: "On a paid plan,
+turn on Settings → Your Claude → **Search and reference chats** and start a new chat, and I can count your real chats."
+
+**L1. Offer it** in one short message:
+
+> I can make your Wrapped now from your Claude.ai chat list. I read your chat titles, when each chat was last active
+> and Claude's own summaries of them, never quote the summaries, and the numbers are real. Or wait for the export for
+> the full stats. Go?
+
+If yes, ask the two questions from step 1: the style, and the city or time zone (the hour and 3am cards need it).
+
+**L2. Page through the list.**
+
+- First call: `recent_chats(n=20)`. If the Wrapped year is last year, add `before="<this year>-01-01T00:00:00Z"`.
+- Every next call: `recent_chats(n=20, before="<the oldest updated_at you have so far>")`, copied exactly. It leaves that
+  chat out, and times go to microseconds, so pages neither overlap nor skip. Don't subtract a second.
+- Stop when a chat is older than 1 January of the year, when the tool says "No recent conversations found.", or after
+  **10 calls** (about 200 chats, about 90k tokens), whichever comes first. Never more than 10.
+- Skip this chat: if the newest entry is the conversation you're in now (updated moments ago), leave that one entry
+  out. If it isn't on the list, skip nothing.
+- Each entry is `<chat url='https://claude.ai/chat/<uuid>' updated_at='…'>Title: …` plus `Summary: …` (written by
+  Claude) or, for older chats, `Content: …` (the person's raw turns). Some have an empty title and summary. There is no
+  created time and no project field, and chats inside Projects aren't on the list.
+
+**L3. Record as you go**, after each page or every two, with this cell. Write **every** entry of the page (except this chat), newest
+first, including empty titles and any chat older than 1 January (that's how the code knows the list is complete). Per
+entry: the uuid from the url, `updated_at` exactly as given, the title as given (`""` if empty), and a genre tag: one
+or two words you pick from the title and summary (Coding, Writing, Research, Trip planning…), the same tags each time,
+`""` if you can't tell. The tags are shown on the genres card, so keep them generic and within section P (no client,
+person or health tag). Never put a summary, or anything copied from one, in the file.
+
+```python
+import json, os
+rows = [  # this page, newest first: [uuid, updated_at, title, genre tag]
+    ["5f0c2d1e-…", "2026-11-28T14:11:11.904752+00:00", "Fix the flaky login test", "Coding"],
+]
+with open(os.path.expanduser("~/aw-chatlist.jsonl"), "a", encoding="utf-8") as fh:
+    for r in rows: fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+print(len(rows), "rows added")
+```
+
+**L4. Count in code.** Run this block exactly; change only the first line. Never count in your head. Every number is
+by **last-active time** (the list has no start times). It prints the counts, what they cover, the late-night chats
+with their real times and the genre shares from your tags. If `unique` is less than `rows` or `out of order` isn't 0,
+a page went in twice or out of order: fix the file, never guess. Fewer than 5 chats: use section Q instead.
+
+```python
+ROWS, YEAR, TZ, END, LOOK = "~/aw-chatlist.jsonl", None, "", False, "glow"  # <- rows file, year (None: this year), IANA time zone ("" if unknown), True if recent_chats said "No recent conversations found.", style
+# Agents Wrapped chat-list edition (same as scripts/collect/chat.py list_stats). Do not edit below this line.
+import base64, datetime, json, os, re, time, zlib
+YEAR = YEAR or (lambda d: d.year - (d.month == 1 and d.day <= 15))(datetime.date.today()); TZ = (TZ or "").strip()
+try:
+    import zoneinfo; TZ and TZ.upper() not in ("UTC", "GMT") and zoneinfo.ZoneInfo(TZ)
+except ImportError: pass
+except Exception: print("*** WARNING: unknown time zone %r. Using UTC; the cards will say (UTC). Use an IANA name like Europe/Paris. ***" % TZ); TZ = ""
+os.environ["TZ"] = TZ or "UTC"; time.tzset(); lt = time.localtime
+def ts_of(v):
+    try: return datetime.datetime.fromisoformat(str(v).strip().replace("Z", "+00:00")).timestamp()
+    except ValueError: return None
+def shares(c):
+    t = float(sum(c)); raw = [100.0 * x / t if t else 0 for x in c]; out = [int(r) for r in raw]
+    for i in sorted(range(len(c)), key=lambda i: raw[i] - out[i], reverse=True)[:(100 - sum(out)) if t else 0]: out[i] += 1
+    return out
+n_rows, seen, U, order = 0, set(), [], 0
+for ln in open(os.path.expanduser(ROWS), encoding="utf-8"):
+    if not ln.strip(): continue
+    r = json.loads(ln); n_rows += 1
+    r = [str(r.get("uuid") or r.get("url") or "").rsplit("/", 1)[-1], r.get("updated_at"), r.get("title") or "", r.get("genre") or ""] if isinstance(r, dict) else (list(r) + ["", "", "", ""])[:4]
+    t = ts_of(r[1])
+    if t is None or str(r[0]) in seen: continue
+    order += bool(U and t > U[-1][1]); seen.add(str(r[0])); U.append((str(r[0]), t, str(r[2] or ""), str(r[3] or "").strip()))
+start, stop = time.mktime((YEAR, 1, 1, 0, 0, 0, 0, 0, -1)), time.mktime((YEAR + 1, 1, 1, 0, 0, 0, 0, 0, -1))
+complete = bool(END) or any(t < start for _, t, _, _ in U); IN = sorted((x for x in U if start <= x[1] < stop), key=lambda x: x[1]); T = [x[1] for x in IN]; S = {"year": YEAR}
+if T:
+    f = datetime.date.fromtimestamp(T[0]); e = max(min(datetime.date.today(), datetime.date(YEAR, 12, 31)), datetime.date.fromtimestamp(T[-1]))
+    S["range"] = {"from": f.isoformat(), "to": e.isoformat(), "days": (e - f).days + 1}
+    if not TZ: S["range"]["tz"] = "UTC"  # the cards say (UTC) instead of local time
+    if not complete: S["range"]["since"] = f.isoformat()  # the call budget ran out: the cards say what they cover
+    month, hourly, dow, days, nb = [0] * 12, [0] * 24, [0] * 7, {}, [0] * 4
+    for t in T:
+        x = lt(t); month[x.tm_mon - 1] += 1; hourly[x.tm_hour] += 1; dow[x.tm_wday] += 1; d = time.strftime("%Y-%m-%d", x); days[d] = days.get(d, 0) + 1
+        if 1 <= x.tm_hour <= 4: nb[x.tm_hour - 1] += 1
+    S["totals"] = {"chats": len(T), "chats_by_month": month}; b = dict(zip(["6-12", "12-18", "18-24", "0-6"], shares([sum(hourly[6:12]), sum(hourly[12:18]), sum(hourly[18:24]), sum(hourly[0:6])])))
+    S["clock"] = {"buckets": b, "hourly": hourly, "peak": {"dow": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][dow.index(max(dow))], "hour": hourly.index(max(hourly))}}
+    ds = sorted(datetime.date.fromisoformat(d) for d in days); best = run = 1; bend = ds[0]; brk = 0
+    for a, c in zip(ds, ds[1:]):
+        run = run + 1 if (c - a).days == 1 else 1; brk = brk if (c - a).days == 1 else max(brk, (c - a).days - 1)
+        if run > best: best, bend = run, c
+    S["heat"] = {"days": dict(sorted(days.items())), "streak": best, "streak_end": bend.isoformat(), "longest_break": brk}
+    S["night"] = {"count": sum(nb), "by_hour": nb}
+    S["place"] = {"kind": {"0-6": "kitchen-night", "6-12": "office-morning", "12-18": "desk-day", "18-24": "couch-evening"}[max(["6-12", "12-18", "18-24", "0-6"], key=lambda k: b[k])]}
+tags = [x[3] for x in IN if x[3] and not re.search(r"\d", x[3])]; cnt = {}
+for g in tags: cnt[g] = cnt.get(g, 0) + 1
+names = sorted(cnt, key=lambda k: (-cnt[k], tags.index(k))); GENRES = [{"name": k, "share": v} for k, v in zip(names, shares([cnt[k] for k in names]))][:5]
+since = S.get("range", {}).get("since"); COVER = "Your last %d chat%s, since %d %s" % (len(T), "" if len(T) == 1 else "s", int(since[8:]), "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[int(since[5:7]) - 1]) if since else None
+print("rows:", n_rows, "unique:", len(U), "out of order:", order, "| %d: %d chats by last activity, time zone %s" % (YEAR, len(T), time.strftime("%z")))
+print("covers:", COVER or "the whole year (complete)")
+if T:
+    print("per month:", S["totals"]["chats_by_month"], "| busiest:", S["clock"]["peak"], "| days:", len(days), "| streak at least", best, "| longest break up to", brk, "days")
+    print("late-night chats (01:00-04:59), latest 8, for three_am:")
+    for x in [x for x in IN if 1 <= lt(x[1]).tm_hour <= 4][-8:]: print("  ", time.strftime("%H:%M", lt(x[1])), x[2] or "(no title)")
+print("genres from your tags (shares of %d tagged chats):" % len(tags), GENRES)
+if len(T) < 5: print("*** Fewer than 5 chats this year: use the quick edition (section Q) instead. ***")
+def list_link(S, llm, look="glow"):
+    nod = lambda v: (None if re.search(r"\d", v) else v) if isinstance(v, str) else [y for y in (nod(x) for x in v) if y not in (None, {}, [])] if isinstance(v, list) else {k: y for k, y in ((k, nod(x)) for k, x in v.items() if k not in ("share", "time", "n")) if y not in (None, {}, [])} if isinstance(v, dict) else None
+    l = {k: nod(llm[k]) for k in ("handle", "genre_surprise", "type_name", "type_code", "diary", "eras", "titles", "book", "roast", "toast", "place_why") if k in llm}
+    l["genres"] = [dict({"name": g["name"]}, **({"share": g["share"]} if isinstance(g.get("share"), (int, float)) and not isinstance(g.get("share"), bool) and 0 <= g["share"] <= 100 else {}))
+                   for g in llm.get("genres") or [] if isinstance(g, dict) and isinstance(g.get("name"), str) and g["name"].strip() and not re.search(r"\d", g["name"])]
+    l["three_am"] = [dict({"text": i["text"]}, **({"time": i["time"]} if isinstance(i.get("time"), str) and re.match(r"^(?:[01]?\d|2[0-3]):[0-5]\d$", i["time"]) else {}))
+                     for i in ({"text": i} if isinstance(i, str) else i for i in llm.get("three_am") or []) if isinstance(i, dict) and isinstance(i.get("text"), str) and i["text"].strip() and not re.search(r"\d", i["text"])]
+    s = json.loads(json.dumps(S)); h = s.get("heat")
+    if h and h.get("days"):
+        d0 = datetime.date.fromisoformat(min(h["days"])); d1 = datetime.date.fromisoformat(max(h["days"]))
+        h["d"] = [d0.isoformat(), [h["days"].get((d0 + datetime.timedelta(i)).isoformat(), 0) for i in range((d1 - d0).days + 1)]]; del h["days"]
+    payload = {"v": 1, "q": 2, "s": s, "l": {k: v for k, v in l.items() if v not in (None, {}, [], "")}}
+    out = next((d for d in ("/mnt/user-data/outputs", "/mnt/data") if os.path.isdir(d)), ".") + "/my-agents-wrapped.json"
+    with open(out, "w") as fh: json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+    c = zlib.compressobj(9, zlib.DEFLATED, -15); raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+    q = "?look=" + look if look in ("poster", "term", "edit", "b-claude", "b-chatgpt", "b-codex", "b-gemini", "b-grok", "recap") else ""
+    return "https://agents-wrapped.vercel.app/" + q + "#v1." + base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode().rstrip("=")
+if isinstance(globals().get("llm"), dict):
+    llm.setdefault("genres", GENRES); print("LINK:", list_link(S, llm, LOOK))
+```
+
+**L5. Write `llm`** from the list and the summaries. Only these fields; anything else is ignored:
+
+- `titles`: 4–8 real chat titles from the list, **word for word** when they pass section P (What may be shown). A title
+  with a private detail gets a light, generic rewording ("Lunch with Jennifer" → "Lunch plans") or stays out. Tool,
+  app and model names and general places are fine as they are.
+- `three_am`: up to 4 `{"time": "02:14", "text": "<title>"}` from the late-night list the block printed: the time as
+  printed, the title under the same rule.
+- `genres`: leave it out; the block fills it from your tags (shares of the chats seen this year).
+- `genre_surprise`, `type_name`, `type_code` (as in Q: a guess), `eras` (months by last activity), `diary`, `book`,
+  `roast`, `toast`, `place_why`: written from the titles and summaries, same tone as step 3 and the same rule
+  (section P). Never quote a summary or a `Content:` excerpt, and never carry over its details: no names, exact
+  amounts, health, legal or relationship details, no employer or client.
+- **No digits in any text:** the link drops any text with a digit in it (a title too; reword it without the number or
+  pick another). Write numbers in words if you need one ("forty chats"); the real counts are on the counted cards.
+- No fields for tokens, Esc, models, hours or prompts: the chat list doesn't have them.
+
+**L6. Make the link:** put `llm = {...}` at the top of the L4 block, in the same cell, and run it again. It prints
+`LINK: …` and writes `my-agents-wrapped.json`. Copy the link exactly as printed.
+
+**L7. Reply** as in step 5, with these changes:
+
+- Line 2: "Your Wrapped lives only in this link. There's no server, so nothing was sent to us."
+- One line: "Counted from your Claude.ai chat list, by when each chat was last active (chats in Projects not
+  included). Your export adds hours, prompts and more." If the block printed a partial `covers:`, say what the cards
+  cover ("your last 200 chats, since 3 Jun"); the cards say it too.
+- One line: "Some cards show your real chat titles, so look before you share."
+- They can delete `aw-chatlist.jsonl`; it holds only titles, times and your genre tags.

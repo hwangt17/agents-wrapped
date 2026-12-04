@@ -65,10 +65,10 @@ Privacy overrides. Cards print project names, prompts and titles only through yo
   - `caught`: `[{text, n}]`, how they called out made-up answers (`caught.top`)
   - `priciest`: the most expensive prompt, paraphrased (`receipt.priciest.text`)
   - `voice_sample` (`voice.sample`) and `lang_sample` (`lang.sample_secondary`)
-  - `words` `[{w, n}]`: always write it. Copy `stats.json` `words`, minus any name, company, place, project or anything on the sensitive list below; keep each `n`. Without it the words card shows only a few fixed habit words.
+  - `words` `[{w, n}]`: always write it. Copy `stats.json` `words`, minus any name, company, project or anything private under "What may be shown" below; keep each `n`. Without it the words card shows only a few fixed habit words.
   - `phrases` `[{text, n}]`: only if a phrase in `stats.json` is a name
   - Keep each `n` from `stats.json`.
-- Without an override, the card shows the raw snippet only if it passes a strict filter, and otherwise hides it.
+- Without an override, the card shows the raw snippet only if it passes a strict filter, and otherwise hides it. The filter lets tool, app, model, skill and MCP names through and hides exact money amounts. Skill and MCP server names are shown as they are.
 
 Headlines (`heads`, at most 6 words each): `heads.rage` and `heads.lazy`.
 
@@ -84,11 +84,11 @@ Say what the numbers really are:
 - Skill counts are all-time when `skills.all_time` is true.
 - Write dates day first ("29 Jan"), as the cards do, in the diary too.
 
-Privacy:
-- Quote at most 60 characters.
-- Never write secrets, names of other people, company or client names, project names, emails or paths anywhere in `llm.json` (aliases only).
-- Sensitive topics never appear in `llm.json`, not even paraphrased or as a joke: real names of people; banks or other financial institutions; tax; property, addresses and unit numbers; health; legal matters; salaries or money amounts tied to a person; client or company names. Pick a different prompt for that card, or leave the field out.
-- If a snippet looks private, paraphrase it.
+Privacy: follow **What may be shown**, section P of `$SKILL_DIR/chat/CHAT.md` (the same rule for every edition). In short:
+- Fine word for word: general places (cities, countries, "the gym"); tool, skill, app, plugin, MCP server and model names ("legalize-kr", "Figma plugin", "/swap skill"); money in general ("budget spreadsheet").
+- Private, so reword it generically or leave it out: people's names (their own `handle` aside); companies, clients and employers; project names (aliases only); exact addresses; exact money amounts ("$16,326", "₩3.4M"); health, legal and relationship details; account IDs, emails, keys, URLs with IDs; secrets and paths. Never even paraphrased or as a joke: pick a different prompt for that card, or leave the field out.
+- It covers text only (titles, snippets, phrases, session names). Computed stats such as hours, counts and the receipt stay as they are.
+- Quote at most 60 characters. If a snippet looks private, paraphrase it.
 - Write in the language the user writes to you in.
 
 ## 4. Build it
