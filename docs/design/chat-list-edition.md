@@ -40,10 +40,10 @@ What these reports mean for the design:
 - Searching past chats is on paid plans only: Pro, Max, Ultra, Team and Enterprise, on web, desktop and mobile.
 - It is on by default once rolled out. The toggle is Settings → Your Claude → "Search and reference chats" (Settings → Memory in the older layout).
 - It is not available on the Free plan, even though memory itself is on by default for Free.
-- Team and Enterprise: owners control memory. It is off for organisations created before 31 Oct 2026, and it can't be used with customer-managed encryption keys.
+- Team and Enterprise: owners control memory. Memory starts on for organisations created on or after 31 Oct 2026 and off for older ones. Chat search can't be used with customer-managed encryption keys.
+- Claude doesn't search past chats *from* a chat that was started with memory turned off. The user has to start the chat with memory on (see Failure modes).
 - What it can't see:
   - Incognito chats are never searched.
-  - Chats from a chat started with memory off aren't searched.
   - Personal Finance chats aren't searched.
   - Outside a project it sees only chats outside projects. Inside a project it sees only that project's chats.
 
@@ -64,8 +64,9 @@ What these reports mean for the design:
 - "Reference chat history" lets ChatGPT "use relevant information from past conversations to personalize future responses". Controls are in Settings → Personalization → Memory and "can vary by plan, region, platform, and workspace settings" [8].
 - "Sources" under a reply can point to a past chat that shaped it [8]. That's provenance for one answer, not a list.
 - The sidebar search finds chats by keyword in the title and content [9]. It belongs to the app's UI, not to the model, and the model can't read it.
-- No first-party ChatGPT connector or app was found that exposes your own chat history.
-- The only official way to get the history out is the data export (Settings → Data controls → Export data).
+- Projects have their own memory. The "project-only" option limits context to chats in the same project, so it narrows what the model can see rather than giving it a list [10][11].
+- Apps and connectors receive "relevant conversation content" for a request. No help article says an app can read the user's chat history, and a developer reports finding no such access in the Apps SDK [12][13]. None found.
+- Apart from the data export (Settings → Data controls → Export data), no official way was found to get the history out.
 
 What ChatGPT can do without an export is what it does today: the quick edition from memory and chat-history context, with no numbers. Asking it to estimate counts would produce invented numbers, which the project never shows. **ChatGPT stays on quick or full.**
 
@@ -193,6 +194,7 @@ Chat titles are the user's own text, and Claude.ai titles often name people, cli
 | Case | Detect | Do |
 |---|---|---|
 | Free plan, or search toggled off | no past-chat tool in the tool list, or the call errors | Quick edition, plus one line: "On a paid plan, turning on Settings → Your Claude → Search and reference chats lets me count your chats." |
+| The current chat was started with memory off | no past-chat tool, or the tool refuses | Ask them to turn memory on and start a new chat, else run quick. |
 | Code execution off | the sandbox call fails | As step 0 today: say how to turn it on. Never count in the model's head. |
 | Too few chats (under 20 in the year, or under 3 months with any) | `totals.chats` in code | Fill `titles`, `3am` and `genres` only, and say the counts are too thin to chart. If there are under 5 chats, use the plain quick edition. |
 | The budget runs out | the call count | Ask to continue, else set `range.since` and show the "since" note. |
@@ -219,4 +221,8 @@ Chat titles are the user's own text, and Claude.ai titles often name people, cli
 6. Claude Platform docs, Compliance API, "List chats" (the meaning of `updated_at`; `created_at`, `name`, `model` fields). https://platform.claude.com/docs/en/api/compliance/apps/chats/list
 7. Anthropic Help Center, "Use skills in Claude". https://support.claude.com/en/articles/12512180-use-skills-in-claude
 8. OpenAI Help Center, "Memory in ChatGPT" (Reference chat history, Sources). Fetched 4 Dec 2026, page marked "Updated: 2 days ago". https://help.openai.com/en/articles/8590148-memory-faq
-9. OpenAI Help Center, "How do I search my chat history in ChatGPT?". https://help.openai.com/en/articles/10056348-how-do-i-search-my-chat-history-in-chatgpt
+9. OpenAI Help Center, "How do I search my chat history in ChatGPT?" (search result only, not fetched). https://help.openai.com/en/articles/10056348-how-do-i-search-my-chat-history-in-chatgpt
+10. OpenAI Academy, "Projects" (project-only memory; search result only). https://openai.com/academy/projects
+11. TechRadar, "ChatGPT Project-only memory is live" (search result only). https://www.techradar.com/ai-platforms-assistants/chatgpt/chatgpt-project-only-memory-is-live-and-it-might-change-how-you-work-with-ai
+12. OpenAI Help Center, "Connectors in ChatGPT" / app data sharing (search result only). https://help.openai.com/en/articles/11487775-connectors-in-chatgpt
+13. OpenAI developer forum, "Retrieving conversation history" (third-party; search result only). https://community.openai.com/t/retrieving-conversation-history/1364494
