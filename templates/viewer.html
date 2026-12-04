@@ -313,7 +313,7 @@ $('sreplay').onclick=function(e){e.stopPropagation();replay();};
 if(O.makeUrl){$('smake').href=O.makeUrl;$('smake').hidden=false;}else $('smake').remove();
 document.querySelector('.tap.l').onclick=function(){step(-1)};document.querySelector('.tap.r').onclick=function(){step(1)};
 $('spause').onclick=function(){if(ST.gated||ST.ended)return;paused=!paused;this.innerHTML=paused?'ICON_PLAY':'ICON_PAUSE';this.setAttribute('aria-label',paused?'Play':'Pause');if(O.onPause)O.onPause(paused);if(paused){stop()}else{var w=parseFloat($('prog').children[ST.pos].firstChild.style.width)||0;t0=performance.now()-w/100*holdMs(CARDS[cur]);tick();}};
-document.addEventListener('keydown',function(e){if(!$('v-story')||$('v-story').hidden)return;if((e.key===' '||e.key==='Enter')&&e.target&&e.target.closest&&e.target.closest('button,a,input'))return;
+document.addEventListener('keydown',function(e){if(!$('v-story')||$('v-story').hidden)return;if((e.key===' '||e.key==='Enter')&&e.target&&e.target.closest&&e.target.closest('button:not(.tap),a,input'))return;
  if(ST.gated){if(e.key===' '){e.preventDefault();begin(O.sound!==false);}return;}
  if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key===' '){e.preventDefault();$('spause').click();}});
 // ---- grid
