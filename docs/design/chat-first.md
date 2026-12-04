@@ -70,7 +70,8 @@ The model writes `songs` in the llm fields; the link carries it as `l.songs` in 
 - In the chat, the roast card names up to two of them in its note ("Your soundtrack: Mr. Blue Sky by Electric Light
   Orchestra"). Quick and chat-list cards drop a song with a digit in it, like every other text there.
 
-Today's site (`web/app.js` `valid()`) accepts a link with `l.songs` and ignores it until the page reads it.
+The page reads it in `web/app.js` (`songsOf`, through `AWSound.cleanSongs`, the same rule with a looser 120-character cap)
+and looks the songs up in `web/sound.js` (`resolve`). Only the title and artist go to Apple.
 
 ## Only a real run can tell
 
