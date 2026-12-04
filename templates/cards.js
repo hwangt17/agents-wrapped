@@ -301,18 +301,40 @@ function timeline(pts, o) {
 function cols(rows, unit) {
   return '<div class="colbars">' + rows.map(function (a) { return '<div><b>' + a[1] + (unit || '') + '</b><i style="--h:' + a[2] + '%"></i><span>' + a[0] + '</span></div>'; }).join('') + '</div>';
 }
-function heat(days, year) {
+function heatRef(days) {
   var vals = Object.keys(days || {}).map(function (k) { return own(days, k); }).filter(num).sort(function (a, b) { return a - b; });
-  var ref = vals.length ? vals[Math.floor((vals.length - 1) * .9)] || vals[vals.length - 1] : 1, h = '';
+  return vals.length ? vals[Math.floor((vals.length - 1) * .9)] || vals[vals.length - 1] : 1;
+}
+function heatV(n, ref) { return Math.round((num(n) && n > 0 ? Math.max(.18, Math.min(1, n / (ref || 1))) : 0) * 100); }
+/* months: [first, last] month index to draw (the chat list crops to the months it covers); default all twelve */
+function heat(days, year, months) {
+  var ref = heatRef(days), h = '', m0 = months ? months[0] : 0, m1 = months ? months[1] : 11;
   MON.forEach(function (m, r) {
+    if (r < m0 || r > m1) return;
     h += '<u>' + m + '</u>';
     for (var d = 0; d < 31; d++) {
       var key = year + '-' + ('0' + (r + 1)).slice(-2) + '-' + ('0' + (d + 1)).slice(-2), n = own(days, key);
-      var v = num(n) && n > 0 ? Math.max(.18, Math.min(1, n / (ref || 1))) : 0;
-      h += '<i style="--v:' + Math.round(v * 100) + '%"></i>';
+      h += '<i style="--v:' + heatV(n, ref) + '%"></i>';
     }
   });
-  return '<div class="heat">' + h + '</div>';
+  return '<div class="heat"' + (m1 - m0 < 11 ? ' style="grid-auto-rows:minmax(0,6cqw);align-content:center"' : '') + '>' + h + '</div>';
+}
+/* a short window (up to 16 weeks), as whole weeks Monday to Sunday: a row a week, a month label where a month starts,
+   and the days outside the window [a, z] (as [y, m, d]) drawn blank */
+function heatWeeks(days, a, z) {
+  var ref = heatRef(days), t0 = Date.UTC(a[0], a[1] - 1, a[2]), t1 = Date.UTC(z[0], z[1] - 1, z[2]);
+  var start = t0 - ((new Date(t0).getUTCDay() + 6) % 7) * 864e5, end = t1 + (6 - (new Date(t1).getUTCDay() + 6) % 7) * 864e5;
+  var h = '<u></u>' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (d) { return '<u class="d">' + d + '</u>'; }).join('');
+  for (var w = start; w <= end; w += 7 * 864e5) {
+    var lab = '';
+    for (var i = 0; i < 7; i++) { var dd = new Date(w + i * 864e5); if (w + i * 864e5 >= t0 && (dd.getUTCDate() === 1 || w + i * 864e5 === t0)) { lab = MSHORT[dd.getUTCMonth()]; break; } }
+    h += '<u>' + lab + '</u>';
+    for (var j = 0; j < 7; j++) {
+      var t = w + j * 864e5;
+      h += t < t0 || t > t1 ? '<i class="o"></i>' : '<i style="--v:' + heatV(own(days, new Date(t).toISOString().slice(0, 10)), ref) + '%"></i>';
+    }
+  }
+  return '<div class="heat wk">' + h + '</div>';
 }
 
 /* a meme: an imgflip template with our own captions (labels: [text, x%, y%, size%, 'bub'?, widthCap?]) */
@@ -513,14 +535,24 @@ F.heat = function (S, L, X) {
   /* chat list: a chat shows only on its last-active day, so the streak is a lower bound and the break an upper bound */
   var hh = num(h.streak) && h.streak > 1 ? (X.list ? 'At least ' + fmt(h.streak) + ' days in a row.' : fmt(h.streak) + '-day streak.') : X.list ? 'Your chats, one square a day.' : 'Your year, one square a day.';
   var e = ymd(h.streak_end), to = ymd(get(S, 'range.to'));
-  if (num(h.streak) && e && !(to && e[0] === to[0] && e[1] === to[1] && e[2] === to[2])) {
-    var nd = new Date(Date.UTC(e[0], e[1] - 1, e[2] + 1)); hh += ' Then ' + MLONG[nd.getUTCMonth()] + ' happened.';
+  if (num(h.streak) && h.streak > 1 && e && !(to && e[0] === to[0] && e[1] === to[1] && e[2] === to[2])) {
+    /* "Then <month> happened" only when the streak ran to the end of a month and the next month is in the range;
+       else the chat list says when it ended */
+    var nd = new Date(Date.UTC(e[0], e[1] - 1, e[2] + 1)), nt = Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth(), 1);
+    if (nd.getUTCMonth() !== e[1] - 1 && (!to || nt <= Date.UTC(to[0], to[1] - 1, to[2]))) hh += ' Then ' + MLONG[nd.getUTCMonth()] + ' happened.';
+    else if (X.list) hh = hh.replace(/\.$/, ', up to ' + esc(dShort(h.streak_end)) + '.');
+  }
+  /* the chat list draws only the window it covers: whole weeks when it's short (up to 16 weeks), else whole months */
+  var grid = null, a = ymd(get(S, 'range.since') || get(S, 'range.from')) || ymd(Object.keys(h.days).sort()[0]), z = to || ymd(Object.keys(h.days).sort().pop());
+  if (X.list && a && z && a[0] === z[0]) {
+    var span = Math.round((Date.UTC(z[0], z[1] - 1, z[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 864e5) + 1;
+    if (span > 0) grid = span <= 112 ? heatWeeks(h.days, a, z) : heat(h.days, X.year, [a[1] - 1, z[1] - 1]);
   }
   var bits = [];
   if (num(h.longest_break)) bits.push('Longest break: ' + (X.list ? 'up to ' : '') + fmt(h.longest_break) + ' day' + (h.longest_break === 1 ? '' : 's') + '.');
   var ls = h.longest_session;
   if (ls && num(ls.minutes)) bits.push('Longest session: ' + Math.floor(ls.minutes / 60) + 'h ' + (ls.minutes % 60) + 'm' + (ls.date ? ' on ' + esc(dShort(ls.date)) : '') + '.');
-  return '<p class="k">' + (X.list ? 'Days you were in a chat' : 'Every day you prompted') + '</p><p class="h s">' + hh + '</p>' + heat(h.days, X.year) + (bits.length ? '<p class="sub">' + bits.join(' ') + '</p>' : '') + X.foot;
+  return '<p class="k">' + (X.list ? 'Days you were in a chat' : 'Every day you prompted') + '</p><p class="h s">' + hh + '</p>' + (grid || heat(h.days, X.year)) + (bits.length ? '<p class="sub">' + bits.join(' ') + '</p>' : '') + X.foot;
 };
 
 F['3am'] = function (S, L, X) {
@@ -535,6 +567,7 @@ F['3am'] = function (S, L, X) {
   items = items.slice(0, 4); if (!items.length) return null;
   var c3 = items.filter(function (i) { return /^0?3:/.test(i.time || ''); })[0] || items[0];
   var n = get(S, 'night.count');
+  if (X.list && num(n) && n < 3) return null; /* one or two late chats aren't a card (the summary still counts them) */
   var fb = num(n) && n > 0 ? 'Nobody makes good decisions at 3am. You made ' + fmt(n) + '.' : 'Nobody makes good decisions at 3am.';
   if (X.list) fb = num(n) && n > 0 ? 'Nobody makes good decisions at 3am. You were in ' + times(n, 'chat') + ' that late.' : 'Nobody makes good decisions at 3am.';
   return '<p class="k">' + (X.list ? 'Your chats between 1 and 5am' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') : 'Between 1 and 5am' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') + ' you asked about') + '</p><div class="cnt">' + items.map(function (i) { return '<p>' + esc(i.text) + ' <b>' + esc(hm(i.time)) + '</b></p>'; }).join('') + '</div>' +
@@ -849,7 +882,9 @@ F.caught = function (S, L, X) {
 
 F.diary = function (S, L, X) {
   var d = arr(L.diary).filter(Boolean).slice(0, 5); if (!d.length) return null;
-  return '<p class="k">From your agent’s diary</p><div class="diary">' + d.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' + X.foot;
+  /* three entries or fewer: a page sized to them, in larger type, instead of a half-blank one */
+  var short = d.length <= 3, page = '<div class="diary' + (short ? ' s' : '') + '">' + d.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>';
+  return '<p class="k">From your agent’s diary</p>' + (short ? SP + page + SP : page) + X.foot;
 };
 
 /* an era's months ("Mar–Apr", "Jan", "Jun - Sep", "November to January") -> month indexes 0-11, or null */
@@ -861,15 +896,24 @@ function eraMonths(s) {
   for (var i = a; out.length < 12; i = (i + 1) % 12) { out.push(i); if (i === z) break; }
   return out;
 }
+/* chat list: an era's months only when they all lie in the window [m0, m1]; "Late Sep" only for the month the window
+   starts in, "Dec so far" only for the month it ends in */
+function eraIn(s, m0, m1) {
+  var t = String(s || '').trim().toLowerCase(), late = /^late\s+/.test(t), sofar = /\s+so far$/.test(t);
+  var ms = eraMonths(t.replace(/^late\s+/, '').replace(/\s+so far$/, ''));
+  if (!ms || (late && ms[0] !== m0) || (sofar && ms[ms.length - 1] !== m1)) return null;
+  return ms.every(function (m) { return m >= m0 && m <= m1; }) ? ms : null;
+}
 F.eras = function (S, L, X) {
   var e = arr(L.eras).filter(function (x) { return x && x.name; }).slice(0, 6); if (e.length < 2) return null;
-  /* chat-list edition: each era's chat count from its months (only months the list reaches) */
+  /* chat-list edition: each era's chat count from its months (only when the list covers all of them) */
   var cm = X.list ? arr(get(S, 'totals.chats_by_month')) : [], since = ymd(get(S, 'range.since')), m0 = since ? since[1] - 1 : 0, cnt = 0;
+  var to = ym(get(S, 'range.to')), m1 = to == null ? 11 : to;
   var tiles = e.map(function (x) {
-    var ms = cm.length === 12 ? eraMonths(x.months) : null, n = null;
-    if (ms && ms.every(function (m) { return m >= m0 && num(cm[m]); })) { n = ms.reduce(function (t, m) { return t + cm[m]; }, 0); cnt++; }
+    var ms = cm.length === 12 ? eraIn(x.months, m0, m1) : null, n = null;
+    if (ms && ms.every(function (m) { return num(cm[m]); })) { n = ms.reduce(function (t, m) { return t + cm[m]; }, 0); cnt++; }
     var nm = String(x.name), sz = nm.length > 30 ? ' class="l"' : '';
-    return '<div><small>' + esc(x.months || '') + '</small><b' + sz + '>' + esc(nm) + '</b>' + (n != null ? '<em><span>' + fmt(n) + '</span> ' + (n === 1 ? 'chat' : 'chats') + '</em>' : '') + '</div>';
+    return '<div' + (n == null ? ' class="o"' : '') + '><small>' + esc(x.months || '') + '</small><b' + sz + '>' + esc(nm) + '</b>' + (n != null ? '<em><span>' + fmt(n) + '</span> ' + (n === 1 ? 'chat' : 'chats') + '</em>' : '') + '</div>';
   });
   return '<p class="k">' + (X.cov ? 'Your chats, in eras' : 'Your ' + esc(X.year) + ', in eras') + '</p><div class="cal era' + (cnt ? ' n' : '') + '" style="flex:1;grid-auto-rows:1fr">' + tiles.join('') + '</div>' + X.foot;
 };

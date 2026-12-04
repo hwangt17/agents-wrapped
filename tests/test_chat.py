@@ -105,6 +105,17 @@ def node_cards(payload, quick=False):
     return json.loads(r.stdout)
 
 
+def node_html(payload):
+    """Card key -> raw card HTML from templates/cards.js (for the markup the plain-text helper strips)."""
+    js = ("const A=require(process.argv[1]);const p=JSON.parse(process.argv[2]);const s=p.s;"
+          "if(s.heat&&s.heat.d){const d0=new Date(s.heat.d[0]+'T00:00:00Z'),o={};s.heat.d[1].forEach((v,i)=>{if(v)o[new Date(d0.getTime()+i*864e5).toISOString().slice(0,10)]=v});s.heat.days=o;delete s.heat.d}"
+          "const c=A.build(s,p.l||{},{quick:p.q===1,list:p.q===2,src:p.src});console.log(JSON.stringify(c.map(x=>[x.k,x.html])));")
+    r = subprocess.run([NODE, "-e", js, CARDS_JS, json.dumps(payload)], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return dict(json.loads(r.stdout))
+
+
 def list_block():
     with open(CHAT_MD, encoding="utf-8") as fh:
         md = fh.read()
@@ -587,7 +598,8 @@ class ChatListTest(unittest.TestCase):
         g = chat.LIST_FOOTNOTES["chatgpt"]
         self.assertEqual(g, "From your recent ChatGPT history (the last chats ChatGPT shows)")
         cards = dict(node_cards(gpt))
-        for k in ("hours", "clock", "heat", "3am", "genres", "place", "summary"):
+        self.assertNotIn("3am", cards)                                    # two late-night chats: no card
+        for k in ("hours", "clock", "heat", "genres", "place", "summary"):
             self.assertIn(g, cards[k], k)
             self.assertIn("Your last 8 chats, since 23 Sep", cards[k], k)
             self.assertNotIn("Claude", cards[k], k)
@@ -638,6 +650,52 @@ class ChatListTest(unittest.TestCase):
             back = chat.unpack(re.search(r"^https://\S+$", out, re.M).group(0))
             self.assertEqual(back["src"], "chatgpt")
             self.assertEqual(back["s"], chat.list_link(m, {})[0]["s"])
+
+    @unittest.skipUnless(NODE, "node needed")
+    def test_short_window_cards(self):
+        """A short chat list draws only its window: week rows for the heat grid, no month outside it, no late-night card
+        for two chats, and era counts only for months inside the window."""
+        rows = gpt_rows()   # 23 Sep to 4 Dec: 1 chat in Sep, 1 in Oct, 4 in Nov, 2 in Dec; two between 1 and 5am
+        s = chat.list_stats(rows, 2026, "Asia/Seoul", today=datetime.date(2026, 12, 4), src="chatgpt")
+        eras = [{"months": "Jan–Mar", "name": "The Old Era"}, {"months": "Late Sep", "name": "The Start Era"}, {"months": "Oct", "name": "The Oct Era"},
+                {"months": "Nov", "name": "The Nov Era"}, {"months": "Dec so far", "name": "The Now Era"}, {"name": "The Undated Era"}]
+        llm = {"titles": ["a", "b", "c"], "eras": eras, "diary": ["One.", "Two.", "Three."]}
+        html = node_html(chat.unpack(chat.list_link(s, llm, src="chatgpt")[1]))
+        heat = html["heat"]
+        self.assertIn('class="heat wk"', heat)
+        self.assertEqual(re.findall(r"<u>([A-Z][a-z]{2})</u>", heat), ["Sep", "Oct", "Nov", "Dec"])
+        self.assertEqual(len(re.findall(r"<u>[^<]*</u>", heat)), 1 + 11)    # header + 11 whole weeks (Mon 21 Sep to Sun 6 Dec)
+        self.assertEqual(heat.count('<i class="o">'), 2 + 2)                # 21-22 Sep and 5-6 Dec are outside the window
+        months = set(re.findall(r"January|February|March|April|May|June|July|August|September|October|November|December", re.sub(r"<[^>]+>", " ", heat)))
+        self.assertLessEqual(months, {"September", "October", "November", "December"})
+        self.assertNotIn("3am", html)
+        e = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html["eras"]))
+        for name, n in (("The Start Era", "1 chat"), ("The Oct Era", "1 chat"), ("The Nov Era", "4 chats"), ("The Now Era", "2 chats")):
+            self.assertIn(name + " " + n, e)
+        self.assertEqual(len(re.findall(r"\d+ chats?", e)), 4)             # Jan–Mar (outside) and the undated era: no count
+        self.assertEqual(html["eras"].count('<div class="o">'), 2)          # their tiles get the bigger name instead
+        self.assertIn('class="diary s"', html["diary"])                     # three entries: a page sized to them
+        late_oct = dict(llm, eras=[{"months": "Late Oct", "name": "A"}, {"months": "Sep so far", "name": "B"}])
+        self.assertNotRegex(node_html(chat.unpack(chat.list_link(s, late_oct, src="chatgpt")[1]))["eras"], r"\d+</span> chat")
+        # a long window keeps month rows, cropped to the months it covers; the full year keeps all twelve
+        part = node_html(chat.unpack(self.payload(partial=True)[1]))["heat"]    # 6 Mar to 4 Dec
+        self.assertNotIn("heat wk", part)
+        self.assertEqual(len(re.findall(r"<u>", part)), 10)
+        self.assertEqual(len(re.findall(r"<u>", node_html(chat.unpack(self.payload()[1]))["heat"])), 12)
+
+    @unittest.skipUnless(NODE, "node needed")
+    def test_heat_headline(self):
+        """'Then <month> happened' only when the streak ran to a month's end and that month is in the range."""
+        def head(end, to, list_=True):
+            s = {"year": 2026, "range": {"from": "2026-01-01", "to": to}, "totals": {"chats": 9},
+                 "heat": {"d": [end, [1]], "streak": 4, "streak_end": end}}
+            h = node_html({"v": 1, "q": 2 if list_ else 0, "s": s, "l": {}})["heat"]
+            return re.search(r'<p class="h s">(.*?)</p>', h).group(1)
+        self.assertEqual(head("2026-10-26", "2026-12-04"), "At least 4 days in a row, up to 26 Oct.")
+        self.assertEqual(head("2026-07-31", "2026-12-04"), "At least 4 days in a row. Then August happened.")
+        self.assertEqual(head("2026-12-04", "2026-12-04"), "At least 4 days in a row.")
+        self.assertEqual(head("2026-10-26", "2026-12-04", False), "4-day streak.")
+        self.assertEqual(head("2026-07-31", "2026-12-04", False), "4-day streak. Then August happened.")
 
     def test_type_why_and_filled_cards(self):
         """type_why keeps one line per letter (a line with a digit becomes ""), and the type, eras and book cards fill up."""

@@ -94,6 +94,7 @@
 /* eras: bigger names; the chat-list edition adds each era's chat count */
 .wc .cal.era b{font-size:6cqw;line-height:1}.wc .cal.era b.l{font-size:4.9cqw}
 .wc .cal.era.n b{font-size:5.2cqw}.wc .cal.era.n b.l{font-size:4.4cqw}
+.wc .cal.era.n .o b{font-size:7cqw}.wc .cal.era.n .o b.l{font-size:5.6cqw}
 .wc .cal.era em{font:600 3.2cqw var(--c-kfont);font-style:normal;opacity:.85}.wc .cal.era em span{font:var(--c-hw) 7.4cqw/1 var(--c-hfont);opacity:1}
 /* diary */
 .wc .diary{flex:1;background:#FFFDF4;color:#1F2A44;border-radius:2cqw;padding:5cqw 5cqw 5cqw 9cqw;font:400 5.4cqw/1.55 'Instrument Serif',serif;font-style:italic;
@@ -107,6 +108,7 @@
 .wc .tc-st{gap:2.2cqw}
 .wc .tc-st p{display:flex;justify-content:space-between;gap:3cqw;margin:0;padding-bottom:1.6cqw;border-bottom:.3cqw solid color-mix(in srgb,var(--c-fg) 14%,transparent)}
 .wc .diary{flex:1;display:flex;flex-direction:column;gap:3.2cqw}
+.wc .diary.s{flex:none;min-height:60cqw;font-size:6.2cqw;line-height:8.4cqw;padding-top:6cqw;padding-bottom:6cqw}
 .wc .sum{grid-auto-rows:minmax(0,auto);align-content:stretch;min-height:0;overflow:hidden}
 .wc .cnt.titles{justify-content:space-evenly;display:flex;flex-direction:column}
 .wc .cnt.titles{gap:0;padding-top:1cqw;padding-bottom:1cqw;margin:0}.wc .cnt.titles p{padding-top:1.2cqw;padding-bottom:1.2cqw}
@@ -200,6 +202,8 @@
 [data-look="term"] .wc .cloud span{font-size:calc(var(--s)*.72cqw)}
 .wc .heat i{border-radius:.5cqw;background:color-mix(in srgb,var(--c-acc) var(--v),var(--c-panel))}
 .wc .heat u{text-decoration:none;font:600 2.4cqw 'Geist Mono',monospace;opacity:.7;align-self:center;text-align:left}
+.wc .heat.wk{grid-template-columns:7cqw repeat(7,1fr);grid-template-rows:auto;grid-auto-rows:minmax(0,9cqw);align-content:center;gap:1cqw}
+.wc .heat.wk i{border-radius:1cqw}.wc .heat i.o{background:none}.wc .heat u.d{text-align:center}
 /* charts */
 .wc .chart{width:100%;height:auto;flex:1;display:block;margin:2cqw 0;overflow:visible}
 .wc .chart text{font:600 9px 'Geist Mono',monospace;fill:currentColor}
