@@ -913,7 +913,7 @@ F.eras = function (S, L, X) {
     var ms = cm.length === 12 ? eraIn(x.months, m0, m1) : null, n = null;
     if (ms && ms.every(function (m) { return num(cm[m]); })) { n = ms.reduce(function (t, m) { return t + cm[m]; }, 0); cnt++; }
     var nm = String(x.name), sz = nm.length > 30 ? ' class="l"' : '';
-    return '<div' + (n == null ? ' class="o"' : '') + '><small>' + esc(x.months || '') + '</small><b' + sz + '>' + esc(nm) + '</b>' + (n != null ? '<em><span>' + fmt(n) + '</span> ' + (n === 1 ? 'chat' : 'chats') + '</em>' : '') + '</div>';
+    return '<div' + (X.list && n == null ? ' class="o"' : '') + '><small>' + esc(x.months || '') + '</small><b' + sz + '>' + esc(nm) + '</b>' + (n != null ? '<em><span>' + fmt(n) + '</span> ' + (n === 1 ? 'chat' : 'chats') + '</em>' : '') + '</div>';
   });
   return '<p class="k">' + (X.cov ? 'Your chats, in eras' : 'Your ' + esc(X.year) + ', in eras') + '</p><div class="cal era' + (cnt ? ' n' : '') + '" style="flex:1;grid-auto-rows:1fr">' + tiles.join('') + '</div>' + X.foot;
 };
