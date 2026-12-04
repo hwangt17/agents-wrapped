@@ -1,6 +1,7 @@
 """Tests for the web edition's Save video (web/video.js timing, run in node) and how the page wires it up
-(templates/viewer.html, scripts/build_web.py), and the landing page's "Open <app> with the prompt" links
-(web/landing.js URL builder in node, web/landing.html wiring).
+(templates/viewer.html, scripts/build_web.py), the story (the cut it shares with Save video, the Start screen and the
+ending: templates/viewer.html awStory in node), the AI-picked songs (web/sound.js allowlist and matcher in node),
+and the landing page's "Open <app> with the prompt" links (web/landing.js URL builder in node, web/landing.html wiring).
 
 Run: python3 -m unittest discover -s tests
 """
@@ -45,7 +46,7 @@ class VideoPlanTest(unittest.TestCase):
         P, F = node_plan(self.KEYS)
         n = len(self.KEYS)
         self.assertEqual(P["fps"], 30)
-        self.assertEqual(P["frames"], (n - 1) * 105 + 135)  # 3.5 s a card, 4.5 s for the last
+        self.assertEqual(P["frames"], (n - 1) * 105 + 135)  # with no hold table: 3.5 s a card, 4.5 s for the last
         self.assertAlmostEqual(P["dur"], P["frames"] / 30)
         self.assertEqual(len(F), P["frames"])
         for i in range(n):
@@ -78,7 +79,7 @@ class VideoPlanTest(unittest.TestCase):
         for a, b in zip(runs, runs[1:]):
             self.assertLess(b["start"], a["end"], "chapters cross-fade")
             # the cross-fade sits on the picture's cross-fade into the chapter's first card
-            mid = (b["card"] * P["holdF"] - P["transF"] / 2) / P["fps"]
+            mid = (P["slots"][b["card"]]["f0"] - P["transF"] / 2) / P["fps"]
             self.assertAlmostEqual((a["end"] + b["start"]) / 2, mid)
         for r in runs:
             self.assertLessEqual(r["fadeIn"] + r["fadeOut"], r["end"] - r["start"] + 1e-9)
@@ -96,13 +97,35 @@ class VideoPlanTest(unittest.TestCase):
         self.assertEqual(P["frames"], 200)
         self.assertEqual(sum(1 for x in F if x["b"] == 1), 10)
 
+    def test_per_card_holds(self):
+        holds = [4, 8, 5, 6.5]
+        P, F = node_plan(["cover", "roast", "hours", "summary"], {"holds": holds})
+        lens = [s["f1"] - s["f0"] for s in P["slots"]]
+        self.assertEqual(lens, [120, 240, 150, 195], "each card keeps its own hold (the last at least 4.5 s)")
+        self.assertEqual(P["frames"], sum(lens))
+        for i, s in enumerate(P["slots"]):
+            shown = [f for f, x in enumerate(F) if x["a"] == i]
+            self.assertEqual((shown[0], shown[-1] + 1), (s["f0"], s["f1"]))
+            self.assertTrue(F[s["f0"]]["key"])
+            solo = sum(1 for x in F if x["a"] == i and x["b"] == -1)
+            self.assertEqual(solo, lens[i] - (15 if i < 3 else 0), "a card is alone on screen for its hold minus the cross-fade")
 
-def node_pick(keys):
-    js = "const V=require(process.argv[1]);const k=JSON.parse(process.argv[2]);console.log(JSON.stringify(V.pick(k).map(i=>k[i])));"
-    r = subprocess.run([NODE, "-e", js, VIDEO_JS, json.dumps(keys)], capture_output=True, text=True, timeout=60)
+
+def node(js, *args):
+    r = subprocess.run([NODE, "-e", js] + [a if isinstance(a, str) else json.dumps(a) for a in args], capture_output=True, text=True, timeout=60)
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
+
+
+def node_pick(keys):
+    return node("const V=require(process.argv[1]);const k=JSON.parse(process.argv[2]);console.log(JSON.stringify(V.pick(k).map(i=>k[i])));", VIDEO_JS, keys)
+
+
+def node_video_secs(keys):
+    """Save video's per-card seconds for these (already picked) keys: the hold table, fitted under a minute."""
+    return node("const V=require(process.argv[1]);const k=JSON.parse(process.argv[2]);const h=V.fit(k.map(V.hold));"
+                "const P=V.plan(k,null,{holds:h});console.log(JSON.stringify({holds:h,story:k.map(V.hold),dur:P.dur,cap:V.CAP,floor:V.FLOOR}));", VIDEO_JS, keys)
 
 
 def card_lists():
@@ -117,24 +140,30 @@ def card_lists():
 
 @unittest.skipUnless(NODE, "node not installed")
 class HighlightPickTest(unittest.TestCase):
-    """Save video makes a highlight reel under a minute: about 10-12 cards in story order."""
+    """The story cut (Story mode and Save video): up to 14 cards in story order; the video under a minute."""
 
     def check(self, keys):
         got = node_pick(keys)
-        self.assertLessEqual(len(got), 12)
+        self.assertLessEqual(len(got), 14)
         self.assertEqual(got, [k for k in keys if k in got], "story order")
         self.assertNotIn("more", got, "never the get-the-full-stats card")
         for k in ("cover", "roast", "summary"):
             if k in keys:
                 self.assertIn(k, got)
-        self.assertLess((len(got) - 1) * 3.5 + 4.5, 60)
+        v = node_video_secs(got)
+        self.assertLess(v["dur"], 60, "the video stays under a minute")
+        self.assertTrue(all(h >= v["floor"] - 1e-9 for h in v["holds"]), "no card shorter than the floor")
+        # one hold table: the video keeps the story's proportions (a dense card never gets less than a light one)
+        for (a, sa), (b, sb) in zip(zip(v["holds"], v["story"]), zip(v["holds"][1:], v["story"][1:])):
+            if sa > sb:
+                self.assertGreaterEqual(a, b - 1e-9)
         return got
 
     def test_full_edition(self):
         full, _, _ = card_lists()
         keys = [k for k in full if k != "more"]
         got = self.check(full)
-        self.assertEqual(len(got), 12)
+        self.assertEqual(len(got), 14)
         for k in ("hours", "3am", "esc", "models", "phrases", "type"):
             self.assertIn(k, got)
         self.assertEqual(got[0], "cover")
@@ -145,8 +174,19 @@ class HighlightPickTest(unittest.TestCase):
         q = self.check(quick)
         self.assertEqual(q, [k for k in quick if k != "more"], "a short edition keeps every card but the last")
         lst_got = self.check(lst)
-        self.assertGreaterEqual(len(lst_got), 10)
+        self.assertEqual(lst_got, [k for k in lst if k != "more"], "the chat-list edition fits whole (14 cards)")
         self.assertEqual(lst_got[-2:], ["roast", "summary"])
+        self.assertEqual(q[-1], "roast", "the quick edition (no summary) ends on the roast")
+
+    def test_hold_table(self):
+        h = node("const V=require(process.argv[1]);console.log(JSON.stringify(['cover','roast','summary','clock','titles','hours','zzz'].map(V.hold)));", VIDEO_JS)
+        cover, roast, summary, clock, titles, hours, other = h
+        self.assertGreater(roast, hours, "dense cards hold longer")
+        self.assertGreater(clock, hours)
+        self.assertGreater(titles, hours)
+        self.assertGreaterEqual(summary, 6)
+        self.assertLess(cover, hours)
+        self.assertEqual(other, hours, "anything not listed holds the default")
 
     def test_missing_cards_and_tiny_decks(self):
         self.assertEqual(node_pick(["cover", "more"]), ["cover"])
@@ -172,11 +212,222 @@ class WebWiringTest(unittest.TestCase):
         for h in bw.AUDIO_HOSTS:
             self.assertIn(h, csp["connect-src"], "Save video fetches the previews to decode them")
             self.assertIn(h, csp["media-src"])
+        self.assertIn("https://itunes.apple.com", csp["connect-src"].split(), "AI-picked songs are looked up with fetch")
+        self.assertEqual(csp["script-src"], "'self'", "no JSONP: scripts only from this site")
+        self.assertNotIn("https://itunes.apple.com", csp["media-src"].split())
         html, _, _ = bw.page(bw.load_build())
         self.assertLess(html.index('src="vendor/mp4-muxer.js"'), html.index('src="video.js"'))
         self.assertLess(html.index('src="video.js"'), html.index('src="app.js"'))
         for f in ("mp4-muxer.js", "mp4-muxer.LICENSE"):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, "web", "vendor", f)))
+
+
+SOUND_JS = os.path.join(ROOT, "web", "sound.js")
+CARDS_JS = os.path.join(ROOT, "templates", "cards.js")
+VIEWER = os.path.join(ROOT, "templates", "viewer.html")
+
+
+def viewer_html():
+    with open(VIEWER, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def story_js():
+    """templates/viewer.html's awStory (the story's position, no DOM), for node."""
+    h = viewer_html()
+    return h[h.index("/*aw:story*/"):h.index("/*aw:story-end*/")] + "\nmodule.exports=awStory;"
+
+
+def node_story(n, cut, opts, actions):
+    """Run actions (['next'], ['open', i], ...) on awStory(n, cut, opts); returns the state after each, with what it said."""
+    path = os.path.join(ROOT, "tests", ".story_tmp.js")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(story_js())
+    try:
+        return node("const S=require(process.argv[1])(+process.argv[2],JSON.parse(process.argv[3]),JSON.parse(process.argv[4]));"
+                    "const st=()=>({seq:S.seq.slice(),pos:S.pos,cur:S.cur,gated:S.gated,ended:S.ended});const out=[st()];"
+                    "for(const a of JSON.parse(process.argv[5])){const r=S[a[0]].apply(null,a.slice(1));out.push(Object.assign(st(),{r:typeof r==='object'?null:r}));}"
+                    "console.log(JSON.stringify(out));", path, str(n), cut, opts or {}, actions)
+    finally:
+        os.remove(path)
+
+
+def sample_keys():
+    """The card keys the web edition draws for the example data: full (every card, as the example), quick and chat-list."""
+    js = ("const A=require(process.argv[1]);const fs=require('fs');const S=JSON.parse(fs.readFileSync(process.argv[2]));"
+          "const L=JSON.parse(fs.readFileSync(process.argv[3]));const k=c=>c.map(x=>x.k);"
+          "console.log(JSON.stringify({full:k(A.build(S,L,{})),quick:k(A.build(S,L,{quick:true})),list:k(A.build(S,L,{list:true}))}));")
+    return node(js, CARDS_JS, os.path.join(ROOT, "examples", "sample-stats.json"), os.path.join(ROOT, "examples", "sample-llm.json"))
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class StoryTest(unittest.TestCase):
+    """The story: Start screen, the cut it shares with Save video, and an ending that holds (templates/viewer.html)."""
+
+    def test_story_cut_is_the_video_reel(self):
+        for edition, keys in sample_keys().items():
+            reel = node_pick(keys)
+            idx = [keys.index(k) for k in reel]
+            # step through the whole story the way the viewer does, from its first card to its end
+            out = node_story(len(keys), idx, {}, [["next"]] * (len(idx) + 2))
+            played = [out[0]["cur"]] + [o["cur"] for o in out[1:] if o["r"] == "go"]
+            self.assertEqual([keys[i] for i in played], reel, "%s: Story plays Save video's cards, in its order" % edition)
+            rest = [k for k in keys if k != "more"]
+            self.assertEqual(len(reel), min(14, len(rest)), "%s: a 12-15 card cut, or every card of a short edition" % edition)
+            end = "summary" if "summary" in keys else "roast" if "roast" in keys else [k for k in keys if k != "more"][-1]
+            self.assertEqual(reel[-1], end, "%s ends on its summary (the roast without one)" % edition)
+
+    def test_viewer_and_video_share_the_selector(self):
+        app = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+        live = open(os.path.join(ROOT, "templates", "live.js"), encoding="utf-8").read()
+        h = viewer_html()
+        self.assertIn("cut: Vid ? function (keys) { return Vid.pick(keys); } : null, hold: Vid ? Vid.hold : null", app)
+        self.assertIn("cut: cfg.cut || null, hold: cfg.hold ? function (c) { return cfg.hold(c.k); } : null", live)
+        self.assertIn("var ST=awStory(CARDS.length,O.cut?O.cut(CARDS.map(function(c){return c.k})):null", h)
+        # Save video gets every card's key and picks the same cut itself
+        self.assertIn("O.makeVideo({keys:CARDS.map(function(c){return c.k})", h)
+        vjs = open(VIDEO_JS, encoding="utf-8").read()
+        self.assertIn("pick(o.keys, o.max)", vjs)
+        self.assertIn("holds: fit(o.keys.map(hold))", vjs, "the video's holds come from the same table")
+
+    def test_start_screen_holds_the_first_card(self):
+        out = node_story(10, [0, 2, 5, 9], {"gate": True}, [["next"], ["prev"], ["start"], ["start"], ["next"]])
+        self.assertEqual(out[0], {"seq": [0, 2, 5, 9], "pos": 0, "cur": 0, "gated": True, "ended": False})
+        self.assertEqual([o["r"] for o in out[1:3]], ["held", "held"], "taps and keys do nothing until Start")
+        self.assertEqual(out[2]["cur"], 0)
+        self.assertEqual((out[3]["r"], out[3]["gated"], out[3]["cur"]), (True, False, 0), "the Start tap doesn't skip card 1")
+        self.assertEqual(out[4]["r"], False, "only the first Start counts")
+        self.assertEqual((out[5]["r"], out[5]["cur"]), ("go", 2))
+        # ?card= : holds on that card, even one outside the cut, which joins the story in its place
+        out = node_story(10, [0, 2, 5, 9], {"gate": True, "start": 6}, [["start"], ["next"], ["next"]])
+        self.assertEqual((out[0]["cur"], out[0]["seq"], out[0]["pos"], out[0]["gated"]), (6, [0, 2, 5, 6, 9], 3, True))
+        self.assertEqual([o["cur"] for o in out[1:]], [6, 9, 9])
+
+    def test_ending_holds_and_never_wraps(self):
+        out = node_story(5, [0, 1, 4], {}, [["next"], ["next"], ["next"], ["next"], ["next"], ["prev"], ["next"], ["next"], ["replay"]])
+        rs = [o["r"] for o in out[1:]]
+        self.assertEqual(rs[:5], ["go", "go", "end", "stay", "stay"], "the last card ends the story; a right tap there stays")
+        self.assertTrue(out[3]["ended"] and out[4]["ended"] and out[5]["ended"])
+        self.assertTrue(all(o["cur"] == 4 for o in out[3:6]), "no wrap to the cover")
+        self.assertEqual((rs[5], out[6]["cur"], out[6]["ended"]), ("go", 1, False), "a left tap goes back a card")
+        self.assertEqual((rs[7], out[8]["ended"]), ("end", True))
+        self.assertEqual((out[9]["cur"], out[9]["pos"], out[9]["ended"]), (0, 0, False), "Replay starts over on the first card")
+        # back from the first card stays put (no wrap to the end either)
+        out = node_story(5, None, {}, [["prev"]])
+        self.assertEqual((out[1]["r"], out[1]["cur"]), ("stay", 0))
+        self.assertEqual(out[0]["seq"], [0, 1, 2, 3, 4], "no cut: every card")
+
+    def test_ending_markup(self):
+        h = viewer_html()
+        sends = re.search(r'<div class="sends" id="sends" hidden>(.*?)</div>', h, re.S).group(1)
+        self.assertIn('data-share="cur">ICON_SHARE Share card</button>', sends)
+        self.assertIn('id="sreplay"', sends)
+        self.assertIn('>Replay</button>', sends)
+        self.assertIn('id="smake" href="./" hidden>Make yours</a>', sends)
+        # Share card hands over the card's PNG alone: no text, no link (the link would give away the whole wrap)
+        self.assertIn("if(b.dataset.share){share(item(b.dataset.share),'');return;}", h)
+        self.assertIn("function shareFile(f,msg){return navigator.share(msg?{files:[f],title:'My '+YEAR+', wrapped',text:msg}:{files:[f]});}", h)
+        self.assertNotRegex(h, r"navigator\.share\([^)]*url\s*:", "nothing shares a URL")
+        self.assertIn("function finish(){stop();ST.ended=true;bars();chrome();if(O.onEnd)O.onEnd();}", h, "the clock stops on the last card")
+        self.assertIn("$('sends').hidden=!ST.ended", h)
+        app = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+        self.assertIn("makeUrl: './?pick=1'", app, "Make yours goes to the landing page's picker")
+
+    def test_start_screen_markup(self):
+        h = viewer_html()
+        gate = re.search(r'<div class="sgate" id="sgate" hidden>(.*?)</div>', h, re.S).group(1)
+        self.assertIn('data-start="sound">ICON_PLAY<span>Play with sound</span>', gate)
+        self.assertIn('data-start="quiet">Play silently', gate)
+        # the music starts inside the tap: begin() calls onStart synchronously, app.js calls AWSound.unlock in it
+        self.assertIn("function begin(sound){if(!ST.start())return;chrome();if(O.onStart)O.onStart(!!sound,CARDS[cur]);", h)
+        app = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+        self.assertIn("onStart: function (withSound, c) { if (!A) return; if (withSound) A.unlock(c.k); else A.silent(); }", app)
+        self.assertIn("gate: !on", app, "no second Start when the landing page's tap already started the music")
+        self.assertIn("$('spause').hidden=ST.gated", h)
+        self.assertIn(".sgate{position:absolute;", h)
+        self.assertRegex(h, r"\.sgate\{[^}]*z-index:5", "above the tap zones")
+        self.assertIn("RM?1.5:1", h, "reduced motion: longer holds")
+
+
+def node_sound(calls):
+    return node("const S=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(c=>S[c[0]].apply(null,c.slice(1)))));", SOUND_JS, calls)
+
+
+def hit(artist, track, url="https://audio-ssl.itunes.apple.com/itunes-assets/a.m4a"):
+    return {"artistName": artist, "trackName": track, "previewUrl": url}
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class SongsTest(unittest.TestCase):
+    """AI-picked songs: l.songs is allowlisted (web/sound.js cleanSongs) and matched like scripts/build_web.py songs()."""
+
+    def test_allowlist(self):
+        good = {"part": "open", "title": "Sweet Dreams (Are Made of This)", "artist": "Eurythmics"}
+        raw = [good,
+               {"part": "open", "title": "Second", "artist": "Dup"},  # one song per part: the first wins
+               {"part": "intro", "title": "X", "artist": "Y"},  # not a part
+               {"part": "stack", "title": "", "artist": "Y"}, {"part": "stack", "title": "X"},  # missing fields
+               {"part": "stack", "title": 5, "artist": "Y"}, {"part": "stack", "title": "x" * 121, "artist": "Y"},
+               {"part": "stack", "title": "!!!", "artist": "Y"},  # nothing left once punctuation goes
+               "a string", None, ["open", "t", "a"],
+               {"part": "stack", "title": "  Harder,\tBetter\n ", "artist": "Daft Punk", "url": "https://evil", "offset": 9},
+               {"part": "habits", "title": "강남스타일", "artist": "싸이"},
+               {"part": "end", "title": "Don't Stop Me Now", "artist": "Queen"},
+               {"part": "end", "title": "Late", "artist": "Five"}]
+        out = node_sound([["cleanSongs", raw], ["cleanSongs", None], ["cleanSongs", {"part": "open"}], ["cleanSongs", "x"],
+                          ["cleanSongs", [good] * 2 + [dict(good, part=p) for p in ("stack", "habits", "end", "open")]]])
+        self.assertEqual(out[0], [good, {"part": "stack", "title": "Harder, Better", "artist": "Daft Punk"},
+                                  {"part": "habits", "title": "강남스타일", "artist": "싸이"},
+                                  {"part": "end", "title": "Don't Stop Me Now", "artist": "Queen"}],
+                         "only part, title and artist; extra keys (url, offset) never pass")
+        self.assertEqual(out[1:4], [[], [], []])
+        self.assertEqual([x["part"] for x in out[4]], ["open", "stack", "habits", "end"], "at most 4")
+
+    def test_matcher(self):
+        want = {"title": "Sweet Dreams (Are Made of This)", "artist": "Eurythmics"}
+        res = [hit("La Bouche", "Sweet Dreams (Are Made of This)"),  # wrong artist, right title
+               hit("Eurythmics", "Sweet Dreams (Are Made Of This) [Steve Angello Remix Edit]", "https://audio-ssl.itunes.apple.com/remix.m4a"),
+               hit("Eurythmics", "sweet dreams - are made of this!", "https://audio-ssl.itunes.apple.com/exact.m4a")]
+        out = node_sound([["match", res, want],
+                          ["match", res[:2], want],
+                          ["match", [res[0]], want],
+                          ["match", [hit("Eurythmics", "Sweet Dreams (Are Made of This) [Live]")], want],
+                          ["match", [hit("Eurythmics", "Sweet Dreams (Are Made of This) [2005 Remaster]", "https://audio-ssl.itunes.apple.com/near.m4a")], want],
+                          ["match", [hit("Eurythmics", "Sweet Dreams (Are Made of This)", "https://evil.example/x.m4a")], want],
+                          ["match", [hit("Eurythmics", "Sweet Dreams (Are Made of This)", None)], want],
+                          ["match", [hit("Annie Lennox & Eurythmics", "Sweet Dreams (Are Made of This)")], want],
+                          ["match", [hit("PSY", "Gangnam Style (강남스타일)")], {"title": "강남스타일", "artist": "싸이"}],
+                          ["match", [hit("Beyoncé", "Halo")], {"title": "HALO", "artist": "Beyonce"}],
+                          ["match", None, want], ["match", res, {"title": "", "artist": "Eurythmics"}]])
+        self.assertEqual(out[0]["previewUrl"], "https://audio-ssl.itunes.apple.com/exact.m4a", "the exact title first, case and punctuation aside")
+        self.assertIsNone(out[1], "a remix is not the song, and the wrong artist never counts")
+        self.assertIsNone(out[2], "wrong artist rejected")
+        self.assertIsNone(out[3], "a live take is not the song")
+        self.assertEqual(out[4]["previewUrl"], "https://audio-ssl.itunes.apple.com/near.m4a", "a title that starts with it, if no exact one")
+        self.assertIsNone(out[5], "previews only from Apple's audio host")
+        self.assertIsNone(out[6])
+        self.assertIsNotNone(out[7], "the artist's name inside a longer credit")
+        self.assertIsNone(out[8], "no match in another script: the fixed song plays")
+        self.assertIsNotNone(out[9], "accents and case don't matter")
+        self.assertIsNone(out[10])
+        self.assertIsNone(out[11], "an empty title never matches everything")
+
+    def test_search_sends_only_the_song(self):
+        url = node_sound([["searchUrl", {"title": "Don't Stop Me Now", "artist": "Queen"}]])[0]
+        self.assertEqual(url, "https://itunes.apple.com/search?media=music&entity=song&limit=10&term=Don't%20Stop%20Me%20Now%20Queen")
+
+    def test_fallback_and_wiring(self):
+        js = open(SOUND_JS, encoding="utf-8").read()
+        # no match or a failed request keeps the chapter's fixed song (resolve only replaces a chapter on a match)
+        self.assertIn("if (!hit) return null;", js)
+        self.assertIn(".catch(function (e) { console.warn('song lookup:'", js)
+        self.assertIn("credentials: 'omit'", js)
+        app = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+        self.assertIn("decodeLink(h.slice(4)).then(read)", app, "songs are cleaned and looked up as soon as the link is read")
+        vjs = open(VIDEO_JS, encoding="utf-8").read()
+        self.assertIn("root.AWSound && root.AWSound.chapters ? root.AWSound.chapters()", vjs, "Save video uses the same resolved songs")
+        # a refused play() brings "Play with sound" back
+        self.assertIn("on = false; playing = null; playingUrl = '';\n    showButtons();", js)
 
 
 LANDING_JS = os.path.join(ROOT, "web", "landing.js")

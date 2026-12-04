@@ -1,24 +1,28 @@
 /* Agents Wrapped, web edition: "Save video". Makes a 1080x1920 story video of the cards in the browser, with no upload:
-   a highlight reel of up to 12 cards (pick), each drawn once with the PNG export (templates/live.js, through the viewer's file cache), held about 3.5 s,
-   cross-faded into the next, and set to the story's songs (the same chapters and start points as web/sound.js).
+   the story cut (pick: the same cards, in the same order, that Story mode plays), each drawn once with the PNG export
+   (templates/live.js, through the viewer's file cache), held for its time in the hold table (HOLD, shared with the story),
+   cross-faded into the next, and set to the story's songs (the same chapters, start points and AI-picked songs as web/sound.js).
    Fast path: WebCodecs (H.264 + AAC) into an MP4 with mp4-muxer (web/vendor, MIT), faster than real time.
    Fallback: MediaRecorder on canvas.captureStream() in real time, MP4 where the browser records it, else WebM.
    Music needs the iTunes previews to decode (fetch + decodeAudioData, CORS); if they don't, the video is silent
    and says so. Audio never stops the video.
      AWVideo.ok()       can this browser make a video at all
      AWVideo.make(o)    o = {keys: [card keys], file(i) -> Promise<File> (the card PNG), progress(done, total, phase),
-                        signal: {aborted}, all: false} -> Promise<{blob, ext, type, audio: bool, note}>; a highlight reel of
-                        up to 12 cards (under a minute, see pick) unless o.all
-     AWVideo.pick(keys), AWVideo.plan(keys, chapterOf, opts), AWVideo.frameAt(plan, f)  card choice and timing, pure (tests/test_web.py runs them in node) */
+                        signal: {aborted}, all: false} -> Promise<{blob, ext, type, audio: bool, note}>; the story cut
+                        (up to 14 cards, see pick) unless o.all, under a minute (fit)
+     AWVideo.pick(keys), AWVideo.hold(key), AWVideo.fit(holds), AWVideo.plan(keys, chapterOf, opts), AWVideo.frameAt(plan, f)
+                        card choice and timing, pure (tests/test_web.py runs them in node); web/app.js hands pick and hold
+                        to the viewer, so Story and Save video play the same cut with the same relative holds */
 (function (root) {
 'use strict';
 var W = 1080, H = 1920, FPS = 30, SR = 44100, VOL = 0.85;
 var HOLD = 3.5, TRANS = 0.5, LAST = 4.5, XFADE = 0.8, END_FADE = 1.5;
+var CAP = 59, FLOOR = 3.5; /* the video stays under a minute (a longer Story splits); no card gets less than FLOOR */
 
-/* ---------- the highlight reel (pure) ---------- */
-/* Under a minute, so a Story doesn't split it: the cover, the roast and the summary, then the strongest cards there
-   are, up to MAX, played in story order. Never the "get the full stats" card. */
-var MAX = 12, MUST = ['cover', 'roast', 'summary'], SKIP = ['more'];
+/* ---------- the story cut (pure) ---------- */
+/* The cover, the roast and the summary, then the strongest cards there are, up to MAX, played in story order.
+   Never the "get the full stats" card, so the story ends on the summary (the roast in the quick edition). */
+var MAX = 14, MUST = ['cover', 'roast', 'summary'], SKIP = ['more'];
 var BEST = ['hours', '3am', 'esc', 'models', 'phrases', 'type', 'first', 'genres', 'clock', 'heat', 'level', 'skills', 'rage',
   'receipts', 'wasted', 'caught', 'diary', 'eras', 'book', 'titles', 'hits', 'place', 'cloud', 'army', 'limits', 'trust', 'xposts'];
 /* -> indexes into keys, ascending */
@@ -34,30 +38,53 @@ function pick(keys, max) {
   return ok.filter(function (i) { return take[i]; });
 }
 
+/* ---------- the hold table (pure): seconds a card stays in the story; the video keeps the same proportions ---------- */
+/* Readable holds: words and charts that take reading get longer. Anything not listed holds DEFAULT. */
+var DEFAULT = 5;
+var HOLDS = {cover: 4, roast: 8, summary: 7,
+  /* charts and long lists */
+  clock: 6, heat: 6, genres: 6, models: 6, rage: 6, lazy: 6, limits: 6, receipt: 6, wasted: 6, projects: 6, mcp: 6, army: 6, skills: 6,
+  receipts: 6.5, hits: 6.5, titles: 6.5, eras: 6.5, diary: 6.5, caught: 6.5, phrases: 6, book: 6.5, type: 6.5, '3am': 6.5, cloud: 6, xposts: 6.5};
+function hold(k) { return Object.prototype.hasOwnProperty.call(HOLDS, k) ? HOLDS[k] : DEFAULT; }
+/* the story's holds, scaled by one factor so the whole video fits under CAP seconds (none below FLOOR) */
+function fit(holds, cap, floor) {
+  cap = cap || CAP; floor = floor || FLOOR;
+  var tot = function (s) { return holds.reduce(function (a, h) { return a + Math.max(floor, h * s); }, 0); };
+  if (tot(1) <= cap) return holds.slice();
+  var lo = 0, hi = 1;
+  for (var i = 0; i < 40; i++) { var mid = (lo + hi) / 2; if (tot(mid) <= cap) lo = mid; else hi = mid; }
+  return holds.map(function (h) { return Math.max(floor, h * lo); });
+}
+
 /* ---------- timing (pure) ---------- */
-/* Card i owns frames [i*hold, i*hold + hold) (the last card: last frames). The final trans frames of each slot cross-fade
-   into the next card, so every card is fully on screen for hold - trans (3 s). Audio: one run per chapter (cards in a
-   row with the same chapter), each starting at its song's offset, cross-faded around the visual transition. */
+/* Card i owns frames [f0, f1): its hold (o.holds[i] seconds, or o.hold for every card). The last trans frames of each
+   slot cross-fade into the next card, so a card is fully on screen for its hold - trans. The last card holds at least
+   LAST. Audio: one run per chapter (cards in a row with the same chapter), each starting at its song's offset,
+   cross-faded around the visual transition. */
 function plan(keys, chapterOf, o) {
   o = o || {};
-  var fps = o.fps || FPS, holdF = Math.round((o.hold || HOLD) * fps), transF = Math.round((o.trans == null ? TRANS : o.trans) * fps);
-  var lastF = Math.round((o.last || LAST) * fps), n = keys.length, xf = o.xfade || XFADE, endFade = o.endFade || END_FADE;
-  var frames = n ? (n - 1) * holdF + lastF : 0, dur = frames / fps;
-  var slots = keys.map(function (k, i) { var f0 = i * holdF; return {k: k, f0: f0, f1: i === n - 1 ? frames : f0 + holdF}; });
+  var fps = o.fps || FPS, transF = Math.round((o.trans == null ? TRANS : o.trans) * fps);
+  var n = keys.length, xf = o.xfade || XFADE, endFade = o.endFade || END_FADE;
+  var secs = keys.map(function (k, i) { var h = o.holds && o.holds[i] != null ? +o.holds[i] : (o.hold || HOLD); return i === n - 1 ? Math.max(h, o.last || LAST) : h; });
+  var slots = [], f = 0;
+  keys.forEach(function (k, i) { var len = Math.max(transF + 1, Math.round(secs[i] * fps)); slots.push({k: k, f0: f, f1: f + len}); f += len; });
+  var frames = f, dur = frames / fps;
   var audio = [];
   keys.forEach(function (k, i) {
     var ch = chapterOf ? chapterOf(k) : '';
     var last = audio[audio.length - 1];
     if (last && last.ch === ch) return;
-    var mid = i === 0 ? 0 : (i * holdF - transF / 2) / fps; /* middle of the cross-fade into card i */
+    var mid = i === 0 ? 0 : (slots[i].f0 - transF / 2) / fps; /* middle of the cross-fade into card i */
     if (last) { last.end = Math.min(dur, mid + xf / 2); last.fadeOut = xf; }
     audio.push({ch: ch, card: i, start: i === 0 ? 0 : Math.max(0, mid - xf / 2), end: dur, fadeIn: i === 0 ? 0.05 : xf, fadeOut: endFade});
   });
-  return {fps: fps, holdF: holdF, transF: transF, lastF: lastF, n: n, frames: frames, dur: dur, slots: slots, audio: audio};
+  return {fps: fps, transF: transF, n: n, frames: frames, dur: dur, slots: slots, audio: audio};
 }
 /* what frame f shows: card a, cross-fading into card b (-1 when it's a hold) by mix (0..1); key = a slot's first frame */
 function frameAt(P, f) {
-  var i = Math.min(P.n - 1, Math.floor(f / P.holdF)), local = f - i * P.holdF, start = P.holdF - P.transF;
+  var i = 0;
+  while (i < P.n - 1 && f >= P.slots[i].f1) i++;
+  var s = P.slots[i], local = f - s.f0, start = (s.f1 - s.f0) - P.transF;
   var r = {a: i, b: -1, mix: 0, key: local === 0};
   if (i < P.n - 1 && P.transF > 0 && local >= start) { r.b = i + 1; r.mix = (local - start + 1) / (P.transF + 1); }
   return r;
@@ -106,7 +133,8 @@ function guard(p, sig, ms) {
 }
 
 /* ---------- audio: the chapters' previews, mixed to one track as long as the video ---------- */
-function songs() { return ((root.AW_MEDIA || {}).songs || {}).chapters || {}; }
+/* the chapters' songs as the story plays them: web/sound.js's live map (the AI-picked songs once resolved), else media.js */
+function songs() { return root.AWSound && root.AWSound.chapters ? root.AWSound.chapters() : ((root.AW_MEDIA || {}).songs || {}).chapters || {}; }
 function fetchSong(url) {
   var get = function (init) { return fetch(url, init).then(function (r) { if (!r.ok) throw new Error('song ' + r.status); return r.arrayBuffer(); }); };
   /* the <audio> element may have cached this URL without CORS; ask again past the cache before giving up */
@@ -294,13 +322,15 @@ function make(o) {
   /* the highlight reel unless o.all: the planner and drawer see only the picked cards */
   var idx = o.all ? o.keys.map(function (k, i) { return i; }) : pick(o.keys, o.max), file = o.file;
   o = Object.assign({}, o, {keys: idx.map(function (i) { return o.keys[i]; }), file: function (j) { return file(idx[j]); }});
-  var P = plan(o.keys, chapterOf, o.timing);
+  var P = plan(o.keys, chapterOf, Object.assign({holds: fit(o.keys.map(hold))}, o.timing));
   if (!P.n) return Promise.reject(new Error('no cards'));
   var note = null, SILENT = 'Music couldn’t be added in this browser, so the video is silent.';
   /* made here, inside the tap, in case the video has to be recorded in real time with the music playing */
   var AC = root.AudioContext || root.webkitAudioContext, actx = null;
   if (AC && recOk()) { try { actx = new AC(); } catch (e) { actx = null; } } /* closed below if it isn't needed */
-  var audio = guard(Promise.resolve().then(function () { return mixAudio(P, sig); }), sig, SONG_MS).catch(function (e) {
+  /* the AI-picked songs may still be looking up (web/sound.js): wait a little for them, never long */
+  var songsReady = root.AWSound && root.AWSound.ready ? Promise.race([root.AWSound.ready(), wait(4000)]).catch(function () {}) : Promise.resolve();
+  var audio = guard(songsReady.then(function () { return mixAudio(P, sig); }), sig, SONG_MS).catch(function (e) {
     if (e && e.name === 'AbortError') throw e;
     if (root.console) console.warn('video music:', e);
     note = SILENT;
@@ -330,7 +360,7 @@ function make(o) {
   }).catch(function (e) { if (actx && actx.state !== 'closed') actx.close(); throw e; });
 }
 
-var API = {ok: ok, make: make, pick: pick, plan: plan, frameAt: frameAt, W: W, H: H};
+var API = {ok: ok, make: make, pick: pick, hold: hold, fit: fit, plan: plan, frameAt: frameAt, HOLDS: HOLDS, MAX: MAX, CAP: CAP, FLOOR: FLOOR, W: W, H: H};
 root.AWVideo = API;
 if (typeof module === 'object' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : this);
