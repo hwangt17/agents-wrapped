@@ -41,8 +41,13 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 |---|---|---|
 | **Claude Code, Codex** | Paste the prompt | Cards + video |
 | **ChatGPT, Claude.ai** | [Export your data](#chatgpt-and-claudeai), attach the zip, paste the prompt | A link to your cards |
-| **No export yet?** | Paste the prompt in ChatGPT or Claude.ai anyway | A quick version, right now |
+| **No export yet?** | Paste the prompt in ChatGPT or Claude.ai, nothing attached | A quick version, in about a minute |
 | **Cursor, Gemini, Grok** | Cursor and Gemini CLI: experimental, read if present when you run it in Claude Code or Codex · Gemini, Grok: coming soon | |
+
+> [!NOTE]
+> **No export needed for a quick version.** In ChatGPT or Claude.ai, paste the prompt with nothing attached. In about a minute you get cards written from what the assistant already remembers about you (plus past-chat search in Claude.ai, if it's on). The quick version has no numbers.
+>
+> For the **full version** with real stats (hours, counts, 3am times), attach your data export. It takes hours (Claude.ai) to days (ChatGPT) to arrive, so run the quick one now and the full one when it lands.
 
 <table>
 <tr>
@@ -120,7 +125,15 @@ There's no server: nothing is sent to us. In Claude Code and Codex it runs on yo
 
 ## ChatGPT and Claude.ai
 
-Chat apps keep your history online, so download it first and tell your agent where the zip is:
+Two ways, and you can do both:
+
+- **Quick version, now:** paste the prompt with nothing attached. In about a minute you get the roast, toast, type, eras, diary, book, titles, genres and 3am-style questions, written from what the assistant remembers about you (and past-chat search in Claude.ai, if it's on).
+- **Full version, later:** attach your data export for the real stats.
+
+> [!NOTE]
+> The quick version has no numbers: no hours, counts or 3am times. Those need the export, which takes hours (Claude.ai) to days (ChatGPT) to arrive. Run the quick one now and send the same prompt with the zip when it lands.
+
+Chat apps keep your history online, so for the full version download it first and attach the zip:
 
 - **ChatGPT:** open [chatgpt.com/settings/data-controls](https://chatgpt.com/settings/data-controls) and click **Export data**. ChatGPT emails you a download link when it's ready; its email says this "may take a few days".
 - **Claude.ai:** open [claude.ai → Settings → Privacy](https://claude.ai/new#settings/data-privacy-controls) and click **Export data**. Claude emails you when it's ready, usually within a few hours and at most about 12.
@@ -133,7 +146,7 @@ Chat apps keep your history online, so download it first and tell your agent whe
   - Your agent writing the jokes: 2–4 minutes.
   - Cards and video: 4–6 minutes, plus 1–2 minutes on the first run to download the songs, memes and renderer.
   - Ask for cards only (no video) and the build takes about 20 seconds.
-  - ChatGPT and Claude.ai exports arrive by email. Claude.ai takes a few hours (up to 12); ChatGPT warns it can take a few days. Ask for them early.
+  - ChatGPT and Claude.ai exports arrive by email. Claude.ai takes a few hours (up to 12); ChatGPT warns it can take a few days. Ask for them early, and run the quick version while you wait.
 - **Cards with no data are skipped**, never made up.
 - **Styles:** Glow, Recap (a nod to a year-end video recap), Poster, Terminal, Editorial, or a Claude, ChatGPT, Codex, Gemini or Grok look. Your agent asks which one you want at the start.
 
