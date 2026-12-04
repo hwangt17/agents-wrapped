@@ -60,19 +60,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* the ending: the last card steps back and holds; Share card, Replay, Make yours under it */
 .frame :is(#simg,#slive){transition:transform .6s cubic-bezier(.2,.9,.25,1),border-radius .6s,box-shadow .6s}
 .frame.ended{background:var(--pg)}
-.frame.ended :is(#simg,#slive){transform:translateY(-4.5cqh) scale(.74);border-radius:4.4cqw;
+.frame.ended :is(#simg,#slive){transform:translateY(-6cqh) scale(.72);border-radius:4.4cqw;
  box-shadow:0 0 0 1px color-mix(in srgb,var(--pf) 16%,transparent),0 4cqw 10cqw -2cqw rgba(0,0,0,.55)}
 .frame.ended .pause,.pause[hidden]{display:none}
-.sends{position:absolute;left:0;right:0;bottom:4.5cqh;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:2cqw;padding:0 4cqw}
+.sends{position:absolute;left:0;right:0;bottom:4.5cqh;z-index:5;display:flex;justify-content:center;gap:1.6cqw;padding:0 2.6cqw}
+.frame .sends .btn{padding:0 3.6cqw;font-size:clamp(13px,3.9cqw,26px);gap:1.6cqw;min-width:0}
 /* the story's card change: the incoming card's accent sweeps over the outgoing card, the incoming card right behind it
    (templates/live.js swap); the headline is there from the first frame the card shows */
 .lv-sweep{position:absolute;inset:0;pointer-events:none}
 .lv-sweep,.lv.lv-in{clip-path:circle(0% at var(--sx,50%) var(--sy,100%))}
 .lv-sweep.run{animation:lvSweep .52s cubic-bezier(.65,0,.25,1) both}
-.lv.lv-in.run{animation:lvSweep .52s .13s cubic-bezier(.65,0,.25,1) both}
+.lv.lv-in.run{animation:lvSweep .52s .1s cubic-bezier(.65,0,.25,1) both}
 @keyframes lvSweep{from{clip-path:circle(0% at var(--sx,50%) var(--sy,100%))}to{clip-path:circle(150% at var(--sx,50%) var(--sy,100%))}}
 #slive .wc.go>:is(.k,.h){animation:none}
-@media (prefers-reduced-motion:reduce){.lv-sweep{display:none}.lv.lv-in{clip-path:none}.frame.ended :is(#simg,#slive){transform:scale(.74)}}
+@media (prefers-reduced-motion:reduce){.lv-sweep{display:none}.lv.lv-in{clip-path:none}.frame.ended :is(#simg,#slive){transform:translateY(-6cqh) scale(.72)}}
 /* title, count, actions */
 .side h2{margin:0;font:800 clamp(40px,calc(var(--k) * 10),170px)/.9 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.045em;text-wrap:balance;overflow-wrap:break-word}
 .side .count{margin:calc(var(--k) * 1.8) 0 calc(var(--k) * 3.6);color:var(--mut);font:600 clamp(14px,calc(var(--k) * 1.9),28px)/1 Geist,sans-serif;font-variant-numeric:tabular-nums}

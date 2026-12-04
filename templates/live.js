@@ -51,6 +51,7 @@ function place(el, c, animate) {
 /* the story's change of card: dir 1 forward (the sweep rises from the bottom, like Glow's ripples), -1 back (from the
    top), 0 at once. The outgoing card stays up until the incoming card is laid out and painted (two frames), then the
    incoming card's accent sweeps across and the card follows it in; the outgoing card goes once it's covered. */
+function rgb(c) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ''); return m ? [+m[1], +m[2], +m[3]] : null; }
 var REDUCE = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : null;
 function swap(el, c, dir) {
   var olds = el.querySelectorAll('.lv');
@@ -67,7 +68,16 @@ function swap(el, c, dir) {
   lv.style.setProperty('--sy', at); sw.style.setProperty('--sy', at);
   el.appendChild(sw); el.appendChild(lv); fitter(el);
   var wc = prep(lv.querySelector('.wc'), false), cs = wc ? getComputedStyle(wc) : null;
-  sw.style.background = cs ? (cs.getPropertyValue('--c-acc').trim() || cs.color) : '#fff';
+  /* the incoming accent; where that is nearly the outgoing card's own colour (Claude's cream on cream), the incoming
+     card's background, so every change still shows a colour */
+  var oc = keep.querySelector('.wc'), from = oc ? rgb(getComputedStyle(oc).backgroundColor) : null;
+  var picks = cs ? [cs.getPropertyValue('--c-acc').trim(), cs.backgroundColor, cs.color] : ['#fff'];
+  for (var p = 0; p < picks.length; p++) {
+    if (!picks[p]) continue;
+    sw.style.background = picks[p];
+    var to = rgb(getComputedStyle(sw).backgroundColor);
+    if (!from || !to || Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]) + Math.abs(to[2] - from[2]) > 90) break;
+  }
   var token = {}; el._tok = token;
   requestAnimationFrame(function () { requestAnimationFrame(function () {
     if (el._tok !== token) return;
