@@ -163,7 +163,7 @@ print(tool, YEAR, "prompts:", len(P), "conversations:", len(sess), "time zone:",
 **The first look.** As soon as the counts exist, show the summary card that `hero` drew (`00-first-look.png`, printed
 after `SHOW:`) with one short, truthful line, for example "Here's a first look. Writing your roast now…". In ChatGPT
 `hero(S)` already shows it in the code output, so just write the line; in Claude.ai, present the file. Don't wait for an
-answer: go on to step 3.
+answer: go on to step 3. (If it printed that Pillow is missing, or that there are no counts, skip the first look.)
 
 ## 3. Write the llm fields
 
