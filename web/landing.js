@@ -3,9 +3,35 @@
      because app.js reloads the page on every hashchange
    - copy buttons (app.js owns #aw-copy; the rest use data-lp-copy)
    - live cards: the example year drawn with cards.js into every [data-card] slot, and the hero deck playing through it
-   - opening the example in place (AWApp.example in app.js) so a tap can start the music; plain links otherwise */
+   - opening the example in place (AWApp.example in app.js) so a tap can start the music; plain links otherwise
+   - "Open <app> with the prompt" links: copy the prompt, then open a new chat with it filled in (docs/design/open-in-app.md) */
 (function () {
 'use strict';
+
+/* ---------- open in the app: pure helpers, also loaded by tests/test_web.py in node ---------- */
+var PROMPT = 'Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped';
+/* q: the query parameter that fills a new chat's message box; null when the app has none (open a plain new chat).
+   ChatGPT sends it right away, Claude leaves it in the box, Grok asks first (docs/design/open-in-app.md). */
+var APPS = {
+  gpt: { name: 'ChatGPT', url: 'https://chatgpt.com/', q: 'q' },
+  cai: { name: 'Claude', url: 'https://claude.ai/new', q: 'q' },
+  grok: { name: 'Grok', url: 'https://grok.com/', q: 'q' },
+  gem: { name: 'Gemini', url: 'https://gemini.google.com/app', q: null }
+};
+function openUrl(app, prompt) {
+  var a = APPS[app]; if (!a) return '';
+  var t = String(prompt == null ? PROMPT : prompt).replace(/\s+/g, ' ').trim();
+  return a.q && t ? a.url + '?' + a.q + '=' + encodeURIComponent(t) : a.url;
+}
+/* phones and tablets: open in the same tab, so an https link the app claims can hand off to the installed app */
+function isMobile(ua, touchPoints) {
+  ua = String(ua || '');
+  return /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua) || (/Macintosh/.test(ua) && (touchPoints || 0) > 1);
+}
+var OPENIN = { PROMPT: PROMPT, APPS: APPS, openUrl: openUrl, isMobile: isMobile };
+if (typeof module === 'object' && module.exports) module.exports = OPENIN;
+if (typeof document === 'undefined') return;
+
 var $ = function (id) { return document.getElementById(id); };
 var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
 var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,6 +59,47 @@ if (awc && window.MutationObserver) new MutationObserver(function () {
   var on = awc.textContent === 'Copied';
   if (on !== awc.classList.contains('is-done')) { awc.classList.toggle('is-done', on); if (on) say('Copied to the clipboard'); }
 }).observe(awc, { childList: true, characterData: true, subtree: true });
+
+/* ---------- open in the app with the prompt ready ----------
+   Each is a real link to the prefill URL (it works with no JS). The click copies the prompt and lets the link go:
+   a new tab on computers; the same tab on phones, so iOS universal links and Android app links can open the app.
+   The navigation is never delayed behind the clipboard promise: popup blockers and the app hand-off need the tap. */
+function copyText(t) {
+  var fallback = function () {
+    var ta = document.createElement('textarea');
+    ta.value = t; ta.setAttribute('readonly', ''); ta.setAttribute('aria-hidden', 'true');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* old browsers */ }
+    ta.remove();
+    return ok;
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return fallback(); });
+  }
+  return Promise.resolve(fallback());
+}
+var toastT = null;
+function toast(t) {
+  var el = $('lp-toast'); if (!el) { say(t); return; }
+  el.textContent = t; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 5200);
+}
+var mobile = isMobile(navigator.userAgent, navigator.maxTouchPoints);
+$$('a[data-lp-app]').forEach(function (a) {
+  var app = a.getAttribute('data-lp-app'), src = a.getAttribute('data-lp-prompt');
+  var text = function () { var el = src && $(src); return el ? el.textContent.replace(/\s+/g, ' ').trim() : PROMPT; };
+  a.href = openUrl(app, text());
+  if (mobile) a.removeAttribute('target'); else { a.target = '_blank'; a.rel = 'noopener'; }
+  a.addEventListener('click', function () {
+    var t = text(), filled = !!APPS[app].q;
+    a.href = openUrl(app, t);  /* in case the prompt text changed since load */
+    copyText(t).then(function (ok) {
+      toast(ok ? (filled ? 'Prompt copied. Paste it if it isn’t there already.' : 'Prompt copied. Paste it in the new chat.')
+               : 'Couldn’t copy the prompt. Copy it from the box below.');
+    });
+  });
+});
 
 /* ---------- scroll links, without touching the hash ---------- */
 function scrollToEl(el) {

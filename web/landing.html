@@ -81,6 +81,10 @@
       <p class="lp-quick"><b>No export needed for a quick version.</b> Paste the prompt below with nothing attached. In about a minute you get cards written from what ChatGPT remembers about you.
         <small>The quick version has no numbers. For real stats (hours, counts, 3am times), attach your export, which can take a few days to arrive. Run the quick one now and the full one when it lands.</small>
         <small>With chat history on (Reference chat history in Settings → Personalization → Memory), you also get real counts for your most recent chats, about 40, with no export.</small></p>
+      <div class="lp-open">
+        <a class="lp-go lp-go-open" href="https://chatgpt.com/?q=Make%20my%20Agents%20Wrapped%3A%20https%3A%2F%2Fgithub.com%2Fhwangt17%2Fagents-wrapped" target="_blank" rel="noopener" data-lp-app="gpt" data-lp-prompt="lp-prompt-gpt" aria-describedby="lp-open-gpt">Open ChatGPT with the prompt</a>
+        <p class="lp-small" id="lp-open-gpt">Opens a new chat and sends the prompt right away, for the quick version. It’s copied too.</p>
+      </div>
       <ol class="lp-steps">
         <li><a class="lp-ext" href="https://chatgpt.com/settings/data-controls" target="_blank" rel="noopener">Export your ChatGPT data</a><span class="lp-wait">It’s emailed to you and can take a few days.</span></li>
         <li>When the email comes, download the zip, attach it to a new chat, and paste this:
@@ -94,6 +98,10 @@
       <p class="lp-quick"><b>No export needed for a quick version.</b> Paste the prompt below with nothing attached. In about a minute you get cards written from what Claude remembers about you, plus past-chat search if it’s on.
         <small>The quick version has no numbers. For real stats (hours, counts, 3am times), attach your export, which takes a few hours to arrive. Run the quick one now and the full one when it lands.</small>
         <small>On a paid plan with Search and reference chats on, you also get real chat counts from your chat list, with no export.</small></p>
+      <div class="lp-open">
+        <a class="lp-go lp-go-open" href="https://claude.ai/new?q=Make%20my%20Agents%20Wrapped%3A%20https%3A%2F%2Fgithub.com%2Fhwangt17%2Fagents-wrapped" target="_blank" rel="noopener" data-lp-app="cai" data-lp-prompt="lp-prompt-cai" aria-describedby="lp-open-cai">Open Claude with the prompt</a>
+        <p class="lp-small" id="lp-open-cai">Opens a new chat with the prompt typed in, and copies it too. Press send when you’re ready.</p>
+      </div>
       <ol class="lp-steps">
         <li><a class="lp-ext" href="https://claude.ai/new#settings/data-privacy-controls" target="_blank" rel="noopener">Export your Claude data</a><span class="lp-wait">Emailed to you, usually a few hours, up to 12.</span></li>
         <li>The email gives you a list of files. Download the one named <b>conversations</b>, attach it to a new chat, and paste this:
@@ -112,6 +120,10 @@
     <div class="lp-path" id="lp-path-grok" role="region" aria-label="Grok" tabindex="-1" hidden>
       <p class="lp-quick"><b>Works in Grok and Grok Bot.</b> Paste the prompt below with nothing attached. You get the quick version from what it remembers about you, or the interview version (five quick questions, cards from your answers) when there’s no memory.
         <small>Neither has numbers. In Grok Bot you can also opt in to a card about what you posted on X about AI.</small></p>
+      <div class="lp-open">
+        <a class="lp-go lp-go-open" href="https://grok.com/?q=Make%20my%20Agents%20Wrapped%3A%20https%3A%2F%2Fgithub.com%2Fhwangt17%2Fagents-wrapped" target="_blank" rel="noopener" data-lp-app="grok" data-lp-prompt="lp-prompt-grok" aria-describedby="lp-open-grok">Open Grok with the prompt</a>
+        <p class="lp-small" id="lp-open-grok">Opens a new chat with the prompt typed in, and copies it too. If Grok asks “Send this message?”, choose Send.</p>
+      </div>
       <ol class="lp-steps">
         <li>Paste this in a new chat:
           <div class="lp-prompt"><code id="lp-prompt-grok">Make my Agents Wrapped: <span class="lp-nw">https://github.com/</span><wbr><span class="lp-nw">hwangt17/</span><wbr><span class="lp-nw">agents-wrapped</span></code><button class="lp-copy" type="button" data-lp-copy="lp-prompt-grok">Copy</button></div>
@@ -182,5 +194,6 @@
 </div>
 <a class="aw-make" id="aw-make" href="./?pick=1" hidden>Make yours</a>
 <div class="lp-live" id="lp-live" role="status" aria-live="polite"></div>
+<div class="lp-toast" id="lp-toast" role="status" aria-live="polite"></div>
 <div id="aw-export" aria-hidden="true"></div>
 <script src="landing.js" defer></script>
