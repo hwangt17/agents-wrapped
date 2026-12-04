@@ -49,6 +49,8 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 >
 > **Claude.ai on a paid plan, with chat search on** (Settings → Your Claude → Search and reference chats): you also get real chat counts from your chat list, with no export.
 >
+> **ChatGPT with chat history on** (Settings → Personalization → Memory → Reference chat history, where your plan has it): you also get real counts for your most recent chats (about 40), with no export.
+>
 > For the **full version** with real stats (hours, counts, 3am times), attach your data export. It takes hours (Claude.ai) to days (ChatGPT) to arrive, so run the quick one now and the full one when it lands.
 
 <table>
@@ -136,6 +138,8 @@ Two ways, and you can do both:
 > The quick version has no numbers: no hours, counts or 3am times. Those need the export, which takes hours (Claude.ai) to days (ChatGPT) to arrive. Run the quick one now and send the same prompt with the zip when it lands.
 >
 > On a Claude.ai paid plan with **Search and reference chats** on, the prompt reads your chat list instead: real chat counts by month, hour and day, your late-night chats and your chat titles, with no export. It counts chats (by when each was last active, up to your most recent 200 or so), not hours or prompts, and chats in Projects aren't on the list.
+>
+> In ChatGPT with **Reference chat history** on, it does the same from the recent chats ChatGPT shows it: real counts for your most recent chats (about 40, the last few weeks or months), never the whole year, and the cards say what they cover ("Your last 39 chats, since 23 Sep").
 
 Chat apps keep your history online, so for the full version download it first and attach the zip:
 

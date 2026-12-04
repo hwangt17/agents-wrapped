@@ -3,9 +3,9 @@
 For the chat model. The person asked for their Agents Wrapped, usually with their ChatGPT or Claude.ai export zip
 attached. You give back **one link** that opens their story cards. There is no video in the chat edition.
 
-**No zip attached?** Don't just ask for it. After step 0: in Claude.ai with the past-chats tool `recent_chats`, offer
-the chat-list edition (section L, real chat counts, no export); otherwise do the quick edition (section Q), unless
-they'd rather wait.
+**No zip attached?** Don't just ask for it. After step 0: in Claude.ai with the past-chats tool `recent_chats`, or in
+ChatGPT when you can see a list of their recent chats with times in your own context, offer the chat-list edition
+(section L, real chat counts, no export); otherwise do the quick edition (section Q), unless they'd rather wait.
 
 Everything you write for the cards follows **What may be shown** (section P).
 
@@ -19,7 +19,7 @@ If you can't run code, stop and tell the person how to turn it on, then to send 
 - **ChatGPT:** code runs by default on most plans. If it's off, start a new chat with a model that can analyze files.
 - **Claude.ai:** Settings → Capabilities (or Features) → turn on **Code execution and file creation**.
 
-If no zip is attached, go to section L (Claude.ai with the `recent_chats` tool) or section Q (everything else). The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
+If no zip is attached, go to section L (Claude.ai with the `recent_chats` tool, or ChatGPT showing you their recent chats: section L, "ChatGPT") or section Q (everything else). The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
 
 ## 1. Ask one question (two parts)
 
@@ -298,6 +298,7 @@ touch computed stats: hours, counts and the receipt stay as they are.
 - exact addresses;
 - exact money amounts: "$16,326", "₩3.4M";
 - health, legal and relationship details;
+- dating, children and their names, and confidential business (plans, deals, funding or job applications);
 - account IDs, emails, keys and URLs with IDs.
 
 Private details never appear, not even paraphrased or as a joke. "Lunch with Jennifer at Acme" becomes "Lunch plans";
@@ -340,6 +341,8 @@ Rules for the quick edition:
 - If you know too little about them, say so in one line and suggest waiting for the export instead.
 - In Claude.ai without the `recent_chats` tool, add one line: "On a paid plan, turn on Settings → Your Claude → Search
   and reference chats and start a new chat, and I can count your real chats (section L)."
+- In ChatGPT when you can't see a list of their recent chats (or it has fewer than 10), add one line: "With Settings →
+  Personalization → Memory → Reference chat history on, I can count your recent chats in a new chat."
 
 Make the link in the same code cell as `llm` (define `llm` first; `<style>` is the name from step 1, `glow` for Glow;
 the year is this year, or last year until 15 January):
@@ -366,9 +369,10 @@ and say it's the quick edition, and that they can send the same prompt with thei
 zip later for the full stats (ChatGPT: https://chatgpt.com/settings/data-controls → Export data; Claude.ai:
 https://claude.ai/new#settings/data-privacy-controls → Export data). There is no `my-agents-wrapped.json` to offer.
 
-## L. Chat-list edition (Claude.ai, no export)
+## L. Chat-list edition (Claude.ai or ChatGPT, no export)
 
-Real chat counts without an export, from the person's own Claude.ai chat list. Use it when **all** of these hold:
+Real chat counts without an export, from the person's own chat list. **In ChatGPT, follow "ChatGPT: your recent
+chats" at the end of this section**; it reuses L3 to L7. In Claude.ai, use it when **all** of these hold:
 you're in Claude.ai, no zip is attached, code runs (step 0), and you have the past-chats tool `recent_chats` (it can
 show as `mcp__claude_ai__recent_chats`). Otherwise do the quick edition (section Q), adding one line: "On a paid plan,
 turn on Settings → Your Claude → **Search and reference chats** and start a new chat, and I can count your real chats."
@@ -414,10 +418,11 @@ print(len(rows), "rows added")
 **L4. Count in code.** Run this block exactly; change only the first line. Never count in your head. Every number is
 by **last-active time** (the list has no start times). It prints the counts, what they cover, the late-night chats
 with their real times and the genre shares from your tags. If `unique` is less than `rows` or `out of order` isn't 0,
-a page went in twice or out of order: fix the file, never guess. Fewer than 5 chats: use section Q instead.
+a page went in twice or out of order: fix the file, never guess (Claude.ai only: with `SRC = "chatgpt"` the block
+removes exact duplicates and sorts by time itself). Fewer than 5 chats: use section Q instead.
 
 ```python
-ROWS, YEAR, TZ, END, LOOK = "~/aw-chatlist.jsonl", None, "", False, "glow"  # <- rows file, year (None: this year), IANA time zone ("" if unknown), True if recent_chats said "No recent conversations found.", style
+ROWS, YEAR, TZ, END, LOOK, SRC = "~/aw-chatlist.jsonl", None, "", False, "glow", "claude"  # <- rows file, year (None: this year), IANA time zone ("" if unknown), True if recent_chats said "No recent conversations found.", style, "claude" or "chatgpt"
 # Agents Wrapped chat-list edition (same as scripts/collect/chat.py list_stats). Do not edit below this line.
 import base64, datetime, json, os, re, time, zlib
 YEAR = YEAR or (lambda d: d.year - (d.month == 1 and d.day <= 15))(datetime.date.today()); TZ = (TZ or "").strip()
@@ -425,29 +430,32 @@ try:
     import zoneinfo; TZ and TZ.upper() not in ("UTC", "GMT") and zoneinfo.ZoneInfo(TZ)
 except ImportError: pass
 except Exception: print("*** WARNING: unknown time zone %r. Using UTC; the cards will say (UTC). Use an IANA name like Europe/Paris. ***" % TZ); TZ = ""
-os.environ["TZ"] = TZ or "UTC"; time.tzset(); lt = time.localtime
+os.environ["TZ"] = TZ or "UTC"; time.tzset(); lt = time.localtime; SRC = SRC if SRC in ("claude", "chatgpt") else "claude"; GPT = SRC == "chatgpt"
+CMP = re.compile(r"^(\d{4})-?(\d{2})-?(\d{2})[T ](\d{1,2})(?::?(\d{2}))?(?::?(\d{2}))?$")  # ChatGPT: 20261204T11:23 or 20261120T13, already local
 def ts_of(v):
-    try: return datetime.datetime.fromisoformat(str(v).strip().replace("Z", "+00:00")).timestamp()
+    v = str(v).strip(); m = CMP.match(v)
+    try: return time.mktime(datetime.datetime(*[int(x or 0) for x in m.groups()]).timetuple()) if m else datetime.datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
     except ValueError: return None
 def shares(c):
     t = float(sum(c)); raw = [100.0 * x / t if t else 0 for x in c]; out = [int(r) for r in raw]
     for i in sorted(range(len(c)), key=lambda i: raw[i] - out[i], reverse=True)[:(100 - sum(out)) if t else 0]: out[i] += 1
     return out
-n_rows, seen, U, order = 0, set(), [], 0
+n_rows, seen, U, order, bad = 0, set(), [], 0, 0
 for ln in open(os.path.expanduser(ROWS), encoding="utf-8"):
     if not ln.strip(): continue
     r = json.loads(ln); n_rows += 1
     r = [str(r.get("uuid") or r.get("url") or "").rsplit("/", 1)[-1], r.get("updated_at"), r.get("title") or "", r.get("genre") or ""] if isinstance(r, dict) else (list(r) + ["", "", "", ""])[:4]
-    t = ts_of(r[1])
-    if t is None or str(r[0]) in seen: continue
-    order += bool(U and t > U[-1][1]); seen.add(str(r[0])); U.append((str(r[0]), t, str(r[2] or ""), str(r[3] or "").strip()))
+    t = ts_of(r[1]); key = str(r[0] or "") or (str(r[1]).strip(), str(r[2] or ""))  # no id (ChatGPT): same time and title = a duplicate
+    bad += t is None
+    if t is None or key in seen: continue
+    order += bool(not GPT and U and t > U[-1][1]); seen.add(key); U.append((str(r[0] or ""), t, str(r[2] or ""), str(r[3] or "").strip(), str(r[1]).strip()))
 start, stop = time.mktime((YEAR, 1, 1, 0, 0, 0, 0, 0, -1)), time.mktime((YEAR + 1, 1, 1, 0, 0, 0, 0, 0, -1))
-complete = bool(END) or any(t < start for _, t, _, _ in U); IN = sorted((x for x in U if start <= x[1] < stop), key=lambda x: x[1]); T = [x[1] for x in IN]; S = {"year": YEAR}
+complete = not GPT and (bool(END) or any(x[1] < start for x in U)); IN = sorted((x for x in U if start <= x[1] < stop), key=lambda x: x[1]); T = [x[1] for x in IN]; S = {"year": YEAR}
 if T:
     f = datetime.date.fromtimestamp(T[0]); e = max(min(datetime.date.today(), datetime.date(YEAR, 12, 31)), datetime.date.fromtimestamp(T[-1]))
     S["range"] = {"from": f.isoformat(), "to": e.isoformat(), "days": (e - f).days + 1}
-    if not TZ: S["range"]["tz"] = "UTC"  # the cards say (UTC) instead of local time
-    if not complete: S["range"]["since"] = f.isoformat()  # the call budget ran out: the cards say what they cover
+    if not TZ and not GPT: S["range"]["tz"] = "UTC"  # the cards say (UTC) instead of local time (ChatGPT's times are already local)
+    if not complete: S["range"]["since"] = f.isoformat()  # the call budget ran out, or ChatGPT's recent window: the cards say what they cover
     month, hourly, dow, days, nb = [0] * 12, [0] * 24, [0] * 7, {}, [0] * 4
     for t in T:
         x = lt(t); month[x.tm_mon - 1] += 1; hourly[x.tm_hour] += 1; dow[x.tm_wday] += 1; d = time.strftime("%Y-%m-%d", x); days[d] = days.get(d, 0) + 1
@@ -465,12 +473,14 @@ tags = [x[3] for x in IN if x[3] and not re.search(r"\d", x[3])]; cnt = {}
 for g in tags: cnt[g] = cnt.get(g, 0) + 1
 names = sorted(cnt, key=lambda k: (-cnt[k], tags.index(k))); GENRES = [{"name": k, "share": v} for k, v in zip(names, shares([cnt[k] for k in names]))][:5]
 since = S.get("range", {}).get("since"); COVER = "Your last %d chat%s, since %d %s" % (len(T), "" if len(T) == 1 else "s", int(since[8:]), "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[int(since[5:7]) - 1]) if since else None
-print("rows:", n_rows, "unique:", len(U), "out of order:", order, "| %d: %d chats by last activity, time zone %s" % (YEAR, len(T), time.strftime("%z")))
+print("rows:", n_rows, "unique:", len(U), "out of order:", order, "| %d: %d chats by %s, time zone %s" % (YEAR, len(T), "time" if GPT else "last activity", time.strftime("%z")) +
+      (" | exact duplicates removed: %d" % (n_rows - bad - len(U)) if GPT else "") + (" | *** %d rows with an unreadable time were skipped: fix them ***" % bad if bad else ""))
 print("covers:", COVER or "the whole year (complete)")
 if T:
     print("per month:", S["totals"]["chats_by_month"], "| busiest:", S["clock"]["peak"], "| days:", len(days), "| streak at least", best, "| longest break up to", brk, "days")
     print("late-night chats (01:00-04:59), latest 8, for three_am:")
-    for x in [x for x in IN if 1 <= lt(x[1]).tm_hour <= 4][-8:]: print("  ", time.strftime("%H:%M", lt(x[1])), x[2] or "(no title)")
+    for x in [x for x in IN if 1 <= lt(x[1]).tm_hour <= 4][-8:]:
+        m = CMP.match(x[4]); ho = bool(m and m.group(5) is None); print("  ", time.strftime("%H" if ho else "%H:%M", lt(x[1])) + (" (hour only: leave time out)" if ho else ""), x[2] or "(no title)")
 print("genres from your tags (shares of %d tagged chats):" % len(tags), GENRES)
 if len(T) < 5: print("*** Fewer than 5 chats this year: use the quick edition (section Q) instead. ***")
 def list_link(S, llm, look="glow"):
@@ -484,7 +494,7 @@ def list_link(S, llm, look="glow"):
     if h and h.get("days"):
         d0 = datetime.date.fromisoformat(min(h["days"])); d1 = datetime.date.fromisoformat(max(h["days"]))
         h["d"] = [d0.isoformat(), [h["days"].get((d0 + datetime.timedelta(i)).isoformat(), 0) for i in range((d1 - d0).days + 1)]]; del h["days"]
-    payload = {"v": 1, "q": 2, "s": s, "l": {k: v for k, v in l.items() if v not in (None, {}, [], "")}}
+    payload = {"v": 1, "q": 2, "src": SRC, "s": s, "l": {k: v for k, v in l.items() if v not in (None, {}, [], "")}}
     out = next((d for d in ("/mnt/user-data/outputs", "/mnt/data") if os.path.isdir(d)), ".") + "/my-agents-wrapped.json"
     with open(out, "w") as fh: json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
     c = zlib.compressobj(9, zlib.DEFLATED, -15); raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
@@ -521,3 +531,41 @@ if isinstance(globals().get("llm"), dict):
   cover ("your last 200 chats, since 3 Jun"); the cards say it too.
 - One line: "Some cards show your real chat titles, so look before you share."
 - They can delete `aw-chatlist.jsonl`; it holds only titles, times and your genre tags.
+
+### ChatGPT: your recent chats
+
+ChatGPT's chat history shows you, in your own context, the person's last chats (about 40): a title and a compact
+local time each, like `20261204T11:23` or `20261120T13`. No tool call is needed. Use this when **all** of these hold:
+you're in ChatGPT, no zip is attached, code runs (step 0), and you can **see** such a list with times. If you can't,
+or it has fewer than 10 chats, do the quick edition (section Q) with its ChatGPT line (Reference chat history is
+probably off).
+
+1. **Offer it** in one short message:
+
+   > I can see your most recent ChatGPT chats (titles and times). I can count those for real numbers now, or you can
+   > wait for the export for the whole year. Go?
+
+   If yes, ask the style question from step 1, and ask for or confirm the city once ("Seoul time, right?"). The times
+   you see are already local: never convert them. The city only makes the card label right.
+2. **Copy the rows exactly as you see them**, all in one L3 cell (same file, same format), with `""` for the uuid:
+   `["", "20261204T11:23", "<title as shown>", "<genre tag>"]`.
+   - The time exactly as shown, with or without minutes: an hour-only time counts for its hour, day and month.
+     Titles as shown, in any language.
+   - Leave out this chat (the entry for the conversation you're in now, usually the newest, timestamped moments ago).
+     If it isn't on the list, leave nothing out.
+   - Copy every other entry, repeats and out-of-order ones too: the block removes exact duplicates (same time and
+     title) and sorts by time.
+   - **Never guess, invent or "fill in" a chat**, a time or a title. Never add rows or counts from
+     `personal_context.search`, memory or the excerpts of their messages: only the list itself counts. There are no
+     conversation ids; don't make any up.
+   - Genre tags as in L3, from the title (and what the excerpts make obvious), under section P.
+3. **Count in code:** the L4 block with `SRC = "chatgpt"`, `END = False` and `TZ` from the city. It always sets the
+   coverage label ("Your last 39 chats, since 23 Sep"), because ChatGPT only ever shows the most recent window.
+   A late-night time without minutes prints as hour only: leave `time` out of that `three_am` item.
+4. **Write `llm`** as in L5, with `titles` and `three_am` from the list. The roast, toast, eras, diary, book and genre
+   surprise may also draw on what you remember about them and the excerpts of their own messages you can see, under
+   section P. Never use anything about relationships or dating, health, children or their names, or confidential
+   business (plans, deals, clients, funding or job applications), even when memory has it, not even as a joke.
+5. **Link and reply** as in L6 and L7, but the counted line is: "Counted from your recent ChatGPT history (the last
+   chats ChatGPT shows me). Your export has the whole year: hours, prompts and more." Then say what the cards cover
+   ("your last 39 chats, since 23 Sep"), the titles line and the rows file line.

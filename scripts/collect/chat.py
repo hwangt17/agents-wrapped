@@ -239,9 +239,11 @@ def quick_link(llm, year, base=BASE, look=None):
     return payload, base + q + "#v1." + data
 
 
-# Chat-list edition (Claude.ai, no export; chat/CHAT.md section L). The agent pages through recent_chats and
-# records, per chat, [uuid, updated_at, title, genre tag]. Every count is by LAST-ACTIVE time (updated_at):
-# the chat list has no created time. Link: {"v":1,"q":2,"s":list stats,"l":list llm}.
+# Chat-list edition (no export; chat/CHAT.md section L). Claude.ai: the agent pages through recent_chats and
+# records, per chat, [uuid, updated_at, title, genre tag]; every count is by LAST-ACTIVE time (updated_at), as the
+# chat list has no created time. ChatGPT: the agent copies the recent chats its own context shows (about 40) as
+# ["", compact local time like 20261204T11:23 or 20261120T13, title, genre tag]; no ids, not sorted, may repeat.
+# Link: {"v":1,"q":2,"src":"claude"|"chatgpt","s":list stats,"l":list llm}; no src means claude (older links).
 # The stats that may go into a q:2 link: counts, dates and fixed labels only, never a title.
 LIST_PUBLIC = {
     "year": None,
@@ -257,6 +259,8 @@ LIST_PUBLIC = {
 LIST_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book",
             "roast", "toast", "place_why")
 LIST_FOOTNOTE = "From your Claude.ai chat list (chats in Projects not included)"
+LIST_SRC = ("claude", "chatgpt")   # where the chat list came from; the first is the default
+LIST_FOOTNOTES = {"claude": LIST_FOOTNOTE, "chatgpt": "From your recent ChatGPT history (the last chats ChatGPT shows)"}
 _HHMM = re.compile(r"^(?:[01]?\d|2[0-3]):[0-5]\d$")
 _DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -288,9 +292,18 @@ def list_llm(llm):
     return {k: v for k, v in out.items() if v not in (None, {}, [], "")}
 
 
+# ChatGPT's compact local times: 20261204T11:23, 20261204T1123 or 20261120T13 (hour only). No zone: already local.
+_COMPACT = re.compile(r"^(\d{4})-?(\d{2})-?(\d{2})[T ](\d{1,2})(?::?(\d{2}))?(?::?(\d{2}))?$")
+
+
 def _ts(v):
+    """A timestamp -> epoch seconds. ISO with an offset is converted; times with no zone are local (set_tz)."""
+    v = str(v).strip()
+    m = _COMPACT.match(v)
     try:
-        return datetime.datetime.fromisoformat(str(v).strip().replace("Z", "+00:00")).timestamp()
+        if m:
+            return time.mktime(datetime.datetime(*[int(x or 0) for x in m.groups()]).timetuple())
+        return datetime.datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
     except ValueError:
         return None
 
@@ -321,26 +334,37 @@ def read_chatlist(path):
 
 
 def _list_rows(rows):
-    """Unique rows (the first copy of each uuid wins; page edges never overlap, but a re-read page could)."""
+    """Unique rows: the first copy of each uuid wins (page edges never overlap, but a re-read page could). Rows with
+    no uuid (ChatGPT) are duplicates when the time and the title are exactly the same."""
     seen, out = set(), []
     for r in rows:
-        uid, t = str(r[0]), _ts(r[1])
-        if t is None or uid in seen:
+        uid, t, title = str(r[0] or ""), _ts(r[1]), str(r[2] or "")
+        key = uid or (str(r[1]).strip(), title)
+        if t is None or key in seen:
             continue
-        seen.add(uid)
-        out.append((uid, t, str(r[2] or ""), str(r[3] or "").strip()))
+        seen.add(key)
+        out.append((uid, t, title, str(r[3] or "").strip()))
     return out
 
 
-def list_stats(rows, year, tz=None, end=False, today=None):
+def _src(src):
+    return src if src in LIST_SRC else LIST_SRC[0]
+
+
+def list_stats(rows, year, tz=None, end=False, today=None, src="claude"):
     """Chat-list rows -> the q:2 stats. end=True when recent_chats said "No recent conversations found."; the list is
-    also complete when a recorded chat is older than 1 January. Otherwise range.since marks how far back it reaches."""
+    also complete when a recorded chat is older than 1 January. Otherwise range.since marks how far back it reaches.
+    src="chatgpt": the list is always the most recent window (range.since always set), and its times are already
+    local, so no city means no "(UTC)" label either."""
+    chatgpt = _src(src) == "chatgpt"
     label = set_tz(tz)
+    if chatgpt and label == "UTC" and not (tz or "").strip():
+        label = None
     lt = time.localtime
     start = time.mktime((year, 1, 1, 0, 0, 0, 0, 0, -1))
     stop = time.mktime((year + 1, 1, 1, 0, 0, 0, 0, 0, -1))
     U = _list_rows(rows)
-    complete = bool(end) or any(t < start for _, t, _, _ in U)
+    complete = not chatgpt and (bool(end) or any(t < start for _, t, _, _ in U))
     T = sorted(t for _, t, _, _ in U if start <= t < stop)
     S = {"year": year}
     if not T:
@@ -407,8 +431,8 @@ def coverage_label(stats):
     return "Your last %d chat%s, since %d %s" % (n, "" if n == 1 else "s", int(m.group(3)), mon)
 
 
-def list_link(stats, llm, base=BASE, look=None):
-    payload = {"v": 1, "q": 2, "s": public_stats(stats, LIST_PUBLIC), "l": list_llm(llm)}
+def list_link(stats, llm, base=BASE, look=None, src="claude"):
+    payload = {"v": 1, "q": 2, "src": _src(src), "s": public_stats(stats, LIST_PUBLIC), "l": list_llm(llm)}
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
     data = base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode("ascii").rstrip("=")
@@ -455,6 +479,8 @@ def main(argv=None):
     ap.add_argument("--quick", action="store_true", help="quick edition: a link from --llm alone, no export")
     ap.add_argument("--list", help="chat-list edition: the chat list rows the agent recorded (JSON lines)")
     ap.add_argument("--end", action="store_true", help="with --list: recent_chats said there are no older chats")
+    ap.add_argument("--src", choices=LIST_SRC, default=LIST_SRC[0],
+                    help="with --list: where the list came from (claude: recent_chats; chatgpt: the recent chats ChatGPT shows)")
     ap.add_argument("--base", default=BASE)
     a = ap.parse_args(argv)
     stats = None
@@ -473,7 +499,7 @@ def main(argv=None):
             print("wrote " + a.stats_out + (" and " + a.digest_out if a.digest_out else ""))
     if a.list:
         rows = read_chatlist(a.list)
-        stats = list_stats(rows, a.year, a.tz, a.end)
+        stats = list_stats(rows, a.year, a.tz, a.end, src=a.src)
         llm = _load(a.llm) if a.llm else {}
         if "genres" not in llm:
             llm["genres"] = list_genres(rows, a.year)
@@ -482,7 +508,7 @@ def main(argv=None):
         t = stats.get("totals") or {}
         print("chat list, %d: %d chats by last activity, time zone %s%s" % (
             a.year, t.get("chats", 0), time.strftime("%z"), "; " + coverage_label(stats) if coverage_label(stats) else ""))
-        payload, url = list_link(stats, llm, a.base, a.look)
+        payload, url = list_link(stats, llm, a.base, a.look, a.src)
         if a.pack:
             _write(a.pack, payload, indent=None)
         print("LIST LINK (%d characters):" % len(url))

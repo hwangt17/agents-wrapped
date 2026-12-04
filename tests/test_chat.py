@@ -98,7 +98,7 @@ def node_cards(payload, quick=False):
     """Card keys and plain text that templates/cards.js makes from a link payload."""
     js = ("const A=require(process.argv[1]);const p=JSON.parse(process.argv[2]);const s=p.s;"
           "if(s.heat&&s.heat.d){const d0=new Date(s.heat.d[0]+'T00:00:00Z'),o={};s.heat.d[1].forEach((v,i)=>{if(v)o[new Date(d0.getTime()+i*864e5).toISOString().slice(0,10)]=v});s.heat.days=o;delete s.heat.d}"
-          "const c=A.build(s,p.l||{},{quick:p.q===1,list:p.q===2});console.log(JSON.stringify(c.map(x=>[x.k,x.html.replace(/<[^>]+>/g,' ')])));")
+          "const c=A.build(s,p.l||{},{quick:p.q===1,list:p.q===2,src:p.src});console.log(JSON.stringify(c.map(x=>[x.k,x.html.replace(/<[^>]+>/g,' ')])));")
     r = subprocess.run([NODE, "-e", js, CARDS_JS, json.dumps(payload)], capture_output=True, text=True, timeout=60)
     if r.returncode:
         raise AssertionError(r.stderr)
@@ -108,7 +108,7 @@ def node_cards(payload, quick=False):
 def list_block():
     with open(CHAT_MD, encoding="utf-8") as fh:
         md = fh.read()
-    blocks = [b for b in re.findall(r"```python\n(.*?)```", md, re.S) if b.startswith("ROWS, YEAR, TZ, END, LOOK")]
+    blocks = [b for b in re.findall(r"```python\n(.*?)```", md, re.S) if b.startswith("ROWS, YEAR, TZ, END, LOOK, SRC")]
     assert len(blocks) == 1, "CHAT.md should have exactly one chat-list block"
     return blocks[0]
 
@@ -347,6 +347,30 @@ def list_rows():
     return rows
 
 
+def app_valid_js():
+    """web/app.js's link check (and the src allowlist it reads), runnable on its own in node."""
+    with open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8") as fh:
+        src = fh.read()
+    return re.search(r"^var SRC = .*;$", src, re.M).group(0) + "\n" + re.search(r"^function valid\(p\) \{.*\}$", src, re.M).group(0)
+
+
+def gpt_rows():
+    """Rows as ChatGPT shows them (made-up titles): compact local times, some hour only, mostly newest first but not
+    sorted, one exact duplicate, Korean and English titles, no ids. The current chat is already left out."""
+    return [
+        ["", "20261203T22:05", "주말 등산 코스 추천", "Travel"],
+        ["", "20261201T09:40", "Fix the flaky login test", "Coding"],
+        ["", "20261120T13", "Sourdough starter help", "Cooking"],        # listed before 22 Nov (not sorted)
+        ["", "20261122T02:15", "왜 잠이 안 올까", "Life"],
+        ["", "20261122T02:15", "왜 잠이 안 올까", "Life"],               # the same title and time twice
+        ["", "20261118T02", "Late-night bug hunt", "Coding"],              # hour only, at night
+        ["", "20261031T23:50", "Halloween costume ideas", "Fun"],
+        ["", "20260923T08:00", "Rename the /swap skill", "Coding"],
+        ["", "20261120T13", "New chat", ""],                              # same time as another chat, other title: kept
+        ["", "not a time", "Broken row", "Coding"],                        # an unreadable time is skipped
+    ]
+
+
 @unittest.skipIf(sys.version_info < (3, 9), "zoneinfo needed")
 class ChatListTest(unittest.TestCase):
     def test_counts_by_last_activity(self):
@@ -411,6 +435,7 @@ class ChatListTest(unittest.TestCase):
         back = chat.unpack(url)
         self.assertEqual(back, json.loads(json.dumps(payload, ensure_ascii=False)))
         self.assertEqual(back["q"], 2)
+        self.assertEqual(back["src"], "claude")
         S = back["s"]
         self.assertFalse(set(S) - set(chat.LIST_PUBLIC))
         for k, subs in chat.LIST_PUBLIC.items():
@@ -444,8 +469,7 @@ class ChatListTest(unittest.TestCase):
         quick = chat.unpack(chat.quick_link(L, 2026)[1])
         self.assertNotIn("q", full)
         self.assertEqual(quick["q"], 1)
-        with open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8") as fh:
-            valid = re.search(r"^function valid\(p\) \{.*\}$", fh.read(), re.M).group(0)
+        valid = app_valid_js()
         if not NODE:
             return
         js = valid + ";const t=JSON.parse(process.argv[1]);console.log(JSON.stringify(t.map(p=>!!valid(p))));"
@@ -496,6 +520,125 @@ class ChatListTest(unittest.TestCase):
                 self.assertIn("Your last 7 chats, since 6 Mar", text, k)
         self.assertIn("Since 6 Mar you were in", dict(cards)["hours"])
 
+    def test_compact_timestamps(self):
+        from zoneinfo import ZoneInfo
+        chat.set_tz("Asia/Seoul")
+        seoul = ZoneInfo("Asia/Seoul")
+        for v, want in (("20261204T11:23", (2026, 12, 4, 11, 23)), ("20261204T1123", (2026, 12, 4, 11, 23)),
+                        ("20261120T13", (2026, 11, 20, 13, 0)), ("20261120T3", (2026, 11, 20, 3, 0)),
+                        ("2026-12-04T11:23", (2026, 12, 4, 11, 23))):
+            self.assertEqual(chat._ts(v), datetime.datetime(*want, tzinfo=seoul).timestamp(), v)
+        for v in ("20261340T11", "20261204T25", "20261204", "yesterday", ""):
+            self.assertIsNone(chat._ts(v), v)
+        # ISO with an offset is still converted, as for Claude.ai rows
+        self.assertEqual(chat._ts("2026-11-28T14:11:11.904752+00:00"), 1795875071.904752)
+        # no zone: the wall clock stays as written in any time zone (never converted)
+        chat.set_tz("America/New_York")
+        t = chat._ts("20261120T13")
+        self.assertEqual(datetime.datetime.fromtimestamp(t, ZoneInfo("America/New_York")).hour, 13)
+
+    def test_chatgpt_dedupe_sort_and_coverage(self):
+        rows = gpt_rows()
+        s = chat.list_stats(rows, 2026, "Asia/Seoul", today=datetime.date(2026, 12, 4), src="chatgpt")
+        self.assertEqual(s["totals"]["chats"], 8)                      # 10 rows - 1 duplicate - 1 unreadable
+        self.assertEqual(s["totals"]["chats_by_month"], [0] * 8 + [1, 1, 4, 2])
+        self.assertEqual(s["clock"]["hourly"][13], 2)                  # hour-only rows count for their hour
+        self.assertEqual(s["clock"]["hourly"][2], 2)
+        self.assertEqual(s["night"]["count"], 2)
+        self.assertEqual(s["range"]["from"], "2026-09-23")
+        self.assertEqual(s["range"]["since"], "2026-09-23")           # ChatGPT: always the recent window
+        self.assertEqual(chat.coverage_label(s), "Your last 8 chats, since 23 Sep")
+        self.assertEqual(s["heat"]["days"]["2026-11-22"], 1)
+        self.assertEqual(s["heat"]["days"]["2026-11-20"], 2)
+        # the order the rows came in doesn't matter
+        self.assertEqual(chat.list_stats(rows[::-1], 2026, "Asia/Seoul", today=datetime.date(2026, 12, 4), src="chatgpt"), s)
+        # still a window even when a chat is older than 1 January
+        old = rows + [["", "20251230T10:00", "Year-end plans", "Planning"]]
+        s2 = chat.list_stats(old, 2026, "Asia/Seoul", today=datetime.date(2026, 12, 4), src="chatgpt")
+        self.assertEqual(s2["range"]["since"], "2026-09-23")
+        self.assertNotIn("since", chat.list_stats(old, 2026, "Asia/Seoul", today=datetime.date(2026, 12, 4))["range"])
+        # no city: the times are already local, so no "(UTC)" label; Claude.ai rows still get it
+        s3 = chat.list_stats(rows, 2026, "", today=datetime.date(2026, 12, 4), src="chatgpt")
+        self.assertNotIn("tz", s3["range"])
+        self.assertEqual(s3["clock"]["hourly"], s["clock"]["hourly"])
+        self.assertEqual(chat.list_stats(list_rows(), 2026, "", today=datetime.date(2026, 12, 4))["range"]["tz"], "UTC")
+        g = chat.list_genres(rows, 2026)
+        self.assertEqual(g[0], {"name": "Coding", "share": 43})       # 3 of the 7 tagged chats
+
+    def test_src_allowlist_and_default(self):
+        rows = gpt_rows()
+        s = chat.list_stats(rows, 2026, "Asia/Seoul", today=datetime.date(2026, 12, 4), src="chatgpt")
+        llm = {"titles": ["주말 등산 코스 추천", "Fix the flaky login test", "Sourdough starter help", "Halloween costume ideas"], "roast": "Forty chats, one mountain.",
+               "three_am": [{"time": "02:15", "text": "왜 잠이 안 올까"}, {"text": "Late-night bug hunt"}], "genres": chat.list_genres(rows, 2026)}
+        self.assertEqual(chat.list_link(s, llm, src="chatgpt")[0]["src"], "chatgpt")
+        self.assertEqual(chat.list_link(s, llm)[0]["src"], "claude")
+        self.assertEqual(chat.list_link(s, llm, src="gemini")[0]["src"], "claude")
+        self.assertEqual(chat.list_stats(rows, 2026, "Asia/Seoul", src="bogus"), chat.list_stats(rows, 2026, "Asia/Seoul"))
+        gpt = chat.unpack(chat.list_link(s, llm, src="chatgpt")[1])
+        self.assertEqual(gpt["l"]["titles"], llm["titles"])               # Korean titles survive the link
+        if not NODE:
+            return
+        old = dict(gpt)
+        del old["src"]                                                    # a q:2 link made before src existed
+        js = app_valid_js() + ";const t=JSON.parse(process.argv[1]);console.log(JSON.stringify(t.map(p=>!!valid(p))));"
+        tests = [gpt, old, dict(gpt, src="claude"), dict(gpt, src="gemini"), dict(gpt, src=["chatgpt"]), dict(gpt, src="toString")]
+        r = subprocess.run([NODE, "-e", js, json.dumps(tests)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(json.loads(r.stdout), [True, True, True, False, False, False], r.stderr)
+        g = chat.LIST_FOOTNOTES["chatgpt"]
+        self.assertEqual(g, "From your recent ChatGPT history (the last chats ChatGPT shows)")
+        cards = dict(node_cards(gpt))
+        for k in ("hours", "clock", "heat", "3am", "genres", "place", "summary"):
+            self.assertIn(g, cards[k], k)
+            self.assertIn("Your last 8 chats, since 23 Sep", cards[k], k)
+            self.assertNotIn("Claude", cards[k], k)
+            self.assertNotIn("last active", cards[k], k)
+        self.assertIn("recent ChatGPT history", cards["cover"])
+        self.assertIn("주말 등산 코스 추천", cards["titles"])
+        self.assertIn("ChatGPT shows only your most recent chats", cards["more"])
+        for p in (old, dict(gpt, src="gemini"), dict(gpt, src={"x": 1})):   # no src (or a bad one reaching build): Claude.ai text
+            c = dict(node_cards(p))
+            self.assertIn(chat.LIST_FOOTNOTE, c["hours"])
+            self.assertIn("Claude.ai chat list", c["cover"])
+        # a short window charts weeks (73 days here), ending on the last day; a long one keeps months
+        self.assertIn("Chats per week", cards["hours"])
+        self.assertNotIn("last activity", cards["hours"])
+        self.assertIn("Since 23 Sep you were in", cards["hours"])
+        two = chat.list_stats([r for r in rows if r[1] >= "20261120"], 2026, "Asia/Seoul", today=datetime.date(2026, 12, 4), src="chatgpt")
+        self.assertIn("Chats per day", dict(node_cards(chat.unpack(chat.list_link(two, llm, src="chatgpt")[1])))["hours"])
+        claude_partial = dict(node_cards(chat.unpack(self.payload(partial=True)[1])))["hours"]
+        self.assertIn("Chats per month (by last activity)", claude_partial)      # 6 Mar to 4 Dec: months
+
+    def test_chatgpt_block_matches_module(self):
+        """The CHAT.md block with SRC = "chatgpt" gives the module's stats and link, and prints hour-only night times as hours."""
+        rows = gpt_rows()
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "aw-chatlist.jsonl")
+            with open(p, "w", encoding="utf-8") as fh:
+                for r in rows:
+                    fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+            llm = {"titles": ["주말 등산 코스 추천", "Late-night bug hunt"], "three_am": [{"text": "Late-night bug hunt"}], "roast": "ok"}
+            src = ("llm = %r\nROWS, YEAR, TZ, END, LOOK, SRC = %r, 2026, 'Asia/Seoul', False, 'glow', 'chatgpt'\n" % (llm, p)) + list_block().split("\n", 1)[1]
+            src += "\nimport json as _j\nprint('STATS=' + _j.dumps(S))\n"
+            r = subprocess.run([sys.executable, "-I", "-c", src], cwd=d, capture_output=True, text=True, timeout=120, env=dict(os.environ, HOME=d))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            b = json.loads(re.search(r"^STATS=(.*)$", r.stdout, re.M).group(1))
+            m = chat.list_stats(rows, 2026, "Asia/Seoul", src="chatgpt")
+            self.assertEqual(b, m)
+            self.assertIn("covers: Your last 8 chats, since 23 Sep", r.stdout)
+            self.assertIn("exact duplicates removed: 1", r.stdout)
+            self.assertIn("1 rows with an unreadable time were skipped", r.stdout)
+            self.assertIn("out of order: 0", r.stdout)
+            self.assertRegex(r.stdout, r"\n\s+02 \(hour only: leave time out\) Late-night bug hunt")
+            self.assertRegex(r.stdout, r"\n\s+02:15 왜 잠이 안 올까")
+            url = re.search(r"^LINK: (\S+)$", r.stdout, re.M).group(1)
+            want = dict(llm, genres=chat.list_genres(rows, 2026))
+            self.assertEqual(chat.unpack(url), json.loads(json.dumps(chat.list_link(m, want, src="chatgpt")[0], ensure_ascii=False)))
+            # the bundle's --src gives the same link
+            out = run_bundle(["--list", p, "--year", "2026", "--tz", "Asia/Seoul", "--src", "chatgpt"], d)
+            back = chat.unpack(re.search(r"^https://\S+$", out, re.M).group(0))
+            self.assertEqual(back["src"], "chatgpt")
+            self.assertEqual(back["s"], chat.list_link(m, {})[0]["s"])
+
     def test_bundle_cli(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "rows.jsonl")
@@ -519,13 +662,13 @@ class ChatListTest(unittest.TestCase):
                     for r in rows:
                         fh.write(json.dumps(r, ensure_ascii=False) + "\n")
                 code = list_block().split("\n", 1)
-                self.assertTrue(code[0].startswith('ROWS, YEAR, TZ, END, LOOK = "~/aw-chatlist.jsonl"'), code[0])
+                self.assertTrue(code[0].startswith('ROWS, YEAR, TZ, END, LOOK, SRC = "~/aw-chatlist.jsonl"'), code[0])
                 llm = {"handle": "sam", "titles": ["Fix the Figma plugin", "Rent was $2,400"], "roast": "ok", "toast": "24/7",
                        "three_am": [{"time": "02:40", "text": "Bread"}, "Tides", {"time": "9am", "text": "x"}, {"text": "Call at 9"}],
                        "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "Q3 Era"}], "diary": ["Day 3.", "Bread again."],
                        "book": {"title": "Forty Ways", "blurb": "A novel in 412 chats."}, "type_name": "The Night Baker", "type_code": "SNCB",
                        "genre_surprise": "Bread science", "place_why": "Because of 2am.", "lines": {"hours": "x"}, "words": [{"w": "hi", "n": 3}]}
-                src = ("llm = %r\nROWS, YEAR, TZ, END, LOOK = %r, 2026, 'America/New_York', %r, 'glow'\n" % (llm, p, end)) + code[1]
+                src = ("llm = %r\nROWS, YEAR, TZ, END, LOOK, SRC = %r, 2026, 'America/New_York', %r, 'glow', 'claude'\n" % (llm, p, end)) + code[1]
                 src += "\nimport json as _j\nprint('STATS=' + _j.dumps(S))\n"
                 r = subprocess.run([sys.executable, "-I", "-c", src], cwd=d, capture_output=True, text=True, timeout=120,
                                    env=dict(os.environ, HOME=d))
@@ -545,7 +688,10 @@ class ChatListTest(unittest.TestCase):
         L = chat_md_section("L")
         for must in ("recent_chats(n=20)", "before=", "10 calls", "No recent conversations found.", "Skip this chat",
                      "last-active", "word for word", "section P", "Never quote a summary", "Content:",
-                     "Search and reference chats", "chats in Projects not"):
+                     "Search and reference chats", "chats in Projects not",
+                     # ChatGPT: the visible recent-chats list, copied exactly, never filled in
+                     "ChatGPT: your recent chats", "fewer than 10", 'SRC = "chatgpt"', "Never guess, invent", "personal_context.search",
+                     "already local", "exact duplicates", "hour only", "recent ChatGPT history", "Reference chat history"):
             self.assertIn(must, L, must)
         P = chat_md_section("P")
         for must in ("cities", "MCP server", "people's names", "companies, clients and employers", "exact addresses",

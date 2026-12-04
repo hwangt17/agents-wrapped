@@ -37,8 +37,10 @@ function deflateToLink(obj) {
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   });
 }
-/* q: none = full (export), 1 = quick (no stats), 2 = chat-list edition (Claude.ai chat list counts) */
-function valid(p) { return p && p.v === 1 && (p.q == null || p.q === 1 || p.q === 2) && p.s && typeof p.s === 'object' && !Array.isArray(p.s) && (p.l == null || (typeof p.l === 'object' && !Array.isArray(p.l))); }
+/* q: none = full (export), 1 = quick (no stats), 2 = chat-list edition (chat list counts). src (q:2): where the list came from;
+   none = 'claude' (older links), anything off the list is rejected */
+var SRC = {claude: 'from your Claude.ai chat list', chatgpt: 'from your recent ChatGPT history'};
+function valid(p) { return p && p.v === 1 && (p.q == null || p.q === 1 || p.q === 2) && (p.src == null || (typeof p.src === 'string' && Object.prototype.hasOwnProperty.call(SRC, p.src))) && p.s && typeof p.s === 'object' && !Array.isArray(p.s) && (p.l == null || (typeof p.l === 'object' && !Array.isArray(p.l))); }
 
 /* fonts: the Google Fonts CSS, put in the page as a <style> so the PNG export can read and embed the rules */
 function loadFonts() {
@@ -66,7 +68,7 @@ function open(p) {
   var V = window.AWLive.start(p, {
     media: window.AWLive.manifestMedia(window.AW_MEDIA), look: 'glow', noHash: true,
     onCard: snd.onCard, onPause: snd.onPause, onView: snd.onView, onEnd: snd.onEnd,
-    meta: p.q === 1 ? 'Quick edition · attach your export for the full stats' : p.q === 2 ? 'Chat-list edition · from your Claude.ai chat list' : [r.from && r.to ? ds(r.from) + ' – ' + ds(r.to) + ' ' + year : year, tools.join(', ')].filter(Boolean).join(' · '),
+    meta: p.q === 1 ? 'Quick edition · attach your export for the full stats' : p.q === 2 ? 'Chat-list edition · ' + SRC[p.src || 'claude'] : [r.from && r.to ? ds(r.from) + ' – ' + ds(r.to) + ' ' + year : year, tools.join(', ')].filter(Boolean).join(' · '),
     footer: 'Made with Agents Wrapped, an unofficial fan project. Your stats live only in this link: there’s no server, nothing was sent to us. Fonts, GIFs and song previews load from Google, GIPHY and Apple.'
   });
   if (!V) { show('landing', 'That link has no cards in it.'); return; }
