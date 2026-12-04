@@ -302,7 +302,9 @@ The cards are the result, shown right in this chat. Reply with a short message, 
 4. The privacy line: "Your stats live only in these images and this link. There's no server, so nothing was sent to us."
 
 If your app can't show images, give the zip and the link line instead (and the privacy line). If `cards()` said
-Pillow is missing, give the link line and the privacy line.
+Pillow is missing or stopped with an error, there are no images, so give the link on its own line as
+`[Open your Agents Wrapped](<the link>)` and say it opens their cards, the video and the looks; in the privacy line,
+leave out "these images and".
 
 Don't paste stats, tables or the digest into the chat. Don't offer `my-agents-wrapped.json` by default. Only if they
 say the link didn't open, offer that file (path B wrote it to `/mnt/data/` when that folder exists) as a download and
