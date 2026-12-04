@@ -48,6 +48,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pause svg,.frame .aw-mute svg{width:45%;height:45%}
 .frame .aw-snd{bottom:9cqh;height:clamp(40px,13cqw,84px);padding:0 6cqw 0 4.4cqw;gap:2.4cqw;font-size:clamp(14px,5cqw,30px);max-width:86cqw;white-space:nowrap}
 .frame .aw-snd svg{width:clamp(16px,5.6cqw,34px);height:clamp(16px,5.6cqw,34px)}
+/* on the cover, "Play with sound" sits in the gap under "wrapped." so it doesn't hide the edition or coverage line */
+.frame .aw-snd.on-cover{bottom:auto;top:65cqh}
 /* title, count, actions */
 .side h2{margin:0;font:800 clamp(40px,calc(var(--k) * 10),170px)/.9 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.045em;text-wrap:balance;overflow-wrap:break-word}
 .side .count{margin:calc(var(--k) * 1.8) 0 calc(var(--k) * 3.6);color:var(--mut);font:600 clamp(14px,calc(var(--k) * 1.9),28px)/1 Geist,sans-serif;font-variant-numeric:tabular-nums}
@@ -60,6 +62,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn.pri{background:var(--pf);color:var(--pg);padding:0 calc(var(--k) * 3.4);box-shadow:calc(var(--k) * .6) calc(var(--k) * .6) 0 color-mix(in srgb,var(--pg) 55%,#000)}
 .btn svg{width:clamp(18px,calc(var(--k) * 2.5),34px);height:clamp(18px,calc(var(--k) * 2.5),34px);flex:none}
 .vnote{margin:calc(var(--k) * 2.4) 0 0}
+.btn[hidden]{display:none}
+/* Save video (web edition): a long label on big screens, a short one in the phone's action bar */
+.btn .vs{display:none}
+.allacts{display:flex;flex-wrap:wrap;gap:calc(var(--k) * 1.2)}
 .toast{position:fixed;left:50%;bottom:calc(var(--k) * 4);transform:translate(-50%,20px);opacity:0;background:var(--pf);color:var(--pg);padding:calc(var(--k) * 1.4) calc(var(--k) * 2.6);border-radius:999px;font-weight:700;font-size:clamp(14px,calc(var(--k) * 1.9),24px);transition:.25s;z-index:20;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 /* styles row (templates/live.js) */
@@ -122,6 +128,7 @@ button{font:inherit;color:inherit;cursor:pointer}
  .acts .btn,.acts .btn.pri{flex:1;height:100%;padding:0 2vw;background:none;color:var(--pf);box-shadow:none;border-radius:0;font-size:clamp(14px,4.2vw,18px);gap:2vw}
  .acts .btn:active{background:var(--soft);transform:none}
  .acts .btn svg{width:clamp(18px,5.2vw,24px);height:clamp(18px,5.2vw,24px)}
+ .acts .btn .vl{display:none}.acts .btn .vs{display:inline}
 }
 /* hover only where there is a pointer that hovers, so a tapped button doesn't stay lit on phones */
 @media (hover:hover){
@@ -179,13 +186,14 @@ button{font:inherit;color:inherit;cursor:pointer}
           <button class="btn pri" data-save="cur">ICON_SAVE Save</button>
           <button class="btn" data-share="cur">ICON_SHARE Share</button>
           <button class="btn" data-send="cur">ICON_SEND Send</button>
+          <button class="btn" data-vid hidden>ICON_VIDEO<span class="vl">Save video</span><span class="vs">Video</span></button>
         </div>
         <p class="hint">Tap the card’s right side for the next one, the left to go back. Arrow keys and space work too.</p>
       </div>
     </div>
   </section>
   <section class="view" id="v-all" hidden>
-    <div class="allbar"><span id="allcount"></span><a class="btn pri" id="saveall" href="__ZIP__" download>ICON_SAVE Save all cards (.zip)</a></div>
+    <div class="allbar"><span id="allcount"></span><span class="allacts"><a class="btn pri" id="saveall" href="__ZIP__" download>ICON_SAVE Save all cards (.zip)</a><button class="btn pri" data-vid hidden>ICON_VIDEO<span class="vl">Save video</span><span class="vs">Video</span></button></span></div>
     <div class="grid" id="grid"></div>
   </section>
 </main>
@@ -198,7 +206,8 @@ button{font:inherit;color:inherit;cursor:pointer}
    passes hooks: O = {cards: [{f, k, t}], meta, video, year, prefix, zip, footer, noHash,
    looks: [[id, name]], look() -> id, setLook(id), live(card) -> bool, mount(el, card), thumb(card) -> html,
    painted(gridEl), file(card, name) -> Promise<File>, saveAll(toast, fetchPng),
-   optional: onCard(index, card), onPause(paused), onView(view), onEnd() (the web edition's music follows these)} */
+   optional: onCard(index, card), onPause(paused), onView(view), onEnd() (the web edition's music follows these),
+   makeVideo({keys, file(i), signal, progress}) -> Promise<{blob, type, ext, note}> (the web edition's Save video)} */
 function awViewer(O){
 var CARDS=O.cards, META=O.meta||'', HAS_VIDEO=!!O.video, VIDEO=O.video||'', YEAR=String(O.year||''), PREFIX=O.prefix||'agents-wrapped';
 if(!HAS_VIDEO&&document.querySelector('.tabs [data-v=watch]')){document.querySelector('.tabs [data-v=watch]').remove();var vw=document.getElementById('v-watch');vw.parentNode.removeChild(vw);}
@@ -206,7 +215,7 @@ var $=function(id){return document.getElementById(id)};
 $('meta').textContent=META;$('yr').textContent=YEAR;document.title='Your '+YEAR+', wrapped';
 if(O.footer)$('foot').textContent=O.footer;
 if(O.saveAll){$('saveall').removeAttribute('href');$('saveall').removeAttribute('download');$('saveall').setAttribute('role','button');$('saveall').onclick=function(e){e.preventDefault();O.saveAll(toast,function(c){return getFile({url:src(c),name:PREFIX+'-'+c.f,type:'image/png'});});};}
-function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2200);}
+function toast(t,hold){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);if(hold!==true)toast.t=setTimeout(function(){e.classList.remove('on')},hold||2200);}
 function src(c){return 'cards/'+c.f;}
 function isLive(c){return !!(O.live&&O.live(c));}
 function lookNow(){return O.look?O.look():'';}
@@ -214,7 +223,7 @@ function lookNow(){return O.look?O.look():'';}
 if(O.looks&&O.setLook){var lk=$('looks');lk.hidden=false;
  lk.innerHTML=O.looks.map(function(x){return '<button type="button" role="radio" data-look="'+x[0]+'">'+x[1]+'</button>';}).join('');
  var mark=function(){Array.prototype.forEach.call(lk.children,function(b){b.setAttribute('aria-checked',b.dataset.look===lookNow())});};mark();
- lk.addEventListener('click',function(e){var b=e.target.closest('[data-look]');if(!b||b.dataset.look===lookNow())return;O.setLook(b.dataset.look);mark();paintGrid();go(cur);});}
+ lk.addEventListener('click',function(e){var b=e.target.closest('[data-look]');if(!b||b.dataset.look===lookNow())return;O.setLook(b.dataset.look);mark();paintGrid();go(cur);vidLook();});}
 // ---- tabs
 var cur=0,timer=null,paused=false,t0=0,DUR=5000;
 document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){show(b.dataset.v)}});
@@ -258,21 +267,45 @@ function save(it){if(!it.url){getFile(it).then(function(f){var u=URL.createObjec
 var FC={};
 function getFile(it){var key=it.url||('live:'+it.name);if(!FC[key])FC[key]=(it.url?fetch(it.url).then(function(r){if(!r.ok)throw new Error('fetch '+r.status);return r.blob()}).then(function(b){return new File([b],it.name,{type:it.type})}):O.file(it.card,it.name)).then(function(f){FC[key].file=f;return f;});FC[key].catch(function(){delete FC[key]});return FC[key];}
 function warm(which){try{getFile(item(which))}catch(e){}}
+function canFile(f){try{return !!(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}));}catch(e){return false;}}
+/* Share hands over the file alone, so it goes straight into a Story or a post (some apps drop the file when text comes
+   with it); Send adds a line for a message. Neither shares the page's link. */
+function shareFile(f,msg){return navigator.share(msg?{files:[f],title:'My '+YEAR+', wrapped',text:msg}:{files:[f]});}
 function share(it,msg){
  var p=getFile(it),ready=p.file;
  /* call share() inside the tap itself when the file is already loaded (Safari needs that) */
  (ready?Promise.resolve(ready):p).then(function(f){
-   if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f],title:'My '+YEAR+', wrapped',text:msg});
+   if(canFile(f))return shareFile(f,msg);
    if(it.type==='image/png'&&navigator.clipboard&&window.ClipboardItem)return navigator.clipboard.write([new ClipboardItem({'image/png':f})]).then(function(){toast('Image copied. Paste it anywhere.')});
    throw 0;
  }).catch(function(e){if(e&&e.name==='AbortError')return;if(window.console)console.warn('share failed:',e);save(it);toast('Saved. Attach it to your post.');});}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-share],[data-send],[data-save]');if(!b)return;
  if(b.dataset.save){save(item(b.dataset.save));return;}
- if(b.dataset.share){share(item(b.dataset.share),'My '+YEAR+' with AI agents, wrapped.');return;}
+ if(b.dataset.share){share(item(b.dataset.share),'');return;}
  var it=item(b.dataset.send);
  if(navigator.share){share(it,'Look what my AI year looked like.');return;}
  save(it);location.href='mailto:?subject='+encodeURIComponent('My '+YEAR+', wrapped')+'&body='+encodeURIComponent('Look what my AI year looked like. The file "'+it.name+'" just saved to your Downloads; attach it here.');});
 if(HAS_VIDEO)setTimeout(function(){warm('video')},1500);
+// ---- Save video (O.makeVideo, the web edition): made from the cards in this style, then saved; where the browser can
+// share files, the button then shares it (a tap of its own: the share sheet needs one, and making takes a while)
+var VS={busy:null,file:null,look:''};
+function vidLabel(st){var ic=st==='ready'?'ICON_SHARE':st==='busy'?'ICON_CLOSE':'ICON_VIDEO',l=st==='ready'?'Share video':st==='busy'?'Cancel video':'Save video',s=st==='busy'?'Cancel':'Video';
+ document.querySelectorAll('[data-vid]').forEach(function(b){b.innerHTML=ic+'<span class="vl">'+l+'</span><span class="vs">'+s+'</span>';b.setAttribute('aria-label',l);});}
+function vidLook(){if(VS.busy){VS.busy.aborted=true;return;}if(VS.file&&VS.look!==lookNow()){VS.file=null;vidLabel('idle');}}
+function vidSave(f){var u=URL.createObjectURL(f);download(u,f.name);setTimeout(function(){URL.revokeObjectURL(u)},60000);}
+function video(){
+ if(VS.busy){VS.busy.aborted=true;toast('Stopping…');return;}
+ if(VS.file&&VS.look===lookNow()){var f=VS.file;if(canFile(f))shareFile(f,'').catch(function(e){if(e&&e.name==='AbortError')return;vidSave(f);toast('Saved '+f.name);});else{vidSave(f);toast('Saved '+f.name);}return;}
+ var sig={aborted:false};VS.busy=sig;VS.file=null;VS.look=lookNow();vidLabel('busy');toast('Making your video…',true);
+ O.makeVideo({keys:CARDS.map(function(c){return c.k}),file:function(i){return getFile(item(String(i)))},signal:sig,
+  progress:function(d,n,ph){if(!sig.aborted)toast(ph==='record'?'Recording your video… '+d+' s left':ph==='finish'?'Finishing your video…':'Making your video… '+d+'/'+n,true);}
+ }).then(function(r){VS.busy=null;if(sig.aborted){var e=new Error('cancelled');e.name='AbortError';throw e;}
+  var f=new File([r.blob],PREFIX+'-'+VS.look+'.'+r.ext,{type:r.type});VS.file=f;vidSave(f);vidLabel(canFile(f)?'ready':'idle');
+  toast('Saved '+f.name+(r.note?'. '+r.note:''),r.note?7000:3500);
+ }).catch(function(e){VS.busy=null;VS.file=null;vidLabel('idle');if(e&&e.name==='AbortError'){toast('Video stopped.');return;}
+  if(window.console)console.warn('video:',e);toast(e&&/browser/.test(e.message||'')?e.message:'Could not make the video. Try again.',5000);});}
+if(O.makeVideo){vidLabel('idle');document.querySelectorAll('[data-vid]').forEach(function(b){b.hidden=false;b.onclick=video;});}
+else document.querySelectorAll('[data-vid]').forEach(function(b){b.remove();});
 var first=O.noHash?'':(location.hash||'').slice(1).replace(/[^a-z]/g,'');if(['watch','story','all'].indexOf(first)<0||(!HAS_VIDEO&&first==='watch'))first=HAS_VIDEO?'watch':'story';show(first);
 return {show:show,go:go};
 }
