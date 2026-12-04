@@ -1,5 +1,6 @@
 /* agents-wrapped card styles. Cards are 360x640 CSS px inside an .awc wrapper (sizes use cqw), rendered at x3.
-   Looks: glow (default), poster, term, edit, b-claude, b-chatgpt, b-codex, b-gemini, b-grok, recap. No company logos or marks. */
+   Looks: glow (default), poster, term, edit, b-claude, b-chatgpt, b-codex, b-gemini, b-grok, recap. The web edition adds the brand looks' company marks (web/brand, docs/brand-marks.md):
+   the owner's file unaltered, small, beside "Unofficial fan project", on the cover (.bmk) and the share card footer (.mk). */
 .awc,.awc *{box-sizing:border-box}
 .awc p{margin:0}
 .awc img{max-width:100%}
@@ -487,6 +488,11 @@
 .sc .foot.sf{margin-top:auto;padding-top:1cqw;font-size:2.7cqw;letter-spacing:.05em}
 .sc .sf .url{display:flex;align-items:center;gap:1.4cqw;text-transform:none;letter-spacing:.01em;font-size:3.1cqw;opacity:1}
 .sc .sf .mk{display:none}
+/* the brand looks' marks (templates/live.js withMark): full opacity, so the mark is never faded into another colour */
+.sc .sf img.mk{display:block;flex:none;max-width:none;object-fit:contain}
+.sc .foot.sf.hm{opacity:1;color:color-mix(in srgb,var(--c-fg) 80%,transparent)}
+.wc .bmk{display:flex;align-items:center;justify-content:flex-end;gap:2.4cqw;margin:-3cqw -1cqw 3.4cqw 0;font:700 2.7cqw var(--c-kfont);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c-fg) 75%,transparent);flex:none}
+.wc .bmk img{display:block;flex:none;max-width:none;object-fit:contain}
 /* per look: the tiles take the look's own colours and fonts */
 [data-look="glow"] .wc.sc{--cq:.54;--cw:.56;--cwd:.58;--s1:#D4F26A;--n1:#0B0A10;--s2:#FF9FD6;--n2:#0B0A10;--s3:#B6A6FF;--n3:#0B0A10;--s4:#FF9C8A;--n4:#0B0A10;--s5:#8FD0FF;--n5:#0B0A10;--s6:#7FF0C4;--n6:#0B0A10;--stc:#D4F26A}
 [data-look="glow"] .wc.sc::before{opacity:.35;top:-44cqw}[data-look="glow"] .wc.sc::after{opacity:.18}

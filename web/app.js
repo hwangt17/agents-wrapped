@@ -89,6 +89,7 @@ function open(p) {
   if (want) { q.delete('card'); try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) { /* file:// */ } }
   var V = window.AWLive.start(p, {
     media: window.AWLive.manifestMedia(window.AW_MEDIA), look: 'glow', noHash: true,
+    marks: window.AW_MARKS || null, /* the brand looks' company marks (web/brand/marks.json) */
     onCard: snd.onCard, onPause: snd.onPause, onView: snd.onView, onEnd: snd.onEnd,
     makeVideo: Vid && Vid.ok() ? Vid.make : null, /* Save video (web/video.js) */
     /* the story: Save video's cut and hold table, so both show the same cards in the same order */

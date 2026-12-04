@@ -1,27 +1,63 @@
 # Brand marks in the brand looks
 
-The five brand looks (Claude, ChatGPT, Codex, Gemini, Grok) borrow each tool's colours and type. They carry **no company
-logo**. We checked each company's own trademark or brand page on 4 Dec 2026 to see whether an unofficial fan project may
-show its mark on the cover and the share card. Four companies' terms require their permission first, so we left those
-marks out. We couldn't open xAI's page or its logo kit from our tools, so the Grok mark is out too for now.
+The five brand looks (Claude, ChatGPT, Codex, Gemini, Grok) borrow each tool's colours and type. On the web edition,
+four of them also show the company's own mark, small, on the cover and on the share card.
 
-| Look | Mark we'd use | Owner's terms | Decision |
+## The owner's decision (4 Dec 2026)
+
+We checked each company's trademark or brand page on 4 Dec 2026 (the table below). Anthropic, OpenAI and Google
+ask for permission or approval before anyone uses their marks. The project owner was told about that risk. They
+decided to add the marks anyway, without asking the companies, because Agents Wrapped is a free, open-source,
+non-commercial fan project. In return, the marks follow four rules:
+
+- we use the official marks, unaltered: the company's own file, byte for byte, in a colour it ships;
+- they stay small and are never the hero: 48 px tall on a 1080 px wide card;
+- they always sit beside the words "Unofficial fan project";
+- nothing on the card suggests the company made, endorsed or sponsored it.
+
+## Where the files come from
+
+All files were downloaded on 4 Dec 2026 and are stored unchanged in `web/brand/`. `web/brand/marks.json` says which
+look shows which file.
+
+| Look | File in `web/brand/` | Source | Owner's terms |
 |---|---|---|---|
-| Claude | Claude spark | [Anthropic Trademark Guidelines](https://www.anthropic.com/legal/trademark-guidelines) (effective 1 Aug 2024): "You may only use our trademarks as specifically permitted by us and only in materials we approve beforehand." It also says no changes to colour are allowed. Logo files come from Anthropic on request (marketing@anthropic.com), for existing business relationships. | **Left out.** Needs Anthropic's prior approval. |
-| ChatGPT | OpenAI Blossom | [OpenAI brand guidelines](https://openai.com/brand/): "Don't use the logo without permission or outside OpenAI's terms." Use it "only when it directly relates to OpenAI services." Requests go to partnercomms@openai.com. | **Left out.** Needs OpenAI's permission. |
-| Codex | OpenAI Blossom (the brand page has no separate Codex mark) | Same OpenAI terms as above. | **Left out.** Same reason. |
-| Gemini | Gemini sparkle | Google's [How to show Google's brand](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/): "To use a Google product icon in your work, create a Partner Marketing Hub account" and "request permission through our approval form." Google's [trademark guidelines](https://partnermarketinghub.withgoogle.com/brands/google/trademarks-and-terms/trademark-guidelines-for-proper-usage/) add: "Use only Google-approved artwork." | **Left out.** Needs Google's approval. |
-| Grok | Grok mark | [xAI brand guidelines](https://x.ai/legal/brand-guidelines) returned 403 Forbidden to our fetch tools, so we couldn't read the page or reach its logo kit. Others quote it as allowing the marks "only to accurately refer to us or our services," with the logo used "exactly as provided at the download link." We didn't verify that wording. | **Not added yet.** It may be allowed, but only from xAI's own kit. |
+| Claude | `claude-spark-clay.svg` (Claude Spark, Clay: the only colour the kit ships) | Anthropic newsroom "Download press kit", [anthropic.com/press-kit](https://www.anthropic.com/press-kit), which redirects to the zip on assets.claude.com: `Anthropic logos/Claude logos/3 Claude Spark/SVG/Claude Spark - Clay.svg` | [Anthropic Trademark Guidelines](https://www.anthropic.com/legal/trademark-guidelines) (effective 1 Aug 2024): "You may only use our trademarks as specifically permitted by us and only in materials we approve beforehand." No changes to colour are allowed. |
+| ChatGPT | `openai-blossom-white.svg` (cover, dark) and `openai-blossom-black.svg` (share card, white) | OpenAI brand page [openai.com/brand](https://openai.com/brand/), "openai-logos.zip" at cdn.openai.com/brand/openai-logos.zip: `SVGs/OAI_OpenAI-Blossom_White.svg` and `SVGs/OAI_OpenAI-Blossom_Black.svg` | [OpenAI brand guidelines](https://openai.com/brand/): "Don't use the logo without permission or outside OpenAI's terms." Use it "only when it directly relates to OpenAI services." |
+| Codex | `openai-blossom-white.svg` (both cards are dark) | Same OpenAI kit. The brand page and its kit have no separate Codex mark, so Codex uses the Blossom. | Same OpenAI terms. |
+| Gemini | `gemini-sparkle.svg` (the full-colour sparkle) | Google's own logo file for Gemini, as gemini.google.com declares it in its `og:logo` tag: www.gstatic.com/lamda/images/gemini_sparkle_aurora_33f86dc0c0257da337c63.svg. **This file isn't from a logo kit.** Google's kit is in the Partner Marketing Hub, which needs an account, so the owner may want to swap or drop this one. The file carries its colour gradient as an embedded JPEG (a `data:image/jpeg` inside the SVG); it links to nothing outside itself. | Google's [How to show Google's brand](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/): "To use a Google product icon in your work, create a Partner Marketing Hub account" and "request permission through our approval form." The [trademark guidelines](https://partnermarketinghub.withgoogle.com/brands/google/trademarks-and-terms/trademark-guidelines-for-proper-usage/) add: "Use only Google-approved artwork." |
+| Grok | none | **Skipped.** [xAI brand guidelines](https://x.ai/legal/brand-guidelines) and every other x.ai page returned 403 Forbidden to curl, our fetch tool and a real browser on 4 Dec 2026, so we couldn't reach the logo kit. Others quote the page as asking for the logo "exactly as provided at the download link", so we didn't use grok.com's favicon or a third-party copy, and we didn't redraw it. | Not read in full. |
 
-## Adding a mark later
+## How they're shown
 
-Do this only once the owner allows it, in writing for the first four, or once xAI's guidelines are read in full for Grok.
+- **Cover:** a row in the top right corner, above the date line: "Unofficial fan project" then the mark.
+- **Share card:** the footer's `.mk` slot, just before agents-wrapped.vercel.app, with "Unofficial fan project" on
+  the same line.
+- `templates/live.js` (`withMark`) adds both when it draws a card in a brand look that has a mark. Every draw goes
+  through it: the story, All cards, the PNG export, Save all and Save video (which is made from the PNGs). It adds
+  nothing to any other card or look.
+- The mark is an `<img src="brand/….svg">`, so it never runs a script or loads another file. html-to-image embeds it in
+  the PNG. It loads from the site itself (`img-src 'self'`); nothing is hotlinked.
+- Its visible height is 4.4cqw (48 px at 1080 wide). The Blossom fills only half of its square, so its box is twice as
+  big with negative margins; the file's viewBox is never cropped.
+- No animation, filter or opacity touches the mark. The share card's footer usually fades to 80% opacity; with a mark
+  it fades the text colour instead, so the mark stays at full strength.
+- The web edition only. The local page (`scripts/build.py`) shows no marks.
 
-1. Save the owner's own file, unchanged, as `web/marks/<look>.svg`. Use the mono black or white version the guideline
-   allows, and don't hotlink it.
-2. Record the source URL and the terms in the table above.
-3. Show it in two places. On the cover, put it small in a corner. On the share card, put it in the footer next to
-   agents-wrapped.vercel.app: the footer's `.mk` slot (`templates/cards.css`, `.sc .sf .mk`) is hidden today. Keep
-   "Unofficial fan project" in small text next to it, never make the mark the hero, and don't animate it.
-4. Check that the Content-Security-Policy in `scripts/build_web.py` still loads it (`img-src 'self'`) and that the PNG
-   and video exports include it.
+## Checks
+
+- `scripts/build_web.py` (`svg_problems`) refuses to build if a mark file has a script, an event handler, a
+  foreignObject, an entity, or a link or `url()` that leaves the file (only `#id` and `data:image/` are allowed).
+- `tests/test_web.py` (`BrandMarkTest`) checks that each look in `marks.json` has its files and that those files are
+  clean. It also checks that only the cover and share card of those looks get a mark, always beside "Unofficial fan
+  project", that other looks get none, and that nothing animates the mark.
+
+## Adding or changing a mark
+
+1. Download the owner's own file from its brand page, press page or logo kit. Save it unchanged in `web/brand/`, and
+   don't hotlink it.
+2. Add the look to `web/brand/marks.json`: `name`, the `cover` and `share` files (pick the version the owner ships for
+   that card's background), and `glyph` (how much of the file's square the mark fills, so it shows at 48 px).
+3. Record the source URL, the date and the terms in the table above.
+4. Run `python3 -m unittest discover -s tests` and `python3 scripts/build_web.py`, then export a cover and a share
+   card PNG in that look and look at them.

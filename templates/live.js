@@ -3,7 +3,7 @@
    styles from the chips, and makes 1080x1920 PNGs on Save with html-to-image (vendored, MIT).
    AWLive.start(payload, cfg): payload = {s: stats, l: llm} (heat may be compact, as in a link), or null with
    cfg.built = the cards cards.js already made (the local page: no stats in the folder, only the finished cards);
-   cfg = {media, built, fontCSS, look, pngLook, pngs: [{f,k,t}], meta, year, prefix, video, zip, footer, noHash,
+   cfg = {media, built, fontCSS, look, pngLook, pngs: [{f,k,t}], meta, year, prefix, video, zip, footer, noHash, marks,
    onCard, onPause, onView, onEnd, makeVideo, and the web edition's story: cut, hold (by card key), gate, sound, onStart,
    onReplay, makeUrl, startKey (passed through to the viewer; makeVideo = web/video.js AWVideo.make)}
    The story's card change keeps the outgoing card up while the incoming one is drawn, then sweeps the incoming card's
@@ -36,8 +36,26 @@ function manifestMedia(man) {
 }
 function addCSS(css) { var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
 
-var STATE = {look: 'glow', year: ''};
-function wrap(c) { return '<div class="gal" data-look="' + STATE.look + '" style="--aw-year:&quot;' + STATE.year + '&quot;"><div class="awc">' + c.html + '</div></div>'; }
+var STATE = {look: 'glow', year: '', marks: null};
+/* The brand looks' company marks (web edition only: cfg.marks = web/brand/marks.json, put in media.js by
+   scripts/build_web.py; the local page has none). The owner's own file, unaltered, as an <img> so html-to-image
+   embeds it in the PNGs and the video. Small, never the hero, always beside "Unofficial fan project": on the cover a
+   row in the top corner, on the share card the footer's .mk slot. MARK_H is the visible mark's height (4.4cqw = 48 px
+   at 1080 wide); a file whose glyph fills only part of its square (m.glyph) gets a bigger box with negative margins. */
+var MARK_H = 4.4;
+function markImg(m, file, cls) {
+  var g = m.glyph > 0 && m.glyph <= 1 ? m.glyph : 1, h = MARK_H / g, pad = (h - MARK_H) / 2;
+  return '<img class="' + cls + '" src="brand/' + file + '" alt="' + m.name + ' logo" width="' + Math.round(h * 10) + '" height="' + Math.round(h * 10) + '"' +
+    ' style="width:' + h.toFixed(2) + 'cqw;height:' + h.toFixed(2) + 'cqw;margin:-' + pad.toFixed(2) + 'cqw">';
+}
+function withMark(c, look, M) {
+  var m = M && Object.prototype.hasOwnProperty.call(M, look) ? M[look] : null;
+  if (!m || !/^[\w.-]+\.svg$/.test(m.cover || '') || !/^[\w.-]+\.svg$/.test(m.share || '') || !/^[\w .-]+$/.test(m.name || '')) return c.html;
+  if (c.k === 'cover') return c.html.replace(/^(<div class="wc[^"]*"[^>]*>)/, '$1<div class="bmk"><span>Unofficial fan project</span>' + markImg(m, m.cover, 'bm') + '</div>');
+  if (c.k === 'summary') return c.html.replace('<div class="foot sf">', '<div class="foot sf hm">').replace('<i class="mk"></i>', markImg(m, m.share, 'mk'));
+  return c.html;
+}
+function wrap(c) { return '<div class="gal" data-look="' + STATE.look + '" style="--aw-year:&quot;' + STATE.year + '&quot;"><div class="awc">' + withMark(c, STATE.look, STATE.marks) + '</div></div>'; }
 /* a live card scaled to fill el (the card is 360x640 CSS px inside); every layer in el scales the same */
 function fitter(el) {
   var fit = function () { var k = 'scale(' + (el.clientWidth / 360) + ')'; Array.prototype.forEach.call(el.querySelectorAll('.lv'), function (lv) { lv.style.transform = k; }); };
@@ -196,7 +214,7 @@ function arm(wc, o) {
   var steps = [], hero = false;
   Array.prototype.forEach.call(wc.children, function (ch) {
     var cl = ch.classList, s = null;
-    if (cl.contains('k') || cl.contains('foot') || cl.contains('sp') || cl.contains('bgph') || cl.contains('mcr')) s = cl.contains('k') ? {t: 'k'} : null;
+    if (cl.contains('k') || cl.contains('foot') || cl.contains('sp') || cl.contains('bgph') || cl.contains('mcr') || cl.contains('bmk')) s = cl.contains('k') ? {t: 'k'} : null;
     else if (cl.contains('big')) { var P = ch.children.length ? null : countParse(ch.textContent); s = P ? {t: 'cu', P: P} : {t: 'punch'}; hero = true; }
     /* the share card: its top (My 2026) is there from the start, its hero tile pops in and the number inside counts up */
     else if (cl.contains('sh')) { var nb = ch.querySelector('.shn'), P2 = nb && !nb.children.length ? countParse(nb.textContent) : null; s = P2 ? {t: 'cu', P: P2, num: nb} : {t: 'tile'}; hero = true; }
@@ -376,6 +394,7 @@ function start(p, cfg) {
   STATE.year = /^\d{4}$/.test(String(cfg.year || S.year)) ? String(cfg.year || S.year) : '';
   var q = new URLSearchParams(location.search).get('look');
   STATE.look = IDS.indexOf(q) > -1 ? q : IDS.indexOf(cfg.look) > -1 ? cfg.look : 'glow';
+  STATE.marks = cfg.marks && typeof cfg.marks === 'object' ? cfg.marks : null;
   if (cfg.fontCSS && typeof cfg.fontCSS === 'string') addCSS(cfg.fontCSS);
   /* p.q = 1: the quick edition (no export yet): words only, no stats; p.q = 2: the chat-list edition (chat list counts; p.src 'claude' or 'chatgpt') */
   var live = cfg.built || root.AgentsWrapped.build(S, L, {media: cfg.media || {}, quick: !!p && p.q === 1, list: !!p && p.q === 2, src: p && p.src}), byK = {};
@@ -432,6 +451,6 @@ function start(p, cfg) {
   return V;
 }
 
-root.AWLive = {start: start, expandHeat: expandHeat, manifestMedia: manifestMedia, addCSS: addCSS, LOOKS: LOOKS,
+root.AWLive = {start: start, expandHeat: expandHeat, manifestMedia: manifestMedia, addCSS: addCSS, LOOKS: LOOKS, withMark: withMark,
   reveal: {RV: RV, parse: countParse, text: countText, sentences: sentences, plan: plan, arm: arm, still: place}};
 })(typeof window !== 'undefined' ? window : this);
