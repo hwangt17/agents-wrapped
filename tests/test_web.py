@@ -349,6 +349,100 @@ class StoryTest(unittest.TestCase):
         self.assertIn("RM?1.5:1", h, "reduced motion: longer holds")
 
 
+LIVE_JS = os.path.join(ROOT, "templates", "live.js")
+
+
+def node_reveal(js, *args):
+    """Run js with R = AWLive.reveal (templates/live.js, no DOM) in node."""
+    return node("const R=require(process.argv[1]).AWLive.reveal;" + js, LIVE_JS, *args)
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class RevealTest(unittest.TestCase):
+    """The story card's reveal (templates/live.js arm/plan, templates/cards.css .wc.rv): count-ups, timing, and that
+    nothing but the story's own card ever animates."""
+
+    def test_count_up_format_and_final_value(self):
+        got = node_reveal("const ps=[0,.05,.1,.2,.35,.5,.7,.9,.99,.999,1];"
+                          "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t=>{const P=R.parse(t);return P&&ps.map(p=>R.text(P,p));})));",
+                          ["1,284", "$4,812.33", "71%", "\u00d7412", "Lv 8", "9,412"])
+        for t, seq in zip(["1,284", "$4,812.33", "71%", "\u00d7412", "Lv 8", "9,412"], got):
+            self.assertEqual(seq[-1], t, "lands on the exact original text")
+            self.assertNotIn(t, seq[:-1], "the final value only shows when the count ends")
+        hours = got[0]
+        self.assertEqual(hours[0], "0")
+        vals = [int(x.replace(",", "")) for x in hours]
+        self.assertEqual(vals, sorted(vals), "never counts down")
+        for x in hours:
+            if int(x.replace(",", "")) >= 1000:
+                self.assertRegex(x, r"^\d,\d{3}$", "written like the final number")
+        self.assertEqual(got[1][0], "$0.00")
+        self.assertTrue(all(re.match(r"^\$[\d,]+\.\d\d$", x) for x in got[1]), got[1])
+        self.assertEqual((got[2][0], got[3][0], got[4][0]), ("0%", "\u00d70", "Lv 0"))
+        none = node_reveal("console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t=>R.parse(t))));",
+                           ["00:47", "Your 2026", "3 of 9", "0", "", "Debugging"])
+        self.assertEqual(none, [None] * 6, "times, two numbers, zero and words don't count")
+
+    def test_timing(self):
+        steps = {"hours": [{"t": "k"}, {"t": "cu"}, {"t": "text"}, {"t": "text"}, {"t": "chart", "n": 12, "g": "gb"}, {"t": "text"}],
+                 "3am": [{"t": "k"}, {"t": "list", "n": 4, "g": "list"}, {"t": "text"}],
+                 "genres": [{"t": "k"}, {"t": "list", "n": 5, "g": "list"}, {"t": "text"}, {"t": "text"}],
+                 "titles": [{"t": "k"}, {"t": "list", "n": 10, "g": "list"}],
+                 "roast": [{"t": "k"}, {"t": "roast", "parts": [4, 1]}],
+                 "summary": [{"t": "k"}, {"t": "head"}, {"t": "text"}, {"t": "list", "n": 9, "g": "tile"}, {"t": "text"}],
+                 "heat": [{"t": "k"}, {"t": "head"}, {"t": "chart", "n": 365, "g": "cell"}]}
+        got = node_reveal("const S=JSON.parse(process.argv[2]),o={};for(const k in S)o[k]=R.plan(S[k]);"
+                          "console.log(JSON.stringify({p:o,RV:R.RV,gaps:[4,5,10].map(n=>R.plan([{t:'list',n,g:'list'}]).gap[0])}));", steps)
+        RV = got["RV"]
+        self.assertTrue(1200 <= RV["COUNT"] <= 1600, "the number counts up for 1.2-1.6 s")
+        self.assertTrue(400 <= RV["START"] <= 500, "starts as the sweep lands")
+        for k, p in got["p"].items():
+            self.assertEqual(p["at"][0], 0, k + ": the kicker is there from the start")
+            self.assertLessEqual(p["end"], 2700, k + ": everything has landed within about 2.5 s of the start")
+        for g in got["gaps"]:
+            self.assertTrue(220 <= g <= 400, "list items come 220-400 ms apart: %s" % g)
+        self.assertLess(got["p"]["roast"]["end"] - 500, 2700)
+
+    def test_reduced_motion_skips_it(self):
+        got = node_reveal("console.log(JSON.stringify([R.plan([{t:'k'},{t:'cu'}],{reduce:true}),R.arm({children:[]},{reduce:true})]));")
+        self.assertEqual(got, [None, None])
+        live = open(LIVE_JS, encoding="utf-8").read()
+        self.assertIn("if ((o && o.reduce) || (REDUCE && REDUCE.matches) || !wc) return null;", live)
+        css = open(os.path.join(ROOT, "templates", "cards.css"), encoding="utf-8").read()
+        self.assertIn("@media (prefers-reduced-motion:reduce){.wc.rv [data-rv],.wc.rv [data-rv]::after{animation:none!important}}", css)
+        self.assertIn("(O.lead?O.lead(c):0))*(RM?1.5:1)", viewer_html(), "the hold adds the reveal's length (none: reduced motion)")
+
+    def test_sentences_join_back(self):
+        t = "214 \u201cquick questions\u201d. None were quick. You typed \u201cmake it pop\u201d 37 times. That\u2019s not a spec."
+        got = node_reveal("console.log(JSON.stringify(R.sentences(process.argv[2])));", t)
+        self.assertEqual(len(got), 4)
+        self.assertEqual("".join(got), t)
+
+    def test_only_the_story_card_animates(self):
+        """PNGs, Save all, Save video and All cards draw the card as it is: only the story's mount ever arms a reveal,
+        and the hidden first frame exists only under .wc.rv."""
+        live = open(LIVE_JS, encoding="utf-8").read()
+        body = live[live.index("function cardFile("):live.index("/* ---------- save all")]
+        self.assertIn("host.innerHTML = wrap(c);", body)
+        for bad in ("arm(", "stage(", "place(", "swap(", " rv"):
+            self.assertNotIn(bad, body, "the PNG is made from the card's own markup")
+        self.assertIn("place(el, c, false)", live, "All cards: stills")
+        self.assertRegex(live, r"if \(story\) \{\s*var R = stage\(", "place only stages the story's card")
+        self.assertIn("swap(el, c, dir, st)", live)
+        self.assertEqual(len(re.findall(r"(?<!function )stage\(el, wc, c, st\)", live)), 2, "called from place and swap, nowhere else")
+        self.assertNotIn("classList.add('go')", live, "the story no longer uses the landing page's .go entrance")
+        css = re.sub(r"/\*.*?\*/", "", open(os.path.join(ROOT, "templates", "cards.css"), encoding="utf-8").read(), flags=re.S)
+        for rule in re.findall(r"[^{}]*(?:data-rv|rv-hold|rv-cu|rv-land)[^{]*\{", css):
+            for sel in rule.rstrip("{").split(","):
+                if sel.strip() and not sel.strip().startswith("@"):
+                    self.assertTrue(sel.strip().startswith(".wc.rv"), "only under .wc.rv: " + sel)
+        h = viewer_html()
+        self.assertIn("O.mount($('slive'),c,dir||0,{wait:ST.gated,still:paused||ST.ended})", h)
+        self.assertIn("if(O.onStart)O.onStart(!!sound,CARDS[cur]);if(O.reveal)O.reveal('play');", h, "the first card's reveal plays after the Start tap")
+        self.assertIn("if(O.reveal)O.reveal(paused?'pause':'resume');", h, "Pause freezes the reveal")
+        self.assertIn("file:function(i){return getFile(item(String(i)))}", h, "Save video draws from the PNGs")
+
+
 def node_sound(calls):
     return node("const S=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(c=>S[c[0]].apply(null,c.slice(1)))));", SOUND_JS, calls)
 
