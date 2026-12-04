@@ -64,7 +64,8 @@ function quit(el) {
 }
 function stage(el, wc, c, st) {
   var R = st && st.still ? null : arm(wc, {gate: !!(st && st.wait)});
-  el._rv = R; c._lead = R ? R.lead : 0;
+  /* a look change keeps the card's lead: the story clock keeps going, so its hold (and progress bar) mustn't shrink */
+  el._rv = R; c._lead = R ? R.lead : st && st.look ? c._lead || 0 : 0;
   return R;
 }
 /* the story's change of card: dir 1 forward (the sweep rises from the bottom, like Glow's ripples), -1 back (from the
@@ -391,7 +392,8 @@ function start(p, cfg) {
       try { var u = new URL(location.href); if (id === (cfg.look || 'glow')) u.searchParams.delete('look'); else u.searchParams.set('look', id); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* file:// pages can't change their URL */ }
     },
     live: isLive,
-    /* st = {wait: behind the Start screen (the reveal waits for reveal('play')), still: paused or ended (no reveal)} */
+    /* st = {wait: behind the Start screen (the reveal waits for reveal('play')), still: paused or ended (no reveal), look:
+       only the look changed} */
     mount: function (el, c, dir, st) { storyEl = el; return swap(el, c, dir, st); },
     reveal: function (a) { var R = storyEl && storyEl._rv; if (R) { if (a === 'end') { R.stop(); storyEl._rv = null; } else if (a === 'play') R.go(); else R.hold(a === 'pause'); } },
     lead: function (c) { return c._lead || 0; },

@@ -437,11 +437,13 @@ class RevealTest(unittest.TestCase):
                 if sel.strip() and not sel.strip().startswith("@"):
                     self.assertTrue(sel.strip().startswith(".wc.rv"), "only under .wc.rv: " + sel)
         h = viewer_html()
-        self.assertIn("O.mount($('slive'),c,dir||0,{wait:ST.gated,still:!ST.gated&&(paused||ST.ended||!!look)})", h)
+        self.assertIn("O.mount($('slive'),c,dir||0,{wait:ST.gated,still:!ST.gated&&(paused||ST.ended||!!look),look:!!look})", h)
         self.assertIn("mountCur(0,true);", h, "a look change shows the card at once (the story clock keeps going)")
         self.assertIn("if(O.onStart)O.onStart(!!sound,CARDS[cur]);if(O.reveal)O.reveal('play');", h, "the first card's reveal plays after the Start tap")
         self.assertIn("if(O.reveal)O.reveal(paused?'pause':'resume');", h, "Pause freezes the reveal")
         self.assertIn("ST.ended=true;if(O.reveal)O.reveal('end');", h, "the ending shows the last card built up, even if paused mid-reveal")
+        self.assertIn("still:!ST.gated&&(paused||ST.ended||!!look),look:!!look}", h, "a look change tells mount, so the card keeps its lead")
+        self.assertIn("c._lead = R ? R.lead : st && st.look ? c._lead || 0 : 0;", open(LIVE_JS, encoding="utf-8").read(), "a look change doesn't shorten the card's hold")
         self.assertIn("file:function(i){return getFile(item(String(i)))}", h, "Save video draws from the PNGs")
 
 
