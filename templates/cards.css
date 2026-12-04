@@ -294,6 +294,40 @@
 @keyframes tSlide{from{transform:translateX(105%) rotate(8deg)}}
 @keyframes tDrop{0%{transform:translateY(-100%)}70%{transform:translateY(4%)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.wc.go,.wc.go *,.wc .art *,.wc .tc-bot *{animation:none!important}}
+/* the story card's reveal (templates/live.js arm): each piece carries data-rv (how it enters) and --di (when, from the
+   reveal's start); rv-hold freezes everything on its first frame (under the sweep, behind Start, on Pause). Only the
+   story's card ever has .rv: All cards, the PNGs and the video draw the card as it is. */
+.wc.rv [data-rv]{animation-duration:.5s;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both;animation-delay:var(--di,0ms)}
+.wc.rv [data-rv=rise]{animation-name:rvRise}
+.wc.rv [data-rv=head]{animation-name:rvHead;animation-duration:.55s}
+.wc.rv [data-rv=cu]{animation-name:rvRise;animation-duration:.35s}
+.wc.rv .rv-cu{font-variant-numeric:tabular-nums}
+.wc.rv [data-rv].rv-land{animation-name:rvLand;animation-duration:.55s;animation-delay:0ms;animation-timing-function:cubic-bezier(.3,1.5,.5,1)}
+.wc.rv [data-rv=land]{animation-name:rvLand;animation-duration:.55s;animation-timing-function:cubic-bezier(.3,1.5,.5,1)}
+.wc.rv [data-rv=punch]{animation-name:rlPunch;animation-duration:.75s;animation-timing-function:cubic-bezier(.2,1.5,.4,1)}
+.wc.rv [data-rv=item]{animation-name:rvItem;animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.9,.25,1)}
+.wc.rv [data-rv=pop]{animation-name:rlPop;animation-timing-function:cubic-bezier(.2,1.5,.4,1)}
+.wc.rv [data-rv=cell]{animation-name:rlPop;animation-duration:.35s}
+.wc.rv [data-rv=sent]{animation-name:rvSent;animation-duration:.45s;animation-timing-function:ease-out}
+.wc.rv [data-rv=type]{animation-name:rlType;animation-duration:.9s;animation-timing-function:steps(14)}
+.wc.rv [data-rv=art]{animation-name:rlBounce;animation-duration:.8s;animation-timing-function:cubic-bezier(.2,1.6,.4,1)}
+.wc.rv [data-rv=fade]{animation-name:rvFade;animation-duration:.4s}
+.wc.rv [data-rv=gy]{animation-name:gBar;animation-duration:.7s}
+.wc.rv [data-rv=gx]{animation-name:gBarX;animation-duration:.8s}
+.wc.rv .art .mt{transform-box:fill-box;transform-origin:center}
+.wc.rv [data-rv=dot]{animation-name:gPop;animation-timing-function:cubic-bezier(.2,1.6,.4,1)}
+.wc.rv [data-rv=growh]{animation-name:rlGrowH;animation-duration:.8s}
+.wc.rv [data-rv=growx]{animation-name:rlGrowW;animation-duration:.8s}
+.wc.rv [data-rv=barw]::after{animation:rlGrowW .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--di,0ms)}
+.wc.rv [data-rv=ken]{animation-name:kenBurns;animation-duration:7s;animation-timing-function:ease-out}
+.wc.rv.rv-hold,.wc.rv.rv-hold *,.wc.rv.rv-hold *::after{animation-play-state:paused!important}
+@keyframes rvRise{from{opacity:0;transform:translateY(5cqw)}}
+@keyframes rvHead{from{opacity:0;transform:translateX(-10%)}}
+@keyframes rvItem{from{opacity:0;transform:translateX(-7cqw)}}
+@keyframes rvSent{from{opacity:0;filter:blur(2px)}}
+@keyframes rvFade{from{opacity:0}}
+@keyframes rvLand{0%{transform:none}35%{transform:scale(1.14)}70%{transform:scale(.97)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.wc.rv [data-rv],.wc.rv [data-rv]::after{animation:none!important}}
 /* company looks: a nod to each tool's colours and type, no logos or marks */
 [data-look^="b-"] .wc{--c-kfont:'Geist Mono',monospace;--c-font:'Geist',sans-serif;--c-hfont:'Geist',sans-serif;--c-qfont:'Geist',sans-serif;--c-hw:700;--c-qw:600;--c-track:-.03em;--c-case:none}
 [data-look^="b-"] .wc .k{letter-spacing:.04em}
