@@ -353,7 +353,8 @@ Rules for the quick edition:
 - The same tone as step 3, and section P (What may be shown).
 - Genres are specific and characterful ("Menu translation", "Race pacing math"), never generic buckets like
   "Research", "Language" or "Writing".
-- If you know too little about them, say so in one line and suggest waiting for the export instead.
+- If you know too little about them, say so in one line and suggest waiting for the export instead, or, where no
+  export is read (Grok, Grok Bot), offer the interview edition (section I).
 - In Claude.ai without the `recent_chats` tool, add one line: "On a paid plan, turn on Settings → Your Claude → Search
   and reference chats and start a new chat, and I can count your real chats (section L)."
 - In ChatGPT when you can't see a list of their recent chats (or it has fewer than 10), add one line: "With Settings →
