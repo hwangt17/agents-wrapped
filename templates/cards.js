@@ -900,7 +900,9 @@ F.type = function (S, L, X) {
       var w = word(a, i), mean = own(TYPE_MEAN, w), ln = why[i] || '';
       if (X.list && i === 1) {
         var ks = w === 'day' ? ['6-12', '12-18'] : ['18-24', '0-6'], k = num(b[ks[1]]) && b[ks[1]] > (num(b[ks[0]]) ? b[ks[0]] : -1) ? ks[1] : ks[0];
-        if (num(b[k]) && b[k] > 0) ln = fmt(b[k]) + '% of your chats were ' + own(CLOCK_WHEN, k) + '.';
+        /* only when the counts back the guessed letter (its half of the clock is at least half the chats); else no line */
+        var half = (num(b[ks[0]]) ? b[ks[0]] : 0) + (num(b[ks[1]]) ? b[ks[1]] : 0);
+        if (num(b[k]) && b[k] > 0) ln = half >= 50 ? fmt(b[k]) + '% of your chats were ' + own(CLOCK_WHEN, k) + '.' : '';
       }
       if (ln) any = true;
       return '<p><b>' + esc(code[i]) + '</b><span><strong>' + mean[0] + '</strong> ' + mean[1] + (ln ? '<em>' + esc(ln) + '</em>' : '') + '</span></p>';

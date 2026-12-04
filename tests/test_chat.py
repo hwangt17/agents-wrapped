@@ -658,6 +658,11 @@ class ChatListTest(unittest.TestCase):
         self.assertNotIn("Up at 3am", t)
         self.assertIn("% of your chats were between", t)              # D/N from the counted clock
         self.assertRegex(t, r"S\s+solo\s+N\s+night\s+C\s+checks\s+B\s+brief")   # tile words follow the letters
+        p = chat.unpack(self.payload(**llm)[1])
+        b = p["s"]["clock"]["buckets"]
+        night = b.get("18-24", 0) + b.get("0-6", 0) >= 50
+        flip = dict(p, l=dict(p["l"], type_code="SDCB" if night else "SNCB"))
+        self.assertNotIn("% of your chats were", dict(node_cards(flip))["type"])   # a guess the clock contradicts gets no clock line
         e = cards["eras"]
         e = re.sub(r"\s+", " ", e)
         self.assertIn("The Setup Era 4 chats", e)                     # Jan–Mar: 1 Jan + 3 in March
