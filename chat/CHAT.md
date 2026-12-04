@@ -284,10 +284,11 @@ Reply with a short message:
 
 1. The link, as one clickable link: `[Open your Agents Wrapped](<the link>)`.
 2. One line: "Your stats live only in this link. There's no server, so nothing was sent to us."
-3. Offer `my-agents-wrapped.json` (path B wrote it to `/mnt/data/` when that folder exists) as a download link. If the link doesn't open, they can drop that file on https://agents-wrapped.vercel.app.
-4. One line: they can save each card as an image and share it, and switch styles on the page if they change their mind.
+3. One line: they can save each card as an image and share it, and switch styles on the page if they change their mind.
 
-Don't paste stats, tables or the digest into the chat.
+Don't paste stats, tables or the digest into the chat. Don't offer `my-agents-wrapped.json` by default: the link is
+the whole result. Only if they say the link didn't open, offer that file (path B wrote it to `/mnt/data/` when that
+folder exists) as a download and say they can drop it on https://agents-wrapped.vercel.app.
 
 ## P. What may be shown (every edition)
 
