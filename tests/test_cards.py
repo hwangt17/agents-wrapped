@@ -3,6 +3,7 @@
 Run: python3 -m unittest discover -s tests
 """
 
+import ast
 import contextlib
 import datetime
 import io
@@ -85,7 +86,27 @@ class BlockTest(unittest.TestCase):
         self.assertEqual(len(blocks), 1, "CHAT.md should have exactly one cards block")
         self.assertEqual(blocks[0], read("scripts", "collect", "chat_cards.py"))
         self.assertTrue(blocks[0].isascii(), "keep the block ASCII (\\u escapes) so it copies cleanly")
-        self.assertLess(len(blocks[0].splitlines()), 260)
+        self.assertLess(len(blocks[0].splitlines()), 230)
+
+    def test_no_shared_names_with_other_blocks(self):
+        """Chat sandboxes share one namespace: re-running a link block after the cards block must not overwrite its names."""
+        def names(src):
+            out = set()
+            for node in ast.parse(src).body:
+                for x in ast.walk(node):
+                    if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store) and x.col_offset == getattr(node, "col_offset", -1) or \
+                            isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store) and node is not x and not isinstance(node, (ast.FunctionDef, ast.Lambda)):
+                        out.add(x.id)
+                    if isinstance(x, ast.FunctionDef) and (x is node or isinstance(node, (ast.If, ast.Try))):
+                        out.add(x.name)
+            return out
+        blocks = re.findall(r"```python\n(.*?)```", md(), re.S)
+        cards = [b for b in blocks if b.startswith("# Agents Wrapped in-chat cards")][0]
+        mine = names(cards)
+        self.assertIn("cards", mine)
+        for b in blocks:
+            if b is not cards:
+                self.assertFalse(mine & names(b), b[:40])
 
     def test_reply_step_shows_the_cards(self):
         five, c = section("5"), section("C")
@@ -176,6 +197,10 @@ class RenderTest(unittest.TestCase):
         self.assertIn("Your last 39 chats, since 1 Nov", lk)                  # the coverage line, on the counted cards
         self.assertIn("Since 1 Nov you were in", lk)
         self.assertIn("From your recent ChatGPT history", lk)
+        self.assertIn("Counted from the times ChatGPT shows for your recent chats.", lk.replace(" | ", " "))
+        self.assertIn("Counted by when each chat was last active.", lc.replace(" | ", " "))
+        self.assertIn("Your top chat genres |", lc + " |")                    # counted shares: no "(our guess)", as on the site
+        self.assertIn("Your agent type (our guess)", lc)
         self.assertNotIn("this year", lk.lower())
         self.assertIn("(our guess)", quick)
         self.assertIn("(from your answers)", inter)
@@ -232,6 +257,13 @@ class RenderTest(unittest.TestCase):
                 files, boxes = run(url, out=d, fonts=self.fonts, show=False)
                 self.check_boxes(boxes, files)
                 self.assertTrue(any(t.endswith(("…", "...")) for _, t, _ in boxes))
+
+    def test_last_resort_font(self):
+        """No TrueType font found at all: Pillow's own font still draws every card."""
+        with tempfile.TemporaryDirectory() as d:
+            files, boxes = run(self.links["full"], out=d, fonts={}, show=False)
+            self.assertTrue(6 <= len(files) - 2 <= 9)
+            self.assertTrue(boxes)
 
     def test_cli_cards(self):
         with tempfile.TemporaryDirectory() as d:
