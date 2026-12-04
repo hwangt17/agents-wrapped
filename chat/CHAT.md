@@ -545,7 +545,7 @@ probably off).
    > I can see your most recent ChatGPT chats (titles and times). I can count those for real numbers now, or you can
    > wait for the export for the whole year. Go?
 
-   If yes, ask the style question from step 1, and ask for or confirm the city once ("Seoul time, right?"). The times
+   If yes, ask the style question from step 1, and ask for or confirm the city once ("<their city> time, right?" if you already know it). The times
    you see are already local: never convert them. The city only makes the card label right.
 2. **Copy the rows exactly as you see them**, all in one L3 cell (same file, same format), with `""` for the uuid:
    `["", "20261204T11:23", "<title as shown>", "<genre tag>"]`.
