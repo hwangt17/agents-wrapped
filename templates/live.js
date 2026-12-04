@@ -199,7 +199,7 @@ function arm(wc, o) {
     if (cl.contains('k') || cl.contains('foot') || cl.contains('sp') || cl.contains('bgph') || cl.contains('mcr')) s = cl.contains('k') ? {t: 'k'} : null;
     else if (cl.contains('big')) { var P = ch.children.length ? null : countParse(ch.textContent); s = P ? {t: 'cu', P: P} : {t: 'punch'}; hero = true; }
     /* the share card: its top (My 2026) is there from the start, its hero tile pops in and the number inside counts up */
-    else if (cl.contains('sh')) { var nb = ch.querySelector('.shn'), P2 = nb && !nb.children.length ? countParse(nb.textContent) : null; s = P2 ? {t: 'cu', P: P2, num: nb} : {t: 'punch'}; hero = true; }
+    else if (cl.contains('sh')) { var nb = ch.querySelector('.shn'), P2 = nb && !nb.children.length ? countParse(nb.textContent) : null; s = P2 ? {t: 'cu', P: P2, num: nb} : {t: 'tile'}; hero = true; }
     else if (cl.contains('st')) s = {t: 'k'};
     else if (cl.contains('h')) s = {t: hero ? 'text' : 'head'};
     else if (cl.contains('q')) s = {t: 'type'};
@@ -262,7 +262,7 @@ function arm(wc, o) {
         t += 180 + Math.max(0, x.ss.length - 1) * g + 520;
       });
     } else if ((s.t === 'head' || s.t === 'punch') && o && o.gate) { rvTag(el, 'land', a); rvOrigin(el); }
-    else rvTag(el, s.t === 'head' ? 'head' : s.t === 'punch' ? 'punch' : s.t === 'type' ? 'type' : s.t === 'art' ? 'art' : s.t === 'fade' ? 'fade' : 'rise', a);
+    else rvTag(el, s.t === 'head' ? 'head' : s.t === 'punch' ? 'punch' : s.t === 'tile' ? 'pop' : s.t === 'type' ? 'type' : s.t === 'art' ? 'art' : s.t === 'fade' ? 'fade' : 'rise', a);
     if (s.t === 'art' || s.t === 'fade' || s.t === 'chart') Array.prototype.forEach.call(el.querySelectorAll('.ph .cap'), function (cp) { rvTag(cp, 'punch', a + 450); });
   });
   Array.prototype.forEach.call(wc.querySelectorAll('.ph img,.bgph img'), function (im) { rvTag(im, 'ken', 0); });

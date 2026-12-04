@@ -447,7 +447,7 @@
 .sc .sh{border-radius:var(--r);padding:3.4cqw 4cqw 3cqw;display:flex;flex-direction:column;gap:.6cqw;position:relative}
 .sc .shk{display:flex;justify-content:space-between;align-items:baseline;gap:3cqw}.sc .shk em{font-size:2.8cqw!important;text-align:right}
 .sc .shn,.sc .sr>.n b{--cw:var(--cwd)}
-.sc .shr{display:flex;align-items:flex-end;gap:4cqw;margin-top:.4cqw}
+.sc .shb{display:flex;align-items:flex-end;gap:4cqw;margin-top:.4cqw}
 .sc .shn{font:var(--c-hw) min(18cqw,calc(52cqw / (var(--len) * var(--cw))))/.8 var(--c-hfont);letter-spacing:-.045em;margin:0 0 0 -.4cqw;padding-right:1.6cqw;white-space:nowrap}
 .sc .shw{font:var(--c-hw) min(10cqw,calc(74cqw / (var(--len) * var(--cw))))/1 var(--c-hfont);letter-spacing:var(--c-track);margin:1.2cqw 0 .4cqw;white-space:nowrap}
 .sc .sh em,.sc .sr em{font:600 3.1cqw/1.2 var(--c-font);font-style:normal;opacity:.85}
@@ -468,6 +468,11 @@
 .sc .tk em{font:var(--c-hw) 6.6cqw/.8 var(--c-hfont)!important;letter-spacing:-.03em;opacity:1!important;text-align:right;white-space:nowrap}.sc .tk em.s{font-size:4.4cqw!important}
 .sc .sz{font:var(--c-qw) min(6cqw,calc(90cqw / ((var(--len) + 2) * var(--cq))))/1.16 var(--c-qfont);letter-spacing:-.01em;padding:0 .4cqw;white-space:nowrap}
 .sc .sz span::before{content:"“";color:var(--stc)}.sc .sz span::after{content:"”";color:var(--stc)}
+.sc .sz.nq span::before,.sc .sz.nq span::after{content:none} /* the line brings its own quote marks */
+/* one tile or none: the hero takes the room instead of an empty grid */
+.wc.sc:not(:has(.sr ~ .sr)):not(:has(.sr>div+div)) .sh{flex:1 1 auto;justify-content:center}
+.wc.sc:not(:has(.sr ~ .sr)):not(:has(.sr>div+div)) .sg{flex:0 0 26cqw}
+.wc.sc:not(:has(.sr ~ .sr)):not(:has(.sr>div+div)) .shw{font-size:min(14cqw,calc(74cqw / (var(--len) * var(--cw))))}
 .sc .ss{display:flex;flex-direction:column;gap:1.2cqw}
 .sc .ssl{display:flex;justify-content:space-between;gap:3cqw;font:700 2.5cqw/1.2 var(--c-kfont);letter-spacing:.06em;text-transform:uppercase;opacity:.75}
 .sc .ssl span:last-child:not(:first-child){text-align:right;text-transform:none;letter-spacing:.01em;font-weight:600}
@@ -479,7 +484,7 @@
 .sc .ser div{border-radius:calc(var(--r) * .7);padding:2cqw 2.4cqw;min-width:0}
 .sc .ser b{display:block;font:var(--c-hw) min(3.6cqw,calc(22cqw / (var(--len) * var(--cw))))/1.08 var(--c-hfont);margin-top:.6cqw;white-space:nowrap}
 .sc .note{font:500 2.6cqw/1.3 var(--c-kfont);opacity:.6;margin:0;-webkit-line-clamp:unset;line-clamp:unset;display:block}
-.sc .foot.sf{padding-top:1cqw;font-size:2.7cqw;letter-spacing:.05em}
+.sc .foot.sf{margin-top:auto;padding-top:1cqw;font-size:2.7cqw;letter-spacing:.05em}
 .sc .sf .url{display:flex;align-items:center;gap:1.4cqw;text-transform:none;letter-spacing:.01em;font-size:3.1cqw;opacity:1}
 .sc .sf .mk{display:none}
 /* per look: the tiles take the look's own colours and fonts */

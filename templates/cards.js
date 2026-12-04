@@ -1019,25 +1019,25 @@ F.more = function (S, L, X) {
    of three short numbers, rows of two, a wide row for a quote or the song); the roast's zinger, whole; a strip along
    the bottom (every day of the year, the chat clock, or the eras) and the site's address. Each tile: [label, value,
    kind 'n' short number | 'w' word | 'l' wide, small line under it]. */
-/* "One. Two." -> ["One.", "Two."] */
+/* "One. Two." -> ["One.", "Two."]; Japanese and Chinese sentences end on 。！？ with no space after */
 function sents(t) {
   var out = [], cur = '';
-  String(t).trim().split(/(\s+)/).forEach(function (w) { cur += w; if (/[.!?…][”’"')\]]*$/.test(w)) { out.push(cur.trim()); cur = ''; } });
+  String(t).trim().split(/(\s+)/).forEach(function (w) { cur += w; if (/[.!?…。！？][”’"')\]」』]*$/.test(w)) { out.push(cur.trim()); cur = ''; } });
   if (cur.trim()) out.push(cur.trim());
-  return out;
+  return [].concat.apply([], out.map(function (x) { return x.match(/[^。！？]+(?:[。！？]+[”’"')\]」』]*|$)/g) || [x]; })).filter(function (x) { return x.trim(); });
 }
 /* the zinger: the whole roast when it's short, else its last two sentences (set-up and punchline) when they fit in about
-   90 characters, else the last one, else the shortest that still says something; never cut */
+   90 letter widths, else the last one, else the shortest that still says something; never cut */
 var ZMAX = 90;
 function zinger(L) {
   var src = [L.roast, L.toast, get(L, 'lines.type')].concat(arr(L.diary)).filter(function (x) { return typeof x === 'string' && x.trim(); })[0];
   if (!src) return null;
-  src = src.trim(); if (src.length <= ZMAX) return src;
-  var s = sents(src), n = s.length, two = n > 1 ? s[n - 2] + ' ' + s[n - 1] : '';
-  if (two && two.length <= ZMAX) return two;
-  if (s[n - 1].length >= 25 && s[n - 1].length <= ZMAX) return s[n - 1];
-  var ok = s.filter(function (x) { return x.length >= 25 && x.length <= ZMAX; }).sort(function (a, b) { return a.length - b.length; });
-  return ok[0] || s.slice().sort(function (a, b) { return a.length - b.length; })[0];
+  src = src.trim(); if (wl(src) <= ZMAX) return src;
+  var s = sents(src), n = s.length, two = n > 1 ? s[n - 2] + (WIDE.test(s[n - 2].slice(-1)) ? '' : ' ') + s[n - 1] : '';
+  if (two && wl(two) <= ZMAX) return two;
+  if (wl(s[n - 1]) >= 25 && wl(s[n - 1]) <= ZMAX) return s[n - 1];
+  var ok = s.filter(function (x) { return wl(x) >= 25 && wl(x) <= ZMAX; }).sort(function (a, b) { return wl(a) - wl(b); });
+  return ok[0] || s.slice().sort(function (a, b) { return wl(a) - wl(b); })[0];
 }
 /* the song: the agent's pick for the ending, else its first */
 function song(L) {
@@ -1075,37 +1075,57 @@ function yearStrip(days, year) {
 }
 /* a tile's value: its longest line in characters (the look scales it by its font's width), so it is as big as its box
    allows across (cards.css: .tv is a size container) and down (--ln lines) */
+/* a line's width in units of a Latin letter: capitals a little wider, CJK and Hangul glyphs (and other full-width
+   ones) a bit over twice as wide (a fallback font draws them); entities count as one letter, tags as nothing */
+var WIDE = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7AF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/;
+function wl(s) {
+  var n = 0;
+  Array.from(String(s).replace(/&[a-z#0-9]+;/g, 'x').replace(/<[^>]+>/g, '')).forEach(function (c) { n += WIDE.test(c) ? 2.2 : /[A-Z]/.test(c) ? 1.15 : 1; });
+  return Math.round(n * 10) / 10;
+}
+/* where a line may break: at a space, or between two wide glyphs (Japanese and Chinese have no spaces) -> [{w, sep}] */
+function toks(s) {
+  var out = [], cur = '', sep = '';
+  Array.from(String(s)).forEach(function (c) {
+    if (c === ' ') { if (cur) out.push({w: cur, sep: sep}); cur = ''; sep = ' '; }
+    else if (WIDE.test(c)) { if (cur) { out.push({w: cur, sep: sep}); sep = ''; } out.push({w: c, sep: out.length || cur ? sep : ''}); cur = ''; sep = ''; }
+    else cur += c;
+  });
+  if (cur) out.push({w: cur, sep: sep});
+  if (out.length) out[0].sep = '';
+  return out;
+}
+function join(ts) { return ts.map(function (x, i) { return (i ? x.sep : '') + x.w; }).join(''); }
 /* text laid out in at most two lines, broken here rather than by the browser (the PNG export copies each box's size, so
    a line that wraps differently there would spill): -> {h: html with a <br> at the best break, n: its widest line in
-   characters, ln: lines}. Numbers keep one line. */
+   letter widths, ln: lines}. one: keep it on one line. */
 function lines2(v, one) {
-  var plain = function (s) { return s.replace(/&[a-z#0-9]+;/g, 'x').replace(/<[^>]+>/g, '').length; };
-  var ws = String(v).split(' '), n = plain(String(v)), at = 0;
-  if (!one) for (var i = 1; i < ws.length; i++) { var m = Math.max(plain(ws.slice(0, i).join(' ')), plain(ws.slice(i).join(' '))); if (m < n) { n = m; at = i; } }
-  return at ? {h: ws.slice(0, at).join(' ') + '<br>' + ws.slice(at).join(' '), n: n, ln: 2} : {h: String(v), n: n, ln: 1};
+  var ts = toks(v), n = wl(v), at = 0;
+  if (!one) for (var i = 1; i < ts.length; i++) { var m = Math.max(wl(join(ts.slice(0, i))), wl(join(ts.slice(i)))); if (m < n) { n = m; at = i; } }
+  return at ? {h: join(ts.slice(0, at)) + '<br>' + join(ts.slice(at)), n: n, ln: 2} : {h: String(v), n: n, ln: 1};
 }
-/* the zinger in lines of about 40 characters, broken evenly at spaces (same reason as lines2) -> {h, n: widest line} */
+/* the zinger in lines of about 40 letter widths, broken evenly (same reason as lines2) -> {h, n: widest line} */
 function linesN(s) {
-  var ws = String(s).split(' '), N = Math.max(1, Math.ceil(s.length / 40)), per = s.length / N, out = [], cur = '';
+  var ts = toks(s), W = wl(s), N = Math.max(1, Math.ceil(W / 40)), per = W / N, out = [], cur = [];
   if (N === 2) {
     /* two lines: the most even break, but a sentence or clause end wins if it's nearly as even */
     var best = null;
-    for (var i = 1; i < ws.length; i++) {
-      var a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), c = Math.max(a.length, b.length) - (/[.!?…,;:]["”’)]*$/.test(a) ? 8 : 0);
+    for (var i = 1; i < ts.length; i++) {
+      var a = join(ts.slice(0, i)), b = join(ts.slice(i)), c = Math.max(wl(a), wl(b)) - (/[.!?…,;:。、！？]["”’)」]*$/.test(a) ? 8 : 0);
       if (!best || c < best[0]) best = [c, a, b];
     }
     out = best ? [best[1], best[2]] : [s];
   } else {
-    ws.forEach(function (w) { if (cur && out.length < N - 1 && (cur + ' ' + w).length > per + 4) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; });
-    out.push(cur);
+    ts.forEach(function (x) { if (cur.length && out.length < N - 1 && wl(join(cur.concat([x]))) > per + 4) { out.push(join(cur)); cur = [x]; } else cur.push(x); });
+    out.push(join(cur));
   }
-  return {h: out.map(esc).join('<br>'), n: Math.max.apply(null, out.map(function (x) { return x.length; }))};
+  return {h: out.map(esc).join('<br>'), n: Math.max.apply(null, out.map(wl))};
 }
 function tile(x, i, k) {
   /* a wide tile's small line (the count, the artist) goes up next to its label, so the value gets the whole width */
   var top = k === 'l' && x[3] ? '<p class="tk"><small>' + x[0] + '</small><em' + (x[3].length > 7 ? ' class="s"' : '') + '>' + x[3] + '</em></p>' : '<small>' + x[0] + '</small>';
   /* a short phrase stays on one line (it's bigger that way) */
-  var v = lines2(x[1], k === 'n' || x[1].length <= (k === 'l' ? 28 : 16));
+  var v = lines2(x[1], k === 'n' || wl(x[1]) <= (k === 'l' ? 28 : 16));
   return '<div class="c' + (i % 5 + 2) + ' ' + k + '">' + top + '<span class="tv"><b style="--len:' + Math.max(v.n, k === 'n' ? 2 : 4) + ';--ln:' + v.ln + '">' + v.h + '</b></span>' + (x[3] && k !== 'l' ? '<em>' + x[3] + '</em>' : '') + '</div>';
 }
 /* the rows: three short numbers side by side when there are three, then pairs, with one wide tile second; at most 3 rows */
@@ -1184,13 +1204,13 @@ F.summary = function (S, L, X) {
   if (hero) {
     /* a number hero: its label and small line share the top row, the number sits next to its bars */
     hx = hero.w ? '<div class="sh c1 w"><small>' + hero.lab + '</small><b class="shw" style="--len:' + Math.max(4, lines2(hero.v).n) + '">' + lines2(hero.v).h + '</b>' + (hero.em ? '<em>' + hero.em + '</em>' : '') + '</div>' :
-      '<div class="sh c1"><p class="shk"><small>' + hero.lab + '</small>' + (hero.em ? '<em>' + hero.em + '</em>' : '') + '</p><div class="shr"><b class="shn" style="--len:' + hero.v.length + '">' + hero.v + '</b>' +
+      '<div class="sh c1"><p class="shk"><small>' + hero.lab + '</small>' + (hero.em ? '<em>' + hero.em + '</em>' : '') + '</p><div class="shb"><b class="shn" style="--len:' + hero.v.length + '">' + hero.v + '</b>' +
       (hero.ser ? sbars(hero.ser.v, null, 'sbr') : '') + '</div></div>';
   }
   var top = '<div class="st"><p class="sty">' + (X.cov ? 'My <span>chats</span>' : 'My <span>' + esc(X.year) + '</span>') + '</p>' + (ident ? '<p class="sti" style="--len:' + Math.max(22, lines2(ident, 1).n) + '">' + ident + '</p>' : '') +
     '<p class="sth">@' + esc(handleOf(L)) + (when ? ' · ' + when : '') + '</p></div>';
   return top + hx + (T.length ? '<div class="sg">' + packTiles(T, X.quick || zl > 110 ? 2 : 3) + '</div>' : '') +
-    (z ? '<p class="sz" style="--len:' + Math.max(20, linesN(z).n) + '"><span>' + linesN(z).h + '</span></p>' : '') + strip + X.sfoot;
+    (z ? '<p class="sz' + (/^["“「『]/.test(z) ? ' nq' : '') + '" style="--len:' + Math.max(20, linesN(z).n) + '"><span>' + linesN(z).h + '</span></p>' : '') + strip + X.sfoot;
 };
 
 /* ---------- build ---------- */
