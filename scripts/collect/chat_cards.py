@@ -1,226 +1,182 @@
-# Agents Wrapped in-chat cards (chat/CHAT.md section C). Needs Pillow. Run this cell as is, then: files = cards(link)
-import base64, json, os, re, zipfile, zlib
+# Agents Wrapped in-chat cards, block C1 of chat/CHAT.md: fonts, drawing, hero(S). Needs Pillow.
+import base64, datetime, json, os, re, zipfile, zlib
 try: from PIL import Image, ImageDraw, ImageFont
 except ImportError: Image = None
-W, H, M = 1080, 1920, 96
-BG, FG, DIM, LIME, VIO = (12, 11, 20), (246, 245, 250), (150, 147, 170), (233, 255, 107), (109, 91, 255)
-NAMES = {"bold": ["LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf", "NotoSans-Bold.ttf", "Arial Bold.ttf", "Arial Unicode.ttf"],
-         "reg": ["LiberationSans-Regular.ttf", "DejaVuSans.ttf", "NotoSans-Regular.ttf", "Arial.ttf", "Arial Unicode.ttf"],
-         "cjk": ["NotoSansCJK-Bold.ttc", "NotoSansCJKkr-Bold.otf", "NotoSansKR-Bold.ttf", "NanumGothicBold.ttf", "NotoSansCJK-Regular.ttc",
-                 "NotoSansKR-Regular.ttf", "NanumGothic.ttf", "AppleSDGothicNeo.ttc", "Arial Unicode.ttf", "DroidSansFallbackFull.ttf", "wqy-zenhei.ttc"]}
-DIRS = ["/usr/share/fonts", "/usr/local/share/fonts", "~/.fonts", "~/.local/share/fonts", "/System/Library/Fonts", "/Library/Fonts"]
-MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-MONTHS = "January February March April May June July August September October November December".split()
-LETTER = {"S": ("Solo", "one chat at a time"), "W": ("Swarm", "many chats at once"), "D": ("Day", "you chat in daylight"), "N": ("Night", "you chat after dark"),
-          "C": ("Checks", "you check every answer"), "T": ("Trusts", "you take the answer and go"), "E": ("Essay", "long, detailed messages"), "B": ("Brief", "short, quick messages")}
-SHIFT = {"6-12": "Morning Builder.", "12-18": "Day Shift.", "18-24": "Night Shift.", "0-6": "Vampire Hours."}
-FOOT = {"claude": "From your Claude.ai chat list (chats in Projects not included)", "chatgpt": "From your recent ChatGPT history (the last chats ChatGPT shows)"}
-EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2600-\u27bf\ufe0e\ufe0f\u200d]")
-FOLD = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u00b7": "-"})
-FLEX, FONTS, BOXES, _F, _G, CUR = "flex", {}, [], {}, {}, [""]
-def find_fonts():  # file name -> path, from the usual font folders (and matplotlib's own DejaVu)
-    seen, dirs = {}, [os.path.expanduser(d) for d in DIRS]
-    try:
-        import matplotlib; dirs.append(os.path.join(os.path.dirname(matplotlib.__file__), "mpl-data", "fonts", "ttf"))
-    except Exception: pass
-    for d in dirs:
-        for root, _, files in os.walk(d):
-            for f in files: seen.setdefault(f, os.path.join(root, f))
+INK, WHITE, LIME, VIO, PINK, ORANGE, SKY = (16, 14, 26), (250, 249, 255), (233, 255, 107), (109, 91, 255), (255, 92, 170), (255, 136, 56), (120, 220, 255)
+NAMES = {"bold": ["LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"], "cjk": ["NotoSansCJK-Bold.ttc", "NotoSansKR-Bold.ttf", "NanumGothicBold.ttf", "AppleSDGothicNeo.ttc", "Arial Unicode.ttf"]}
+MON = "January February March April May June July August September October November December".split()
+FONTS, BOXES, _F, CUR = {}, [], {}, ["", 40]
+def find_fonts():
+    seen = {}
+    try: import matplotlib; m = [os.path.dirname(matplotlib.__file__) + "/mpl-data/fonts/ttf"]
+    except Exception: m = []
+    for d in ["/usr/share/fonts", "/usr/local/share/fonts", "/System/Library/Fonts", "/Library/Fonts"] + m:
+        for r, _, fs in os.walk(d): seen = dict({f: os.path.join(r, f) for f in fs}, **seen)
     return {k: next((seen[n] for n in v if n in seen), None) for k, v in NAMES.items()}
-def font(path, size):
-    if (path, size) not in _F:
-        try: _F[path, size] = ImageFont.truetype(path, size) if path else ImageFont.load_default(size=size)
-        except TypeError: _F[path, size] = ImageFont.load_default()
-    return _F[path, size]
-def covers(path, text):  # a missing glyph draws the same box as U+FFFF
-    ink = lambda ch: (lambda im: (ImageDraw.Draw(im).text((8, 8), ch, font=font(path, 40), fill=255), im.tobytes())[1])(Image.new("L", (96, 72)))
-    for ch in set(text) - set(" "):
-        if (path, ch) not in _G: _G[path, ch] = ink(ch) != ink("\uffff")
-        if not _G[path, ch]: return False
-    return True
-def pick(text, weight="bold"):  # (text, font) that draws every glyph; (None, None) drops the line rather than draw boxes
-    text = re.sub(r"\s+", " ", EMOJI.sub("", str(text)[:1000])).strip()  # no card shows more than this
-    paths = [p for p in dict.fromkeys([FONTS.get(weight), FONTS.get("bold"), FONTS.get("cjk")]) if p] or [None]
-    for t in (text, text.translate(FOLD)):
-        for p in paths:
-            if t and covers(p, t): return t, p
-    return None, None
-def wrap(t, f, width, most=99):  # stops after most + 1 lines: enough to know the text gets cut
-    lines, cur = [], ""
-    for tok in re.findall(r"\S+\s*", t):
-        if len(lines) > most: break
-        if f.getlength((cur + tok[:400]).rstrip()) <= width and len(tok) <= 400: cur += tok; continue
-        if cur.strip(): lines.append(cur.rstrip())
-        while len(lines) <= most and f.getlength(tok[:400].rstrip()) > width:  # too wide alone (CJK, a long word): break it by character
-            i, hi = 1, min(len(tok), 400)  # the longest start that fits (at least one character), by halving
-            while i < hi: mid = (i + hi + 1) // 2; i, hi = (mid, hi) if f.getlength(tok[:mid]) <= width else (i, mid - 1)
-            lines.append(tok[:i]); tok = tok[i:]
-        cur = tok
-    return lines + ([cur.rstrip()] if cur.strip() else [])
-def put(d, xy, t, f, fill, anchor="la"):
-    d.text(xy, t, font=f, fill=fill, anchor=anchor); BOXES.append((CUR[0], t, d.textbbox(xy, t, font=f, anchor=anchor)))
-def Txt(text, size, color=FG, weight="bold", gap=0, lines=3, lh=1.14, right=None, bar=None):
-    # text that wraps, shrinks to fit, then ends in an ellipsis; right: a value at the right edge; bar: a violet bar under it (0-1)
-    def item(d, s, y):
-        t, p = pick(text, weight) if text else (None, None)
-        if not t: return 0
-        z, g, rf = max(14, int(size * s)), int(gap * s), font(FONTS.get("bold"), max(14, int(size * s)))
-        wd = W - 2 * M - (int(rf.getlength(right)) + 40 if right else 0)
-        while z > 24 and max(font(p, z).getlength(w) if len(w) <= 14 else 0 for w in t.split()) > wd: z = int(z * 0.92)
-        while z > max(24, size * s * 0.6) and len(wrap(t, font(p, z), wd, lines)) > lines: z = int(z * 0.92)  # too many lines: smaller first, then cut
-        f = font(p, z); ls = wrap(t, f, wd, lines); step = int(z * lh); e = "\u2026" if covers(p, "\u2026") else "..."
-        if len(ls) > lines:
-            ls = ls[:lines]
-            while ls[-1] and f.getlength(ls[-1] + e) > wd: ls[-1] = ls[-1][:-1]
-            ls[-1] = ls[-1].rstrip(" ,.;:") + e
-        if d:
-            for i, ln in enumerate(ls): put(d, (M, y + g + i * step), ln, f, color)
-            if right: put(d, (W - M, y + g), right, rf, LIME, "ra")
-            if bar is not None: d.rectangle([M, y + g + step * len(ls) + int(10 * s), M + max(12, (W - 2 * M) * bar), y + g + step * len(ls) + int(24 * s)], fill=VIO)
-        return g + step * len(ls) + (int(36 * s) if bar is not None else 0)
-    return item
-def Bars(vals, labels, hi, h=300):
-    def item(d, s, y):
-        hh, n, mx = int(h * s), len(vals), max(vals) or 1
-        if d:
-            gap = 12 if n <= 12 else 6; bw = (W - 2 * M - gap * (n - 1)) / n; f = font(FONTS.get("reg"), max(14, int(26 * s)))
-            for i, v in enumerate(vals):
-                x = M + i * (bw + gap)
-                d.rectangle([x, min(y + 24 + (hh - 70) * (1 - v / mx), y + hh - 50), x + bw, y + hh - 46], fill=LIME if i == hi else VIO)
-                if labels[i]: put(d, (x + bw / 2, y + hh - 34), labels[i], f, DIM, "ma")
-        return hh
-    return item
-def Grid(tiles, cols=2, hi=0, vs=72, rh=190):  # (label, value) tiles under a violet rule; a value shrinks to fit (or is cut)
-    def item(d, s, y):
-        cw = (W - 2 * M - 48 * (cols - 1)) // cols
-        for i, (k, v) in enumerate(tiles):
-            x, yy, (t, p), z = M + (i % cols) * (cw + 48), y + (i // cols) * int(rh * s), pick(v), int(vs * s)
-            if d and t:
-                d.line([x, yy, x + cw, yy], fill=VIO, width=4)
-                put(d, (x, yy + int(24 * s)), k.upper(), font(FONTS.get("bold"), max(14, int(24 * s))), DIM)
-                while z > 20 and font(p, z).getlength(t) > cw: z -= 4
-                put(d, (x, yy + int(68 * s)), t if font(p, z).getlength(t) <= cw else wrap(t, font(p, z), cw)[0], font(p, z), LIME if i == hi or hi < 0 else FG)
-        return int(rh * s) * ((len(tiles) + cols - 1) // cols)
-    return item
-def draw(name, items, foot, out):
-    CUR[0] = name; avail = H - 2 * M - 134
-    for s in [1 - 0.05 * i for i in range(11)]:  # shrink the whole card until it fits
-        hs = [0 if it == FLEX else it(None, s, 0) for it in items]
-        if sum(hs) <= avail: break
-    im = Image.new("RGB", (W, H), BG); d = ImageDraw.Draw(im)
-    d.rectangle([M, M, M + 120, M + 12], fill=VIO)
-    if name.endswith("cover"): d.ellipse([W - 470, 1060, W + 70, 1600], fill=VIO)
-    flex = max(0, avail - sum(hs)) / max(1, items.count(FLEX)); y = M + 44
-    for it, h in zip(items, hs):
-        if it == FLEX: y += flex
-        elif y + h <= H - M - 90: it(d, s, int(y)); y += h  # a block that would reach the footer is left out
-    (t, p), (u, pu) = pick(foot[0]), pick("@" + foot[1])
-    put(d, (M, H - M), t, font(p, 30), LIME, "ls"); put(d, (W - M, H - M), u, font(pu, 30), DIM, "rs")
-    path = os.path.join(out, name + ".png"); im.save(path, optimize=True); return path
-def cards(link, out=None, fonts=None, show=True):
-    # link: the Agents Wrapped link (or its payload). Writes 1080x1920 PNG cards, a contact sheet and a zip; returns their paths.
-    if Image is None: print("Pillow is missing: no cards. Give the link instead."); return []
+def font(p, z):
+    if (p, z) not in _F:
+        try: _F[p, z] = ImageFont.truetype(p, z) if p else ImageFont.load_default(z)
+        except TypeError: _F[p, z] = ImageFont.load_default()
+    return _F[p, z]
+def covers(p, t):  # a missing glyph draws the same box as U+FFFF
+    ink = lambda c: (lambda im: (ImageDraw.Draw(im).text((8, 8), c, font=font(p, 40), fill=255), im.tobytes())[1])(Image.new("L", (96, 72)))
+    return all(_F[p, c] if (p, c) in _F else _F.setdefault((p, c), ink(c) != ink("\uffff")) for c in set(t) - {" "})
+def pick(t):  # (text, font), or (None, None) when no font here draws it: the line is left out
+    t = re.sub(r"\s+", " ", re.sub("[\U0001F000-\U0001FFFF\u2600-\u27bf\ufe0f\u200d]", "", str(t)[:600])).strip(); o = re.search("[^\x00-\u052f\u2010-\u2027\u2192]", t)
+    p = FONTS.get("cjk") if o else FONTS.get("bold") or FONTS.get("cjk")
+    return (t, p) if t and (covers(p, t) if o and p else p or not re.search("[^\x00-\xff]", t)) else (None, None)
+def wrap(t, f, w):
+    out, cur = [], ""
+    for k in re.findall(r"\S+\s*", t):
+        if f.getlength((cur + k).rstrip()) > w:
+            out += [cur.rstrip()] * bool(cur.strip()); cur = ""
+            while len(k) > 1 and f.getlength(k.rstrip()) > w and len(out) < 40:
+                i = max(1, int(len(k) * w / f.getlength(k)))
+                while i > 1 and f.getlength(k[:i]) > w: i -= 1
+                out.append(k[:i]); k = k[i:]
+        cur += k
+    return out + [cur.rstrip()] * bool(cur.strip())
+def fit(d, t, box, col, big, al="l", lh=1.1, low=0):  # biggest size that fits (x, y, w, h), else cut; draws if d; low: at the bottom
+    t, p = pick(t) if t else (None, None); x, y, w, h = box; z = max(big, CUR[1])
+    if not t or h < CUR[1]: return 0, 0
+    while 1:
+        n = max(1, int((h - z) // int(z * lh)) + 1); f = font(p, z); u = t[:int(4 * w * (n + 1) / z)]; ls = wrap(u, f, w)
+        if len(ls) <= n and z <= h and max([f.getlength(x) for x in t.split() if len(x) < 15] + [0]) <= w or z <= CUR[1]: break
+        z = max(CUR[1], int(z * 0.92))
+    if len(ls) > n or u != t:
+        ls = ls[:n]
+        while ls[-1] and f.getlength(ls[-1] + "\u2026") > w: ls[-1] = ls[-1][:-1]
+        ls[-1] = ls[-1].rstrip(" ,.;:") + "\u2026"
+    st = int(z * lh); u = st * (len(ls) - 1) + z; y += (h - u) * low
+    for i, s in enumerate(ls if d else []):
+        a = (x, x + w, x + w / 2)["lrm".index(al)], y + i * st
+        d.text(a, s, font=f, fill=col, anchor=al + "a"); BOXES.append((CUR[0], s, d.textbbox(a, s, font=f, anchor=al + "a"), z))
+    return u, z
+def on(bg): return WHITE if bg in (INK, VIO) else INK
+def num(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
+def fmt(n): return "{:,}".format(int(round(n)))
+def bars(d, box, v, col, hi):
+    x, y, w, h = box; m = max(v) or 1; b = (w + 6) / len(v)
+    for i, n in enumerate(v): d.rectangle([x + i * b, y + h - max(6, h * n / m), x + i * b + b - 6, y + h], fill=hi if n == m else col)
+def facts(S, L, q, src=None):
+    g = lambda o, *k: o if not k else g(o.get(k[0]), *k[1:]) if isinstance(o, dict) else None
+    ok = lambda v: pick(v)[0] if isinstance(v, str) and v.strip() and not (q and re.search(r"\d", v)) else None
+    tot = g(S, "totals") or {}; big, mon = tot.get("chats" if q == 2 else "hours"), tot.get("chats_by_month" if q == 2 else "hours_by_month")
+    v12 = lambda v, n: v if isinstance(v, list) and len(v) == n and all(map(num, v)) and max(v) > 0 else None
+    n3, st, dw, si, tz = g(S, "night", "count"), g(S, "heat", "streak"), g(S, "clock", "peak", "dow"), g(S, "range", "since"), g(S, "range", "tz")
+    gs, tn = [x for x in (ok(g(x, "name")) for x in L.get("genres") or []) if x][:3], ok(L.get("type_name"))
+    c = str(g(S, "type", "code") or L.get("type_code") or "").upper(); c = c if re.match(r"^[WS][ND][TC][BE]$", c) else ""; ty = tn and tn + " \u00b7 " * bool(c) + c or c and "Type " + c
+    if q == 1: t = [("Your type", ty), ("Top genres", " \u00b7 ".join(gs)), ("Your eras", ", ".join(x for x in (ok(g(x, "name")) for x in L.get("eras") or []) if x)), ("Your book", ok(g(L, "book", "title")))]
+    else: t = [("Chats" if q == 2 else "Hours together", num(big) and big > 0 and fmt(big)), ("Streak", q == 0 and num(st) and st > 1 and "%d days" % st),
+               ("1-5am", num(n3) and n3 > 0 and fmt(n3) + (" chats" if q == 2 else " prompts")), ("Busiest month", v12(mon, 12) and MON[mon.index(max(mon))]),
+               ("Busiest day", dw in [x + "day" for x in "Mon Tues Wednes Thurs Fri Satur Sun".split()] and dw), ("Top genre", gs and gs[0]), ("Your type", ty)]
+    note = "Quick edition, " + ("from your answers" if L.get("via") == "answers" else "our guess from what your AI knows") if q == 1 else " \u00b7 ".join(x for x in S.get("tools") or [] if ok(x))
+    if q == 2: note = ("Your last %s chats, since %d %s. " % (fmt(big), int(si[8:10]), MON[int(si[5:7]) - 1][:3]) if num(big) and re.match(r"\d{4}-\d\d-\d\d", str(si)) else "") + ("From your recent ChatGPT history (the last chats ChatGPT shows)" if src == "chatgpt" else "From your Claude.ai chat list, by last activity (chats in Projects not included)")
+    return {"year": S.get("year") or "", "tiles": [x for x in t if x[1] and (x[0] != "Top genre" or sum(1 for y in t if y[1]) < 7)] if q == 1 or num(big) and big > 0 else [], "note": note, "mon": v12(mon, 12), "hr": v12(g(S, "clock", "hourly"), 24),
+            "code": c, "n3": n3, "tz": "(%s)" % tz if isinstance(tz, str) and re.match(r"^[A-Za-z0-9+:\-]{1,9}$", tz) else "(local time)"}
+def bento(F, path, wide, handle=""):
+    W, H, M, s = (1200, 630, 44, 0.55) if wide else (1080, 1920, 72, 1); t, i, G, P = F["tiles"], 0, int(28 * s), int(34 * s)
+    CUR[:] = [path, int(40 * s)]; im = Image.new("RGB", (W, H), INK); d = ImageDraw.Draw(im)
+    a = (M, M, 380, 270, 150, 330, 380, 100) if wide else (M, M, W - 2 * M, 250, 250, 330, 396, 130)
+    fit(d, "My %s" % F["year"], a[:4], WHITE, a[4], lh=0.95); fit(d, ("@" + handle + "  \u00b7  ") * bool(handle) + "AGENTS WRAPPED", (M, a[5], a[2], 44 * s), LIME, int(44 * s))
+    fit(d, F["note"], (M, a[6], a[2], a[7]), (190, 186, 210), int(40 * s))
+    if F["hr"]: bars(d, (M, 510, 380, 76) if wide else (M, H - M - 120, W - 2 * M, 120), F["hr"], (56, 52, 76), LIME)
+    A = H - M - 550 - 130 * bool(F["hr"]); n = len(t) // 2 + 1
+    rows, x0, w0, y = ([(240, 2), (146, 2), (146, 2)], 460, W - 504, M) if wide else ([(A * (0.36 if n > 1 else 1), 1)] + [(A * 0.64 / max(1, n - 1), 2)] * (n - 1), M, W - 2 * M, 550)
+    for rh, k in rows:
+        x, k = x0, min(k, len(t) - i)
+        for _ in range(k):
+            (lab, v), bg, w, sp = t[i], [LIME, PINK, VIO, ORANGE, SKY, WHITE, PINK][i], (w0 - G * (k - 1)) / k, i == 0 and F["mon"]
+            d.rounded_rectangle([x, y, x + w, y + rh - G], int(36 * s), fill=bg); fit(d, lab.upper(), (x + P, y + P, w - 2 * P, 44 * s), on(bg), int(40 * s))
+            fit(d, v, (x + P, y + P + 76 * s, w - 2 * P, rh - G - 2 * P - 76 * s - 100 * s * bool(sp)), on(bg), int((240 if i == 0 else 130) * s), lh=1.0, low=1)
+            if sp: bars(d, (x + P, y + rh - G - P - 76 * s, w - 2 * P, 76 * s), F["mon"], tuple((a + b) // 2 for a, b in zip(on(bg), bg)), on(bg))
+            x += w + G; i += 1
+        y += rh
+    im.save(path); return path
+def out_dir(out=None):
+    out = out or next((d for d in ("/mnt/user-data/outputs", "/mnt/data") if os.path.isdir(d)), ".") + "/agents-wrapped"
+    os.makedirs(out, exist_ok=True); return out
+def show(fs):
+    try:
+        if get_ipython():  # noqa: F821 - a notebook (ChatGPT): the images appear in the output
+            from IPython.display import Image as I, display
+            for f in fs: display(I(filename=f))
+    except Exception: pass
+def hero(S, src=None, out=None, fonts=None, display=True):
+    if Image is None: return print("Pillow is missing: no first look.")
+    FONTS.clear(); FONTS.update(find_fonts() if fonts is None else fonts); BOXES[:] = []; F = facts(S, {}, 2 if "chats" in (S.get("totals") or {}) else 0, src)
+    if not F["tiles"]: return print("No counts: no first look.")
+    f = bento(F, out_dir(out) + "/00-first-look.png", 0)
+    if display: show([f])
+    print("SHOW:", f); return f
+# Block C2 of chat/CHAT.md: the story cards and the link. Run C1 first.
+LETTER = dict(zip("SWDNCTEB", "Solo|One chat at a time,Swarm|Many chats at once,Day|Daylight hours,Night|After dark,Checks|Checks every answer,Trusts|Takes the answer and goes,Essay|Long messages,Brief|Short messages".split(",")))
+def story(path, pal, label, deco, items, note, foot, big, alt):
+    bg, fg, ac = pal; CUR[:] = [path, 40]; im = Image.new("RGB", (1080, 1920), bg); d = ImageDraw.Draw(im); M, W = 84, 912
+    fit(d, label, (M, M, W, 110), fg, 50); y = M + 150 + fit(d, deco, (M - 8, M + 150, W, 360), ac, 400, lh=0.92)[0]
+    nh = fit(None, note, (M, 0, W, 200), fg, 44)[0]; h = 1700 - nh - y; n = len(items); sh = (h - 40 * n) / n
+    z = min(fit(None, t, (0, 0, W, sh - 58 * bool(k)), fg, big)[1] for k, t in items); hs = [fit(None, t, (0, 0, W, sh - 58 * bool(k)), fg, z)[0] + 58 * bool(k) for k, t in items]
+    sp = min(110, (h - sum(hs)) / max(1, n - 1)); y += 40 + (h - sum(hs) - sp * (n - 1)) / 2
+    for i, (k, t) in enumerate(items):
+        a = "lr"[alt and i % 2]; fit(d, k, (M, y, W, 50), ac, 44, a); fit(d, t, (M, y + 58 * bool(k), W, hs[i] - 58 * bool(k)), ac if a == "r" else fg, z, a); y += hs[i] + sp
+    fit(d, note, (M, 1752 - nh, W, nh), fg, 44); fit(d, foot[0], (M, 1792, 520, 44), ac, 40); fit(d, "@" + foot[1], (620, 1792, 376, 44), fg, 40, "r")
+    im.save(path); return path
+def cards(link, out=None, fonts=None, display=True):
+    if Image is None: return print("Pillow is missing: no cards. Give the link instead.") or []
     p = link if isinstance(link, dict) else link.strip().split("#v1.", 1)[-1]
     p = p if isinstance(p, dict) else json.loads(zlib.decompress(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)), -15))
-    S, L, q = p.get("s") or {}, p.get("l") or {}, p.get("q") or 0  # q: 0 full, 1 quick (and interview), 2 chat list
-    FONTS.clear(); FONTS.update(fonts if fonts is not None else find_fonts()); BOXES[:] = []; _F.clear(); _G.clear()
-    ok = lambda v: pick(v)[0] if isinstance(v, str) and v.strip() and not (q and re.search(r"\d", v)) else None  # drawable, and no digits in q 1 and 2
-    g = lambda o, *k: o if not k else g(o.get(k[0]), *k[1:]) if isinstance(o, dict) else None
-    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
-    fmt = lambda n: "{:,}".format(int(round(n)))
-    day = lambda s: "%d %s" % (int(s[8:10]), MON[int(s[5:7]) - 1]) if isinstance(s, str) and re.match(r"\d{4}-\d\d-\d\d", s) else ""
-    year, r, tot, clk, C = S.get("year") or "", S.get("range") or {}, S.get("totals") or {}, S.get("clock") or {}, {}
-    since, src = r.get("since") if q == 2 else None, FOOT.get(p.get("src"), FOOT["claude"])
-    cov = "Your last %s chat%s, since %s" % (fmt(tot["chats"]), "" if tot["chats"] == 1 else "s", day(since)) if since and num(tot.get("chats")) else None
-    note = [Txt((cov + ". " if cov else "") + src, 26, DIM, "reg", 30, 3)] if q == 2 else []  # the chat list's counted cards say what they count
-    guess = " (from your answers)" if q == 1 and L.get("via") == "answers" else " (our guess)" if q else ""
-    tz = "(%s)" % r["tz"] if isinstance(r.get("tz"), str) and re.match(r"^[A-Za-z0-9+:\-]{1,9}$", r["tz"]) else "(local time)"
-    handle = re.sub(r"[^\w.\-]+", "", str(L.get("handle") or "").lstrip("@"))[:16] or "you"
-    handle = handle if pick("@" + handle)[0] == "@" + handle else "you"
-    K = lambda t: Txt(t, 44, DIM, "bold", 0, 2)
-    big, mon = (tot.get("chats"), tot.get("chats_by_month")) if q == 2 else (tot.get("hours"), tot.get("hours_by_month"))
-    mon = mon if isinstance(mon, list) and len(mon) == 12 and all(num(x) for x in mon) and max(mon) > 0 else None
-    hr = clk.get("hourly") if isinstance(clk.get("hourly"), list) and len(clk["hourly"]) == 24 and max(clk["hourly"]) > 0 else None
-    hd = g(S, "heat", "d"); hd = hd[1] if isinstance(hd, list) and len(hd) == 2 and isinstance(hd[1], list) else []
-    kick = "Quick edition" if q == 1 else cov or "Chat-list edition" if q == 2 else "%s \u2013 %s" % (day(r.get("from")), day(r.get("to"))) if r.get("from") else str(year)
-    sub = "Quick edition \u00b7 " + ("from your answers" if guess == " (from your answers)" else "from what your AI already knows about you") if q == 1 else \
-        "Chat-list edition \u00b7 from " + src[5:].split(" (")[0] if q == 2 else " \u00b7 ".join(x for x in S.get("tools") or [] if ok(x))
-    C["cover"] = [K(kick), FLEX, Txt("Your", 190), Txt("%s," % year, 190, LIME), Txt("wrapped.", 190), FLEX, Txt(sub, 36, DIM, "reg", 0, 3)]
-    if q != 1 and num(big):
-        bars = []
-        if mon:
-            m0 = next(i for i, v in enumerate(mon) if v); m1 = int(r["to"][5:7]) if re.match(r"\d{4}-\d\d", str(r.get("to"))) else 12
-            v = mon[m0:max(m1, m0 + 1)]; hi = v.index(max(v))
-            bars = [FLEX, Bars(v, [MON[m0 + i][:1 if len(v) > 6 else 3] for i in range(len(v))], hi),
-                    Txt("Peak: %s%s in %s" % (fmt(v[hi]), "" if q == 2 else "h", MONTHS[m0 + hi]), 32, DIM, "reg", 12, 1)]
-            if len(v) < 4 and hd and max(hd) > 0:  # a short window: chats per week (or per day)
-                per = 7 if len(hd) > 21 else 1; wk = [sum(hd[i:i + per]) for i in range(0, len(hd), per)]
-                bars = [FLEX, Bars(wk, [""] * len(wk), wk.index(max(wk))), Txt("Busiest %s: %s" % ("week" if per == 7 else "day", fmt(max(wk))), 32, DIM, "reg", 12, 1)]
-        meta = ("Counted from the times ChatGPT shows for your recent chats." if p.get("src") == "chatgpt" else "Counted by when each chat was last active.") if q == 2 else " \u00b7 ".join("%s %s" % (fmt(tot[k]), k) for k in ("prompts", "sessions") if num(tot.get(k)))
-        C["hours"] = [K("Since %s you were in" % day(since) if since else "This year you were in" if q == 2 else "This year you and your agents spent"), FLEX,
-                      Txt(fmt(big), 330, LIME, lh=1.12), Txt(("chat" if big == 1 else "chats") if q == 2 else "hours together", 80), Txt(meta, 34, DIM, "reg", 20, 2)] + bars + note
-    b = clk.get("buckets") or {}
-    if q != 1 and all(num(b.get(k)) for k in SHIFT):
-        top, pk = max(SHIFT, key=lambda k: b[k]), g(clk, "peak", "dow"); hi = hr.index(max(hr)) if hr else g(clk, "peak", "hour")
-        C["clock"] = [K("Your %s clock %s" % ("chat" if q == 2 else "prompt", tz)), FLEX, Txt(SHIFT[top], 120, lh=1.05), FLEX,
-                      Grid([(k.replace("-", "\u2013"), "%d%%" % b[k]) for k in SHIFT], 2, list(SHIFT).index(top), 110, 220)] + \
-            ([FLEX, Bars(hr, [str(i) if i % 6 == 0 else "" for i in range(24)], hi, 260)] if hr else []) + \
-            [Txt(" ".join(x for x in ["Busiest day: %s." % pk if isinstance(pk, str) else "", "Busiest hour: %02d:00." % hi if num(hi) else ""] if x), 34, DIM, "reg", 16, 2), FLEX] + note
-    am = [(ok(x if isinstance(x, str) else g(x, "text")), g(x, "time") if q != 1 and re.match(r"^\d{1,2}:\d\d$", str(g(x, "time"))) else "") for x in L.get("three_am") or []]
-    am, n3 = [x for x in am if x[0]][:4], g(S, "night", "count")
-    if am and (len(am) >= 2 if q == 1 else num(n3) and n3 >= 3):
-        tail = "" if q == 1 else " You were in %s chats that late." % fmt(n3) if q == 2 else " You made %s." % fmt(n3)
-        C["3am"] = [K("Your 3am energy" if q == 1 else "Your chats between 1 and 5am" + (" (UTC)" if tz == "(UTC)" else "") if q == 2 else "Between 1 and 5am %s you asked about" % tz), FLEX] + \
-            [Txt(t, 72, FG, "bold", 44, 3, right=re.sub(r"^0(\d:)", r"\1", tm) or None) for t, tm in am] + [FLEX, Txt("Nobody makes good decisions at 3am." + tail, 36, DIM, "reg", 0, 3)] + note
-    gs = [(ok(g(x, "name")), g(x, "share") if q != 1 and num(g(x, "share")) and 0 <= g(x, "share") <= 100 else None) for x in L.get("genres") or []]
-    gs = [x for x in gs if x[0]][:5]; gmax = max([x[1] or 0 for x in gs] + [1])
-    if gs:
-        C["genres"] = [K("Your top %s genres%s" % ("chat" if q == 2 else "task", guess if q == 1 else "")), FLEX] + \
-            [Txt(t, (88 if i == 0 else 66) + (16 if v is None else 0), LIME if i == 0 else FG, "bold", 44, 2, right=v is not None and "%d%%" % v or None, bar=v is not None and v / gmax or None) for i, (t, v) in enumerate(gs)] + \
-            [FLEX, Txt("The genre you didn't know you had: %s." % ok(L.get("genre_surprise")) if ok(L.get("genre_surprise")) else "", 38, FG, "reg", 0, 3),
-             Txt("" if all(v is None for _, v in gs) else "Shares of the chats seen, sorted by your agent." if q == 2 else "Shares are your agent's rough guess.", 26, DIM, "reg", 24, 2)] + note
-    code, why = str(g(S, "type", "code") or L.get("type_code") or "").upper(), L.get("type_why") if isinstance(L.get("type_why"), list) else []
-    why = [ok(why[i]) if i < len(why) else None for i in range(4)]
-    if re.match(r"^[WS][ND][TC][BE]$", code):
-        C["type"] = [K("Your agent type" + (guess or ("" if g(S, "type", "code") else " (our guess)"))), FLEX, Txt(ok(L.get("type_name")) or "Type " + code, 130, lines=2, lh=1.05), FLEX,
-                     Grid([(LETTER[c][0], c) for c in code], 4, -1, 170, 260)] + [FLEX] + \
-            [Txt("%s \u00b7 %s.%s" % (LETTER[c][0], LETTER[c][1], " " + why[i] if why[i] else ""), 34, FG if why[i] else DIM, "reg", 22, 3) for i, c in enumerate(code)] + [FLEX]
-    if ok(L.get("roast")):
-        C["roast"] = [K("We asked your agent to be honest"), FLEX, Txt("ROAST", 34, LIME), Txt(ok(L["roast"]), 76, FG, "bold", 16, 9, 1.16)] + \
-            ([Txt("TOAST", 34, VIO, "bold", 70), Txt(ok(L["toast"]), 56, FG, "reg", 16, 4)] if ok(L.get("toast")) else []) + [FLEX]
-    eras = [(ok(g(x, "months")) or "", ok(g(x, "name"))) for x in L.get("eras") or []]; eras = [x for x in eras if x[1]][:6]
-    if len(eras) >= 2: C["eras"] = [K("Your %s, in eras" % ("chats" if cov else year)), FLEX] + sum([[Txt(m.upper(), 30, LIME, "bold", 48, 1), Txt(e, 76, FG, "bold", 8 if m else 48, 2)] for m, e in eras], []) + [FLEX]
-    di = [ok(x) for x in L.get("diary") or [] if ok(x)][:3]
-    if di: C["diary"] = [K("From your agent's diary"), FLEX] + [Txt("\u201c%s\u201d" % x, 62, FG, "reg", 64, 5, 1.2) for x in di] + [FLEX]
-    ti = [ok(x) for x in L.get("titles") or [] if ok(x)][:8]
-    if len(ti) >= 3: C["titles"] = [K("Your recent chat titles" if cov else "Your year, in chat titles" if q == 2 else "Your year, in session titles" + guess), FLEX] + [Txt(x, 72, LIME if i % 2 else FG, "bold", 34, 2) for i, x in enumerate(ti)] + [FLEX]
-    bk = ok(g(L, "book", "title"))
-    if bk: C["book"] = [K("If your %s a book" % ("chats were" if cov else "year were")), FLEX, Txt("A NOVEL", 30, LIME), Txt(bk, 140, FG, "bold", 24, 4, 1.05), Txt(ok(g(L, "book", "blurb")), 40, DIM, "reg", 40, 4), Txt("by you & your agent", 32, VIO, "bold", 40), FLEX]
-    tm = [x for x in g(S, "models", "top") or [] if isinstance(x, dict) and ok(x.get("name")) and x["name"] != "others"][:1]
-    if q == 2: tl = [("Chats", fmt(big) if num(big) else None), ("Days in a chat", fmt(sum(1 for x in hd if x)) if hd else None), ("Busiest month", MONTHS[mon.index(max(mon))] if mon else None), ("Busiest hour", "%02d:00" % hr.index(max(hr)) if hr else None)]
-    else: tl = [(k.title(), fmt(tot[k]) if num(tot.get(k)) and tot[k] else None) for k in ("hours", "prompts")] + [("Top model", tm and tm[0]["name"] + (" \u00b7 %d%%" % tm[0]["share"] if num(tm[0].get("share")) else ""))]
-    tl += [("Top genre", gs and gs[0][0]), ("Late-night " + ("chats" if q == 2 else "prompts"), fmt(n3) if num(n3) else None)] + \
-        [("Longest streak", "%d days" % S["heat"]["streak"] if q == 0 and num(g(S, "heat", "streak")) and S["heat"]["streak"] > 1 else None)]
-    tl = [x for x in tl if x[1]]; tl = tl[:len(tl) - len(tl) % 2]
-    if q != 1 and num(big) and len(tl) >= 4:
-        C["summary"] = [K("Your chats, wrapped" if cov else "Your %s, wrapped" % year), FLEX, Txt(ok(L.get("type_name")), 96, FG, "bold", 0, 2, 1.05), FLEX, Grid(tl)] + \
-            ([Txt("Your %s as a book" % ("chats" if cov else "year"), 26, DIM, "bold", 30), Txt(bk, 48, FG, "bold", 8, 2)] if bk else []) + [FLEX] + note
-    keys = [k for k in (["cover", "genres", "3am", "type", "diary", "eras", "titles", "book", "roast"] if q == 1 else ["cover", "hours", "clock", "3am", "genres", "type", "roast"]) if k in C]
-    keys += [k for k in (["titles", "book", "eras", "diary"] if q == 2 else ["book", "eras", "diary", "titles"]) if k in C and k not in keys][:max(0, 8 - len(keys))]
-    keys = keys[:9 - ("summary" in C)] + ["summary"] * ("summary" in C)
-    out = out or os.path.join(next((d for d in ("/mnt/user-data/outputs", "/mnt/data") if os.path.isdir(d)), "."), "agents-wrapped")
-    os.makedirs(out, exist_ok=True)
-    files = [draw("%02d-%s" % (i + 1, k), C[k], ("AGENTS WRAPPED \u2019%s" % str(year)[-2:], handle), out) for i, k in enumerate(keys)]
-    cols = 4 if len(files) in (4, 7, 8) else 3; rows = (len(files) + cols - 1) // cols  # the contact sheet: every card at a glance
-    sheet = Image.new("RGB", (cols * 270 + (cols + 1) * 24, rows * 480 + (rows + 1) * 24), BG)
-    for i, f in enumerate(files): sheet.paste(Image.open(f).resize((270, 480), Image.LANCZOS), (24 + (i % cols) * 294, 24 + (i // cols) * 504))
-    files.insert(0, os.path.join(out, "00-all-cards.png")); sheet.save(files[0], optimize=True)
-    with zipfile.ZipFile(os.path.join(out, "agents-wrapped-cards.zip"), "w") as z:
-        for f in files: z.write(f, os.path.basename(f))
-    files.append(os.path.join(out, "agents-wrapped-cards.zip"))
-    try:
-        if show and get_ipython():  # noqa: F821 - a notebook sandbox (ChatGPT): show every image in the output
-            from IPython.display import Image as IImage, display
-            for f in files[:-1]: display(IImage(filename=f))
-    except Exception: pass
-    print("\n".join(files)); return files
+    S, L, q = p.get("s"), p.get("l"), p.get("q") or 0
+    S, L = S if isinstance(S, dict) else {}, L if isinstance(L, dict) else {}
+    FONTS.clear(); FONTS.update(find_fonts() if fonts is None else fonts); BOXES[:] = []
+    ok = lambda v: pick(v)[0] if isinstance(v, str) and v.strip() and not (q and re.search(r"\d", v)) else None
+    ls = lambda k, f=ok: [x for x in map(f, L.get(k) if isinstance(L.get(k), list) else []) if x]
+    tx = lambda x: ok(x if isinstance(x, str) else x.get("text") if isinstance(x, dict) else None)
+    F, C, cov = facts(S, L, q, p.get("src")), {}, q == 2 and (S.get("range") or {}).get("since")
+    gu = " (from your answers)" if L.get("via") == "answers" and q == 1 else " (our guess)"
+    am = ls("three_am", lambda x: tx(x) and (q != 1 and isinstance(x, dict) and re.match(r"^\d{1,2}:\d\d$", str(x.get("time"))) and re.sub("^0(\\d)", r"\1", x["time"]) or None, tx(x)))[:4]
+    if len(am) >= 2 if q == 1 else am and num(F["n3"]) and F["n3"] >= 3:
+        C["3am"] = ("Your 3am energy" if q == 1 else "Between 1 and 5am " + F["tz"], "3AM", am, "Nobody makes good decisions at 3am." + ("" if q == 1 else " You were in %s chats that late." % fmt(F["n3"]) if q == 2 else " You made %s." % fmt(F["n3"])), 120)
+    gs = ls("genres", lambda x: isinstance(x, dict) and ok(x.get("name")) and (q != 1 and num(x.get("share")) and 0 <= x["share"] <= 100 and "%d%%" % x["share"] or None, ok(x["name"])))[:5]
+    sur = ok(L.get("genre_surprise"))
+    if gs: C["genres"] = ("Your top genres" + gu * (q == 1), None, gs, sur and "The genre you didn't know you had: %s." % sur, 130)
+    why = ls("type_why", lambda x: [ok(x)]) + [[None]] * 4
+    if F["code"]: C["type"] = ("Your agent type" + gu * (not (S.get("type") or {}).get("code")), ok(L.get("type_name")) or "Type " + F["code"],
+                               [(c + " \u00b7 " + LETTER[c].split("|")[0].upper(), LETTER[c].split("|")[1] + ". " + (why[i][0] or "")) for i, c in enumerate(F["code"])], None, 80)
+    sg = ls("songs", lambda x: isinstance(x, dict) and ok(x.get("title")) and ok(x.get("artist")) and "%s by %s" % (x["title"], x["artist"]))[:2]
+    if ok(L.get("roast")): C["roast"] = ("We asked your agent to be honest", "ROAST", [(None, ok(L["roast"]))] + [("TOAST", ok(L.get("toast")))] * bool(ok(L.get("toast"))), sg and "Your soundtrack: " + ", ".join(sg), 120)
+    if len(ls("titles")) > 2: C["titles"] = ("Your recent chat titles" if cov else "Your year, in chat titles", None, [(None, x) for x in ls("titles")[:6]], None, 120)
+    if ls("diary"): C["diary"] = ("From your agent's diary", "\u201c", [(None, x) for x in ls("diary")[:3]], None, 90)
+    k = [k for k in {1: "3am diary type titles genres", 2: "titles 3am type genres diary"}.get(q, "3am genres type titles diary").split() if k in C][:4 - ("roast" in C)] + ["roast"] * ("roast" in C)
+    out, h = out_dir(out), re.sub(r"[^\w.\-]+", "", str(L.get("handle") or ""))[:16] or "you"; h = h if pick("@" + h)[0] == "@" + h else "you"
+    pal = [(LIME, INK, VIO), (VIO, WHITE, LIME), (PINK, INK, WHITE), (ORANGE, INK, INK)]
+    fs = [bento(F, out + "/01-summary.png", 0, h)] if F["tiles"] else []
+    fs += [story("%s/%02d-%s.png" % (out, i + len(fs) + 1, x), pal[i], *C[x][:4], ("AGENTS WRAPPED '%s" % str(F["year"])[-2:], h), C[x][4], x == "titles") for i, x in enumerate(k)]
+    rest = ([bento(F, out + "/summary-1200x630.png", 1, h)] if F["tiles"] else []) + [out + "/00-all-cards.png", out + "/agents-wrapped-cards.zip"]
+    sheet = Image.new("RGB", (len(fs) * 294 + 24, 528), INK)
+    for i, f in enumerate(fs): sheet.paste(Image.open(f).resize((270, 480)), (24 + i * 294, 24))
+    sheet.save(rest[-2])
+    with zipfile.ZipFile(rest[-1], "w") as z:
+        for f in fs + rest[:-1]: z.write(f, os.path.basename(f))
+    sh = fs[bool(F["tiles"] and q != 1 and os.path.exists(out + "/00-first-look.png")):]
+    if display: show(sh)
+    print("\n".join(["SHOW:"] + sh + ["ZIP: " + rest[-1]])); return fs + rest
+def aw_nod(v):
+    if isinstance(v, str): return None if re.search(r"\d", v) else v
+    if isinstance(v, list): return [x for x in map(aw_nod, v) if x not in (None, {}, [])]
+    if isinstance(v, dict): return {k: y for k, y in ((k, aw_nod(x)) for k, x in v.items() if k not in ("share", "time", "n")) if y not in (None, {}, [])}
+def aw_pack(q, s, llm, keys=(), more=None, src=None):
+    strip = lambda o: {k: strip(v) for k, v in o.items() if v is not None} if isinstance(o, dict) else [strip(v) for v in o] if isinstance(o, list) else o
+    so, w, g = {}, llm.get("type_why"), llm.get("songs")
+    for x in g if isinstance(g, list) else []:
+        t = [x.get(k).strip() if isinstance(x, dict) and isinstance(x.get(k), str) else "" for k in ("title", "artist")]
+        if all(0 < len(y) <= 60 for y in t) and x.get("part") in ("open", "stack", "habits", "end"): so.setdefault(x["part"], dict(part=x["part"], title=t[0], artist=t[1]))
+    w = [x.strip() if isinstance(x, str) and not re.search(r"\d", x) else "" for x in (w if isinstance(w, list) else [])[:4]]
+    l = dict({k: aw_nod(llm.get(k)) for k in keys}, type_why=w if any(w) else None, **(more or {})) if q else strip(llm)
+    l = {k: v for k, v in dict(l, songs=list(so.values())).items() if not q and k != "songs" or v not in (None, {}, [], "")}
+    p = dict({k: v for k, v in (("v", 1), ("q", q), ("src", src)) if v}, s=strip(s), l=l)
+    with open(next((d for d in ("/mnt/user-data/outputs", "/mnt/data") if os.path.isdir(d)), ".") + "/my-agents-wrapped.json", "w") as fh: json.dump(p, fh, ensure_ascii=False, separators=(",", ":"))
+    c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    return "https://agents-wrapped.vercel.app/#v1." + base64.urlsafe_b64encode(c.compress(json.dumps(p, ensure_ascii=False, separators=(",", ":")).encode()) + c.flush()).decode().rstrip("=")
+def quick_link(llm, year=None):
+    d = datetime.date.today(); k = "handle genres genre_surprise three_am type_name type_code diary eras titles book roast toast via x_posts".split()
+    return aw_pack(1, {"year": year or d.year - (d.month == 1 and d.day <= 15)}, llm, k)

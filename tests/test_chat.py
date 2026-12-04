@@ -74,20 +74,28 @@ def run_bundle(args, cwd):
     return r.stdout
 
 
+def md_block(start):
+    """The one python block in CHAT.md that starts with this text."""
+    with open(CHAT_MD, encoding="utf-8") as fh:
+        md = fh.read()
+    blocks = [b for b in re.findall(r"```python\n(.*?)```", md, re.S) if b.startswith(start)]
+    assert len(blocks) == 1, "CHAT.md should have exactly one block starting with " + start
+    return blocks[0]
+
+
 def fallback_block():
-    with open(CHAT_MD, encoding="utf-8") as fh:
-        md = fh.read()
-    blocks = [b for b in re.findall(r"```python\n(.*?)```", md, re.S) if b.startswith("ZIP, YEAR, TZ")]
-    assert len(blocks) == 1, "CHAT.md should have exactly one path B block"
-    return blocks[0]
+    return md_block("ZIP, YEAR, TZ")
 
 
-def quick_block():
-    with open(CHAT_MD, encoding="utf-8") as fh:
-        md = fh.read()
-    blocks = [b for b in re.findall(r"```python\n(.*?)```", md, re.S) if "def quick_link" in b]
-    assert len(blocks) == 1, "CHAT.md should have exactly one quick block"
-    return blocks[0]
+def kit():
+    """Blocks C1 and C2 together: the same code as scripts/collect/chat_cards.py (test_cards checks that)."""
+    return md_block("# Agents Wrapped in-chat cards, block C1") + md_block("# Block C2")
+
+
+def kit_ns():
+    ns = {}
+    exec(kit(), ns)  # noqa: S102 - our own docs
+    return ns
 
 
 NODE = shutil.which("node")
@@ -117,11 +125,8 @@ def node_html(payload):
 
 
 def list_block():
-    with open(CHAT_MD, encoding="utf-8") as fh:
-        md = fh.read()
-    blocks = [b for b in re.findall(r"```python\n(.*?)```", md, re.S) if b.startswith("ROWS, YEAR, TZ, END, LOOK, SRC")]
-    assert len(blocks) == 1, "CHAT.md should have exactly one chat-list block"
-    return blocks[0]
+    """L4 (counts), the kit and L6 (the link), as the model runs them in one sandbox."""
+    return md_block("ROWS, YEAR, TZ, END, SRC") + kit() + md_block("def list_link(S, llm, src=SRC):")
 
 
 def chat_md_section(letter):
@@ -135,7 +140,7 @@ def chat_md_section(letter):
 def run_fallback(zip_path, tz, cwd):
     code = fallback_block().split("\n", 1)
     assert code[0].startswith('ZIP, YEAR, TZ = "export.zip"'), code[0]
-    src = 'ZIP, YEAR, TZ = %r, 2026, %r\n' % (zip_path, tz) + code[1]
+    src = 'ZIP, YEAR, TZ = %r, 2026, %r\n' % (zip_path, tz) + code[1] + kit() + md_block("# Agents Wrapped chat fallback, block B2")
     src += "\nimport json as _j\nprint('STATS=' + _j.dumps(S))\nprint('LINK=' + wrapped_link(S, {'roast': 'x'}))\n"
     r = subprocess.run([sys.executable, "-I", "-c", src], cwd=cwd, capture_output=True, text=True, timeout=120)
     if r.returncode:
@@ -297,11 +302,8 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(back["q"], 1)
         self.assertEqual(back["s"], {"year": 2026})
         self.assertFalse(re.search(r"\d", json.dumps(back["l"], ensure_ascii=False)), "no digits in quick llm text")
-        # the CHAT.md quick block makes the same payload
-        src = quick_block().replace('link = quick_link(llm, None, "<style>"); print(link)', "")
-        ns = {}
-        exec(src, ns)  # noqa: S102 - our own docs
-        self.assertEqual(chat.unpack(ns["quick_link"](L, 2026, "poster")), back)
+        # the CHAT.md kit (blocks C1 and C2) makes the same payload
+        self.assertEqual(chat.unpack(kit_ns()["quick_link"](L, 2026)), back)
         if not NODE:
             return
         # stats sneaked into a quick payload are ignored, and no card shows a number from stats
@@ -326,10 +328,7 @@ class ChatTest(unittest.TestCase):
         back = chat.unpack(chat.quick_link(llm, 2026)[1])
         self.assertEqual(back["l"]["via"], "answers")
         self.assertEqual(back["l"]["x_posts"], ["Benchmarks are vibes", "<b>Agents</b> that book flights", "Open models", "One more"])
-        src = quick_block().replace('link = quick_link(llm, None, "<style>"); print(link)', "")
-        ns = {}
-        exec(src, ns)  # noqa: S102 - our own docs
-        self.assertEqual(chat.unpack(ns["quick_link"](llm, 2026, "glow")), back)
+        self.assertEqual(chat.unpack(kit_ns()["quick_link"](llm, 2026)), back)
         I = chat_md_section("I")
         for must in ("one** message", '"via": "answers"', "Turn on memory", "No numbers"):
             self.assertIn(must, I, must)
@@ -663,7 +662,7 @@ class ChatListTest(unittest.TestCase):
                 for r in rows:
                     fh.write(json.dumps(r, ensure_ascii=False) + "\n")
             llm = {"titles": ["주말 등산 코스 추천", "Late-night bug hunt"], "three_am": [{"text": "Late-night bug hunt"}], "roast": "ok"}
-            src = ("llm = %r\nROWS, YEAR, TZ, END, LOOK, SRC = %r, 2026, 'Asia/Seoul', False, 'glow', 'chatgpt'\n" % (llm, p)) + list_block().split("\n", 1)[1]
+            src = ("llm = %r\nROWS, YEAR, TZ, END, SRC = %r, 2026, 'Asia/Seoul', False, 'chatgpt'\n" % (llm, p)) + list_block().split("\n", 1)[1]
             src += "\nimport json as _j\nprint('STATS=' + _j.dumps(S))\n"
             r = subprocess.run([sys.executable, "-I", "-c", src], cwd=d, capture_output=True, text=True, timeout=120, env=dict(os.environ, HOME=d))
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -676,7 +675,7 @@ class ChatListTest(unittest.TestCase):
             self.assertIn("out of order: 0", r.stdout)
             self.assertRegex(r.stdout, r"\n\s+02 \(hour only: leave time out\) Late-night bug hunt")
             self.assertRegex(r.stdout, r"\n\s+02:15 왜 잠이 안 올까")
-            url = re.search(r"^LINK: (\S+)$", r.stdout, re.M).group(1)
+            url = re.search(r"^(https://agents-wrapped\.vercel\.app/#v1\.\S+)$", r.stdout, re.M).group(1)
             want = dict(llm, genres=chat.list_genres(rows, 2026))
             self.assertEqual(chat.unpack(url), json.loads(json.dumps(chat.list_link(m, want, src="chatgpt")[0], ensure_ascii=False)))
             # the bundle's --src gives the same link
@@ -791,14 +790,14 @@ class ChatListTest(unittest.TestCase):
                     for r in rows:
                         fh.write(json.dumps(r, ensure_ascii=False) + "\n")
                 code = list_block().split("\n", 1)
-                self.assertTrue(code[0].startswith('ROWS, YEAR, TZ, END, LOOK, SRC = "~/aw-chatlist.jsonl"'), code[0])
+                self.assertTrue(code[0].startswith('ROWS, YEAR, TZ, END, SRC = "~/aw-chatlist.jsonl"'), code[0])
                 llm = {"handle": "sam", "titles": ["Fix the Figma plugin", "Rent was $2,400"], "roast": "ok", "toast": "24/7",
                        "three_am": [{"time": "02:40", "text": "Bread"}, "Tides", {"time": "9am", "text": "x"}, {"text": "Call at 9"}],
                        "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "Q3 Era"}], "diary": ["Day 3.", "Bread again."],
                        "book": {"title": "Forty Ways", "blurb": "A novel in 412 chats."}, "type_name": "The Night Baker", "type_code": "SNCB",
                        "genre_surprise": "Bread science", "place_why": "Because of 2am.", "lines": {"hours": "x"}, "words": [{"w": "hi", "n": 3}],
                        "type_why": ["One tab at a time.", "", "Checks twice, 2x.", "Short asks."]}
-                src = ("llm = %r\nROWS, YEAR, TZ, END, LOOK, SRC = %r, 2026, 'America/New_York', %r, 'glow', 'claude'\n" % (llm, p, end)) + code[1]
+                src = ("llm = %r\nROWS, YEAR, TZ, END, SRC = %r, 2026, 'America/New_York', %r, 'claude'\n" % (llm, p, end)) + code[1]
                 src += "\nimport json as _j\nprint('STATS=' + _j.dumps(S))\n"
                 r = subprocess.run([sys.executable, "-I", "-c", src], cwd=d, capture_output=True, text=True, timeout=120,
                                    env=dict(os.environ, HOME=d))
@@ -808,7 +807,7 @@ class ChatListTest(unittest.TestCase):
                 self.assertEqual(b, m, (partial, end))
                 self.assertIn("covers: " + (chat.coverage_label(m) or "the whole year"), r.stdout)
                 self.assertIn("unique: %d out of order: 0" % len({x[0] for x in rows}), r.stdout)
-                url = re.search(r"^LINK: (\S+)$", r.stdout, re.M).group(1)
+                url = re.search(r"^(https://agents-wrapped\.vercel\.app/#v1\.\S+)$", r.stdout, re.M).group(1)
                 want = dict(llm, genres=chat.list_genres(rows, 2026))
                 self.assertEqual(chat.unpack(url), json.loads(json.dumps(chat.list_link(m, want)[0], ensure_ascii=False)))
                 self.assertTrue(os.path.exists(os.path.join(d, "my-agents-wrapped.json")))
@@ -871,6 +870,59 @@ class ShownRuleTest(unittest.TestCase):
         html = " ".join(json.loads(r.stdout))
         self.assertIn("/acme-site", html)
         self.assertIn("legalize-kr", html)
+
+
+class SongsTest(unittest.TestCase):
+    """llm.songs: the soundtrack the agent picks for the page (looked up on iTunes there, the fixed songs as fallback)."""
+    SONGS = [{"part": "open", "title": "  Mr. Blue Sky ", "artist": "Electric Light Orchestra"},
+             {"part": "open", "title": "Again", "artist": "Twice"},                       # a second "open": dropped
+             {"part": "stack", "title": "7 Rings", "artist": "Ariana Grande"},            # digits are fine in a song
+             {"part": "habits", "title": "T" * 61, "artist": "Too long"},                # over 60 characters: dropped
+             {"part": "outro", "title": "Hey Jude", "artist": "The Beatles"},            # not a part: dropped
+             {"part": "end", "title": "Don't Stop Me Now", "artist": "Queen", "extra": 1},
+             {"part": "habits", "title": "", "artist": "Nobody"}, "Hey Ya", None]
+    WANT = [{"part": "open", "title": "Mr. Blue Sky", "artist": "Electric Light Orchestra"}, {"part": "stack", "title": "7 Rings", "artist": "Ariana Grande"},
+            {"part": "end", "title": "Don't Stop Me Now", "artist": "Queen"}]
+
+    def test_validation_in_every_edition(self):
+        self.assertEqual(chat.songs(self.SONGS), self.WANT)
+        self.assertEqual(chat.songs("x"), [])
+        S = read_json(ROOT, "examples", "sample-stats.json")
+        rows = [["u%d" % i, "2026-03-%02dT10:00:00+00:00" % (1 + i), "Chat", "Coding"] for i in range(9)]
+        LS = chat.list_stats(rows, 2026, "UTC", end=True, today=datetime.date(2026, 12, 4))
+        ns = kit_ns()
+        for name, mod, k in (("full", chat.link(S, {"roast": "x", "songs": self.SONGS})[1], ns["aw_pack"](0, chat.public_stats(S), {"roast": "x", "songs": self.SONGS})),
+                             ("quick", chat.quick_link({"roast": "x", "songs": self.SONGS}, 2026)[1], ns["quick_link"]({"roast": "x", "songs": self.SONGS}, 2026))):
+            with self.subTest(name):
+                self.assertEqual(chat.unpack(mod)["l"]["songs"], self.WANT)
+                self.assertEqual(chat.unpack(k), chat.unpack(mod))               # the CHAT.md code: the same payload
+        self.assertEqual(chat.unpack(chat.list_link(LS, {"songs": self.SONGS})[1])["l"]["songs"], self.WANT)
+        for bad in ([], "x", [{"part": "open"}], None):
+            self.assertNotIn("songs", chat.unpack(chat.link(S, {"roast": "x", "songs": bad})[1])["l"])
+            self.assertNotIn("songs", chat.unpack(chat.quick_link({"roast": "x", "songs": bad}, 2026)[1])["l"])
+            self.assertNotIn("songs", chat.unpack(ns["quick_link"]({"roast": "x", "songs": bad}, 2026))["l"])
+        self.assertEqual(len(chat.songs([{"part": p, "title": "a", "artist": "b"} for p in ("open", "stack", "habits", "end")] * 3)), 4)
+
+    @unittest.skipUnless(NODE, "node needed")
+    def test_site_accepts_songs(self):
+        """Today's site accepts a link with l.songs (it ignores the field until the web side reads it)."""
+        p = chat.unpack(chat.quick_link({"roast": "x", "songs": self.SONGS}, 2026)[1])
+        r = subprocess.run([NODE, "-e", app_valid_js() + "\nconsole.log(valid(JSON.parse(process.argv[1])))", json.dumps(p)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.strip(), "true", r.stderr)
+
+
+_CWD = []
+
+
+def setUpModule():
+    """The link code writes my-agents-wrapped.json to the working folder: keep it out of the repo."""
+    _CWD.append((os.getcwd(), tempfile.TemporaryDirectory()))
+    os.chdir(_CWD[0][1].name)
+
+
+def tearDownModule():
+    os.chdir(_CWD[0][0])
+    _CWD[0][1].cleanup()
 
 
 if __name__ == "__main__":
