@@ -92,7 +92,18 @@ function recMime(audio) {
 }
 function aborted(sig) { if (sig && sig.aborted) { var e = new Error('cancelled'); e.name = 'AbortError'; throw e; } }
 function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
-function timeout(p, ms) { return Promise.race([p, wait(ms).then(function () { throw new Error('timed out'); })]); }
+/* p, unless the video is cancelled or ms pass first: nothing waits on a card or a song that never comes */
+var CARD_MS = 30000, SONG_MS = 25000;
+function guard(p, sig, ms) {
+  var t = null, t0 = Date.now();
+  var stop = new Promise(function (ok, no) {
+    t = setInterval(function () {
+      if (sig && sig.aborted) { var e = new Error('cancelled'); e.name = 'AbortError'; no(e); }
+      else if (ms && Date.now() - t0 > ms) no(new Error('timed out'));
+    }, 200);
+  });
+  return Promise.race([p, stop]).finally(function () { clearInterval(t); });
+}
 
 /* ---------- audio: the chapters' previews, mixed to one track as long as the video ---------- */
 function songs() { return ((root.AW_MEDIA || {}).songs || {}).chapters || {}; }
@@ -131,16 +142,19 @@ function mixAudio(P, sig) {
 }
 function encodeAudio(buf, cfg, muxer, sig) {
   var err = null, enc = new AudioEncoder({output: function (c, m) { muxer.addAudioChunk(c, m); }, error: function (e) { err = e; }});
-  enc.configure(cfg);
-  var L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, STEP = 8192;
-  for (var o = 0; o < buf.length; o += STEP) {
-    aborted(sig); if (err) throw err;
-    var n = Math.min(STEP, buf.length - o), d = new Float32Array(n * 2);
-    d.set(L.subarray(o, o + n), 0); d.set(R.subarray(o, o + n), n);
-    var ad = new AudioData({format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(o / SR * 1e6), data: d});
-    enc.encode(ad); ad.close();
-  }
-  return enc.flush().then(function () { enc.close(); if (err) throw err; });
+  var close = function () { try { if (enc.state !== 'closed') enc.close(); } catch (e) { /* already closed */ } };
+  try {
+    enc.configure(cfg);
+    var L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, STEP = 8192;
+    for (var o = 0; o < buf.length; o += STEP) {
+      aborted(sig); if (err) throw err;
+      var n = Math.min(STEP, buf.length - o), d = new Float32Array(n * 2);
+      d.set(L.subarray(o, o + n), 0); d.set(R.subarray(o, o + n), n);
+      var ad = new AudioData({format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(o / SR * 1e6), data: d});
+      enc.encode(ad); ad.close();
+    }
+  } catch (e) { close(); throw e; }
+  return enc.flush().then(function () { close(); if (err) throw err; }, function (e) { close(); throw err || e; });
 }
 
 /* ---------- drawing ---------- */
@@ -156,7 +170,7 @@ function bitmaps(o) {
   return {
     get: function (i) {
       if (!have[i]) have[i] = o.file(i).then(function (f) { return createImageBitmap(f); });
-      return have[i];
+      return guard(have[i], o.signal, CARD_MS);
     },
     drop: function (below) {
       Object.keys(have).forEach(function (k) { if (+k < below) { have[k].then(function (b) { if (b.close) b.close(); }, function () {}); delete have[k]; } });
@@ -181,7 +195,7 @@ function encodeWC(P, o, vcfg, abuf, acfg) {
     if (f >= P.frames) return null;
     var fr = frameAt(P, f);
     var ready = fr.key || !A ? bm.get(fr.a).then(function (a) {
-      A = a; bm.drop(fr.a); if (fr.a + 1 < P.n) bm.get(fr.a + 1); /* start drawing the next card while this one holds */
+      A = a; bm.drop(fr.a); if (fr.a + 1 < P.n) bm.get(fr.a + 1).catch(function () {}); /* start drawing the next card while this one holds */
       if (o.progress) o.progress(fr.a + 1, P.n, 'cards');
     }) : null;
     return Promise.resolve(ready).then(function () {
@@ -199,7 +213,8 @@ function encodeWC(P, o, vcfg, abuf, acfg) {
       return drain();
     }).then(step);
   }
-  var pre = abuf && acfg ? encodeAudio(abuf, acfg, muxer, sig) : Promise.resolve();
+  /* inside the chain, so a throw here still reaches the clean-up below */
+  var pre = Promise.resolve().then(function () { return abuf && acfg ? encodeAudio(abuf, acfg, muxer, sig) : null; });
   return pre.then(step).then(function () { return enc.flush(); }).then(function () {
     if (err) throw err;
     if (o.progress) o.progress(P.n, P.n, 'finish');
@@ -220,7 +235,7 @@ function encodeRec(P, o, abuf, actx) {
     aborted(sig);
     if (i >= P.n) return null;
     var k = i++;
-    return o.file(k).then(function () { if (o.progress) o.progress(k + 1, P.n, 'cards'); }).then(pre);
+    return guard(o.file(k), sig, CARD_MS).then(function () { if (o.progress) o.progress(k + 1, P.n, 'cards'); }).then(pre);
   }
   return Promise.resolve(pre()).then(function () {
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -261,8 +276,8 @@ function encodeRec(P, o, abuf, actx) {
           if (fr.a !== cur) {
             /* keep the previous card until this one is ready, so nothing draws a closed bitmap */
             cur = fr.a; if (B) A = B; B = null; bm.drop(cur - 1);
-            var me = cur; bm.get(cur).then(function (a) { if (cur === me) A = a; });
-            if (cur + 1 < P.n) bm.get(cur + 1).then(function (b) { if (cur === me) B = b; });
+            var me = cur; bm.get(cur).then(function (a) { if (cur === me) A = a; }, function () {});
+            if (cur + 1 < P.n) bm.get(cur + 1).then(function (b) { if (cur === me) B = b; }, function () {});
             if (o.progress) o.progress(Math.max(0, Math.ceil(P.dur - f / P.fps)), 0, 'record');
           }
           try { if (A) draw(ctx, A, fr.b > -1 && B ? B : null, fr.mix); } catch (e) { /* a bitmap went away mid-swap: keep the last picture */ }
@@ -285,7 +300,7 @@ function make(o) {
   /* made here, inside the tap, in case the video has to be recorded in real time with the music playing */
   var AC = root.AudioContext || root.webkitAudioContext, actx = null;
   if (AC && recOk()) { try { actx = new AC(); } catch (e) { actx = null; } } /* closed below if it isn't needed */
-  var audio = timeout(mixAudio(P, sig), 25000).catch(function (e) {
+  var audio = guard(Promise.resolve().then(function () { return mixAudio(P, sig); }), sig, SONG_MS).catch(function (e) {
     if (e && e.name === 'AbortError') throw e;
     if (root.console) console.warn('video music:', e);
     note = SILENT;
