@@ -225,7 +225,7 @@ function namesRe(names) {
 }
 /* exact money amounts ("$16,326", "₩3.4M", "50만원", "1,200 USD"): never shown (chat/CHAT.md "What may be shown").
    Money in general ("budget spreadsheet") is fine. */
-var MONEY = /\$\s?(?:\d{2}|\d[.,]\d|\d\s?(?:k|m|bn)\b)|[€£¥₩]\s?\d|\d[\d,.]*\s?(?:원|만|억|천만)|\b\d[\d,.]*\s?(?:k|m|bn)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?)\b/i;
+var MONEY = /\$\s?(?:\d{2}|\d[.,]\d|\d\s?(?:k|m|bn)\b)|[€£¥₩]\s?\d|\d[\d,.]*\s?(?:원|만|억|천만|천\s?원)|\b\d[\d,.]*\s?(?:k|m|bn|thousand|million|billion)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?)\b/i;
 /* tool, app, model, skill and MCP names may be shown (chat/CHAT.md "What may be shown"): these capitalised words
    pass the name check below, as do the person's own skill, MCP server, model and tool names (privacy() adds them) */
 var TOOLW = ('claude chatgpt codex gemini grok cursor copilot windsurf opus sonnet haiku fable mythos gpt openai anthropic mcp api cli sdk '

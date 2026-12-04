@@ -565,6 +565,8 @@ class ShownRuleTest(unittest.TestCase):
         self.assertEqual(redact.clean("월세 50만원 냈어"), "월세 [amount] 냈어")
         self.assertEqual(redact.clean("a 1,200 USD invoice"), "a [amount] invoice")
         self.assertEqual(redact.clean("rent is $2,400 and $3.50 tips"), "rent is [amount] and [amount] tips")
+        self.assertEqual(redact.clean("a 2.5 million dollars deal"), "a [amount] deal")
+        self.assertEqual(redact.clean("커피 5천원"), "커피 [amount]")
         # kept on purpose: shell/regex positionals ("$1", so a lone "$5" stays too) and the word "won"
         for keep in ("budget spreadsheet", "fix the Figma plugin", "use the /swap skill", "legalize-kr search",
                      "echo $HOME", "v1.2 release", "3 apples", "these 2 won't work", "player 1 won", "echo $1 and $2"):
@@ -578,12 +580,12 @@ class ShownRuleTest(unittest.TestCase):
         S = {"year": 2026, "totals": {"prompts": 10}, "skills": {"top": [{"name": "swap", "calls": 4}, {"name": "acme-site", "calls": 2}]},
              "projects": [{"name": "acme-site", "prompts": 3}], "mcp": [{"name": "legalize-kr", "calls": 3}]}
         texts = ["fix the Figma plugin", "run the /swap skill again", "ask legalize-kr", "now try Opus", "ask Jennifer about it",
-                 "rent is $2,400", "send it to /Users/x/notes", "email bob@example.com", "these 2 won't work", "fix the $1 arg"]
+                 "rent is $2,400", "a 2.5 million dollars deal", "5천원", "send it to /Users/x/notes", "email bob@example.com", "these 2 won't work", "fix the $1 arg"]
         r = subprocess.run([NODE, "-e", js, CARDS_JS, json.dumps(S), json.dumps(texts)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         got = json.loads(r.stdout)
         self.assertEqual(got, {"fix the Figma plugin": True, "run the /swap skill again": True, "ask legalize-kr": True, "now try Opus": True,
-                               "ask Jennifer about it": False, "rent is $2,400": False, "send it to /Users/x/notes": False,
+                               "ask Jennifer about it": False, "rent is $2,400": False, "a 2.5 million dollars deal": False, "5천원": False, "send it to /Users/x/notes": False,
                                "email bob@example.com": False, "these 2 won't work": True, "fix the $1 arg": True})
         # skill and MCP names are shown as they are, even one that shares a project's name
         js2 = ("const A=require(process.argv[1]);const c=A.build(JSON.parse(process.argv[2]),{},{});"

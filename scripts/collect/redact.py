@@ -32,8 +32,8 @@ _PHONE = re.compile(r"(?<![\w.])\+?\d[\d ().-]{7,}\d(?![\w.])")
 _MONEY = re.compile(
     r"\$\s?(?:\d{2,}[\d,]*|\d[.,]\d+|\d\s?(?:k|m|bn)\b)(?:\.\d+)?(?:\s?(?:k|m|bn|b)\b)?"
     r"|[€£¥₩]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn|b)\b)?"
-    r"|(?<![\d.,])\d[\d,]*(?:\.\d+)?\s?(?:천만\s?원|만\s?원|억\s?원|천만|만|억|원)"
-    r"|(?<![\w.,])\d[\d,]*(?:\.\d+)?\s?(?:k|m|bn)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?)\b",
+    r"|(?<![\d.,])\d[\d,]*(?:\.\d+)?\s?(?:천만\s?원|만\s?원|억\s?원|천\s?원|천만|만|억|원)"
+    r"|(?<![\w.,])\d[\d,]*(?:\.\d+)?\s?(?:k|m|bn|thousand|million|billion)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?)\b",
     re.I)
 _HOME_PATH = re.compile(
     r"(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)[^/\\\s]+", re.I)
