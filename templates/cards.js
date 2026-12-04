@@ -377,11 +377,13 @@ var CARDS = [
   ['trust', 'habits', 1, 'Trust meter'], ['patience', 'habits', 2, 'Patience'], ['esc', 'habits', 3, 'The Esc key'], ['ghost', 'habits', 4, 'Ghosted sessions'], ['paste', 'habits', 5, 'The paste reflex'], ['groundhog', 'habits', 6, 'Groundhog bug'], ['rage', 'habits', 2, 'Rage curve'], ['voice', 'habits', 3, 'Voice prompts'],
   ['cloud', 'words', 4, 'Your words'], ['hits', 'words', 5, 'Greatest hits'], ['receipts', 'words', 6, 'The little things'], ['lazy', 'words', 1, 'The laziness curve'], ['lang', 'words', 2, 'Language switch'],
   ['phrases', 'agent', 3, 'Its catchphrases'], ['caught', 'agent', 4, 'Caught it making things up'], ['diary', 'agent', 5, 'Your agent’s diary'],
-  ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your session titles'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
+  ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your session titles'], ['xposts', 'you', 3, 'Your year on X'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
   ['summary', 'end', 6, 'Your summary'], ['more', 'end', 3, 'Get the full stats']
 ];
-/* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats */
-var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'book', 'roast', 'more'];
+/* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats.
+   L.via 'answers': the interview edition (the assistant knew nothing about them, so it asked); L.x_posts: themes of
+   their public X posts (Grok Bot, opt-in) */
+var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'xposts', 'book', 'roast', 'more'];
 /* chat-list edition (no export; link q:2): real chat counts from the chat list. Link src: 'claude' (recent_chats, by
    last-active time; the default, older links have no src) or 'chatgpt' (the ~40 recent chats ChatGPT shows the model).
    LIST_S / LIST_L mirror scripts/collect/chat.py LIST_PUBLIC / LIST_LLM: anything else in the link is ignored. */
@@ -456,7 +458,7 @@ var F = {};
 F.cover = function (S, L, X) {
   var r = S.range || {}, y = X.year;
   var k = r.from && r.to ? esc(dShort(r.from)) + ' – ' + esc(dShort(r.to)) + (num(r.days) ? ' · ' + times(r.days, 'day') : '') : esc(y);
-  var tools = X.quick ? 'Quick edition · from what your AI already knows about you' : X.list ? X.ls.cover : arr(S.tools).map(esc).join(' · ');
+  var tools = X.quick ? 'Quick edition · ' + (X.answers ? 'from your answers' : 'from what your AI already knows about you') : X.list ? X.ls.cover : arr(S.tools).map(esc).join(' · ');
   if (X.quick) k = 'Quick edition';
   if (X.list && X.cov) k = esc(X.cov);
   return '<p class="k">' + k + '</p>' + SP + '<p class="big" style="font-size:17cqw;line-height:.95">Your<br>' + esc(y) + ',<br>wrapped.</p>' + SP + (tools ? '<p class="sub">' + tools + '</p>' : '') + X.foot;
@@ -578,7 +580,7 @@ F.genres = function (S, L, X) {
   var g = arr(L.genres).filter(function (x) { return x && x.name; }).slice(0, 5); if (!g.length) return null;
   var sub = L.genre_surprise ? 'The genre you didn’t know you had: <b>' + esc(L.genre_surprise) + '</b>.' : line(L, 'genres', 'Mostly ' + esc(g[0].name).toLowerCase() + '.');
     var shares = !X.quick && g.some(function (x) { return num(x.share); });
-  return '<p class="k">Your top ' + (X.list ? 'chat' : 'task') + ' genres' + (X.quick ? ' (our guess)' : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' +
+  return '<p class="k">Your top ' + (X.list ? 'chat' : 'task') + ' genres' + (X.quick ? X.guess : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' +
     (shares ? '<p class="tiny">' + (X.list ? 'Shares of the chats seen, sorted by your agent.' : 'Shares are your agent’s rough guess.') + '</p>' : '') + X.foot;
 };
 
@@ -918,10 +920,18 @@ F.eras = function (S, L, X) {
   return '<p class="k">' + (X.cov ? 'Your chats, in eras' : 'Your ' + esc(X.year) + ', in eras') + '</p><div class="cal era' + (cnt ? ' n' : '') + '" style="flex:1;grid-auto-rows:1fr">' + tiles.join('') + '</div>' + X.foot;
 };
 
+/* quick edition, opt-in (Grok Bot): 2-3 paraphrased themes of their public X posts about AI, never quotes or likes */
+F.xposts = function (S, L, X) {
+  if (!X.quick) return null;
+  var t = arr(L.x_posts).filter(function (x) { return typeof x === 'string' && x.trim(); }).slice(0, 3); if (t.length < 2) return null;
+  return '<p class="k">Your year on X</p><p class="h s">What you posted about AI</p><div class="cnt titles" style="flex:1">' + t.map(function (x) { return '<p>' + esc(x.slice(0, 120)) + '</p>'; }).join('') + '</div>' +
+    '<p class="sub">Themes from your public posts, in our words.</p>' + X.foot;
+};
+
 F.titles = function (S, L, X) {
   /* titles are written in title case, so a product or client name at the start can't be told apart: only the agent's rewrites (L.titles) show */
   var t = arr(L.titles).filter(Boolean).slice(0, 10); if (t.length < 3) return null;
-  var k = X.list ? (X.cov ? 'Your recent chat titles' : 'Your year, in chat titles') : X.quick ? 'Your year, in session titles (our guess)' : win(S) ? 'Your recent session titles' : 'Your year, in session titles';
+  var k = X.list ? (X.cov ? 'Your recent chat titles' : 'Your year, in chat titles') : X.quick ? 'Your year, in session titles' + X.guess : win(S) ? 'Your recent session titles' : 'Your year, in session titles';
   return '<p class="k">' + k + '</p><div class="cnt titles" style="flex:1">' + t.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' + X.foot;
 };
 
@@ -951,7 +961,7 @@ F.type = function (S, L, X) {
       if (ln) any = true;
       return '<p><b>' + esc(code[i]) + '</b><span><strong>' + mean[0] + '</strong> ' + mean[1] + (ln ? '<em>' + esc(ln) + '</em>' : '') + '</span></p>';
     });
-    return '<p class="k">Your agent type (our guess)</p><p class="h">' + (typeName(S, L) || 'Type ' + esc(code)) + '</p>' + codeH +
+    return '<p class="k">Your agent type' + (X.guess || ' (our guess)') + '</p><p class="h">' + (typeName(S, L) || 'Type ' + esc(code)) + '</p>' + codeH +
       '<div class="tl' + (any ? '' : ' m') + '">' + rows.join('') + '</div>' + X.foot;
   }
   var axes = '<div class="axes">' + AX.filter(function (a) { return num(ax[a[0]]); }).map(function (a) { return '<p><span>' + a[1] + '</span><i style="--x:' + ax[a[0]] + '%"></i><span>' + a[2] + '</span></p>'; }).join('') + '</div>';
@@ -999,8 +1009,8 @@ F.more = function (S, L, X) {
       '<p class="sub">Your hours, your prompts, your first prompt and your greatest hits. Send the same prompt with your export zip.</p><p class="tiny">' + X.ls.gone + '</p>' + X.foot;
   }
   if (!X.quick) return null;
-  return '<p class="k">That was the quick edition</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Attach your export for the full stats.</p>' + SP +
-    '<p class="sub">Your hours, your real 3am questions, your streaks, your model loyalty. Send the same prompt with your export zip.</p>' + X.foot;
+  return '<p class="k">That was the quick edition' + (X.answers ? ', from your answers' : '') + '</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Attach your export for the full stats.</p>' + SP +
+    '<p class="sub">' + (X.answers ? 'With memory on, your assistant can write it from what it knows about you. ' : '') + 'Your hours, your real 3am questions, your streaks, your model loyalty. Send the same prompt with your export zip.</p>' + X.foot;
 };
 
 F.summary = function (S, L, X) {
@@ -1079,7 +1089,7 @@ function build(S, L, opt) {
     S = listStats(S); L = listLlm(L);
   }
   var X = privacy(S, L);
-  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.list = !opt.quick && !!opt.list; X.src = listSrc(opt.src); X.ls = LIST_SRC[X.src]; X.cov = X.list ? coverage(S) : null; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
+  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.answers = X.quick && L.via === 'answers'; X.guess = X.quick ? (X.answers ? ' (from your answers)' : ' (our guess)') : ''; X.list = !opt.quick && !!opt.list; X.src = listSrc(opt.src); X.ls = LIST_SRC[X.src]; X.cov = X.list ? coverage(S) : null; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
   var out = [], w = X.quick ? null : win(S), tk = arr(get(S, 'sources.transcript_only_keys'));
   var wnote = w ? '<p class="note">' + (arr(S.tools).length > 1 ? 'Claude Code data since ' : 'Since ') + esc(w.since) + '</p>' : '';
   /* chat list: every counted card says where its numbers come from (and what they cover, when the list is partial) */

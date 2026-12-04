@@ -209,7 +209,7 @@ def pack(stats, llm, public=True):
 
 # Quick edition (no export yet): the llm fields that need no stats. No numbers anywhere.
 QUICK_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book",
-             "roast", "toast")
+             "roast", "toast", "via", "x_posts")  # via "answers": the interview edition (CHAT.md section I)
 
 
 def _nod(v):

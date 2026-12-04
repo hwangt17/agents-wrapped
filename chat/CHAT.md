@@ -1,11 +1,17 @@
-# Agents Wrapped in ChatGPT or Claude.ai
+# Agents Wrapped in a chat app (ChatGPT, Claude.ai, Grok…)
 
-For the chat model. The person asked for their Agents Wrapped, usually with their ChatGPT or Claude.ai export zip
+For the chat model. The person asked for their Agents Wrapped, often with their ChatGPT or Claude.ai export zip
 attached. You give back **one link** that opens their story cards. There is no video in the chat edition.
 
-**No zip attached?** Don't just ask for it. After step 0: in Claude.ai with the past-chats tool `recent_chats`, or in
-ChatGPT when you can see a list of their recent chats with times in your own context, offer the chat-list edition
-(section L, real chat counts, no export); otherwise do the quick edition (section Q), unless they'd rather wait.
+**No zip attached?** Don't just ask for it. After step 0, go by what you can actually see, not by the app's name:
+
+- **A dated list of their recent chats** (Claude.ai's `recent_chats` tool, ChatGPT's recent chat history): offer the
+  chat-list edition (section L, real chat counts, no export).
+- **Only memory or summaries about them** (saved memories, a condensed summary of past conversation, as in Grok Bot):
+  the quick edition (section Q). Keyword search over past chats is not a list: never count with it.
+- **Nothing about them at all**: the interview edition (section I).
+
+A **Grok export** (`prod-grok-backend.json`) isn't read in the chat edition yet: say so, then go on as if no zip.
 
 Everything you write for the cards follows **What may be shown** (section P).
 
@@ -18,8 +24,9 @@ If you can't run code, stop and tell the person how to turn it on, then to send 
 
 - **ChatGPT:** code runs by default on most plans. If it's off, start a new chat with a model that can analyze files.
 - **Claude.ai:** Settings → Capabilities (or Features) → turn on **Code execution and file creation**.
+- **Grok, Grok Bot and other apps:** if you can run Python, go on.
 
-If no zip is attached, go to section L (Claude.ai with the `recent_chats` tool, or ChatGPT showing you their recent chats: section L, "ChatGPT") or section Q (everything else). The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
+If no zip is attached, go by the list at the top: section L, Q or I. The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
 
 ## 1. Ask one question (two parts)
 
@@ -333,6 +340,7 @@ llm = {
   "genres": [{"name": "Flaky test hunts"}, {"name": "Toast writing"}, {"name": "Trip planning"}],  # 3-5 specific kinds of task, no percentages
   "genre_surprise": "Renaming things",
   "three_am": ["Can cats eat grapes", "Is it too late to learn piano"],  # the 3am vibe: 2-4 short questions, no times
+  "x_posts": ["Benchmarks are vibes", "Agents that book flights"],  # optional, opt-in: see "X posts" below
 }
 ```
 
@@ -347,6 +355,9 @@ Rules for the quick edition:
   and reference chats and start a new chat, and I can count your real chats (section L)."
 - In ChatGPT when you can't see a list of their recent chats (or it has fewer than 10), add one line: "With Settings →
   Personalization → Memory → Reference chat history on, I can count your recent chats in a new chat."
+- **X posts (opt-in):** only if you can look up their **public** X posts (Grok Bot can), ask once: "Want a card about
+  what you posted on X about AI this year?" If yes, `x_posts`: 2–3 short themes, in your own words. Never quote a
+  post, never use likes, section P applies.
 
 Make the link in the same code cell as `llm` (define `llm` first; `<style>` is the name from step 1, `glow` for Glow;
 the year is this year, or last year until 15 January):
@@ -355,7 +366,7 @@ the year is this year, or last year until 15 January):
 import base64, json, re, zlib
 def quick_link(llm, year=None, look="glow"):
     import datetime; d = datetime.date.today(); year = year or d.year - (d.month == 1 and d.day <= 15)
-    keep = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book", "roast", "toast")
+    keep = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book", "roast", "toast", "via", "x_posts")
     def nod(v):
         if isinstance(v, str): return None if re.search(r"\d", v) else v
         if isinstance(v, list): return [x for x in (nod(x) for x in v) if x not in (None, {}, [])]
@@ -373,6 +384,23 @@ Reply as in step 5, with two changes: line 2 becomes "Your Wrapped lives only in
 and say it's the quick edition, and that they can send the same prompt with their export
 zip later for the full stats (ChatGPT: https://chatgpt.com/settings/data-controls → Export data; Claude.ai:
 https://claude.ai/new#settings/data-privacy-controls → Export data). There is no `my-agents-wrapped.json` to offer.
+
+## I. Interview edition (nothing about them, no zip)
+
+When you have no memory, no past chats and no zip (Grok, for example), ask in **one** message, together with the
+style question from step 1:
+
+> I don't know anything about you yet, so five quick questions (a line each is plenty):
+> 1. What do you mostly ask AI for?
+> 2. Your weirdest late-night question?
+> 3. Which AI do you use most?
+> 4. A phrase you type to AI all the time?
+> 5. One thing AI got hilariously wrong?
+
+Then write `llm` as in section Q from their answers **only** (riff on them, don't invent facts), with
+`"via": "answers"` so the cards say "from your answers". No numbers; section P applies. Make the link with the Q code
+and reply as in Q, adding one line: "Turn on memory, or attach your export, and the next one is about what you
+really asked."
 
 ## L. Chat-list edition (Claude.ai or ChatGPT, no export)
 

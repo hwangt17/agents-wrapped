@@ -318,6 +318,40 @@ class ChatTest(unittest.TestCase):
                 self.assertNotIn(n, text, k)
             self.assertFalse(re.search(r"\d+\s*%", text), k)
 
+    def test_interview_and_x_posts(self):
+        """The interview edition says "from your answers"; x_posts is quick-only, digit-free, escaped and capped."""
+        llm = {"via": "answers", "genres": [{"name": "Recipe rescues"}, {"name": "Gym math"}], "roast": "You ask AI to pick lunch.",
+               "x_posts": ["Benchmarks are vibes", "<b>Agents</b> that book flights", "Top 5 prompts", "Open models", "One more"],
+               "diary": ["He asked for lunch ideas.", "He ignored them."], "type_code": "SDTB", "type_why": ["", "", "", "Short asks."]}
+        back = chat.unpack(chat.quick_link(llm, 2026)[1])
+        self.assertEqual(back["l"]["via"], "answers")
+        self.assertEqual(back["l"]["x_posts"], ["Benchmarks are vibes", "<b>Agents</b> that book flights", "Open models", "One more"])
+        src = quick_block().replace('print(quick_link(llm, None, "<style>"))', "")
+        ns = {}
+        exec(src, ns)  # noqa: S102 - our own docs
+        self.assertEqual(chat.unpack(ns["quick_link"](llm, 2026, "glow")), back)
+        I = chat_md_section("I")
+        for must in ("one** message", '"via": "answers"', "Turn on memory", "No numbers"):
+            self.assertIn(must, I, must)
+        if not NODE:
+            return
+        html = node_html(back)
+        self.assertIn("from your answers", html["cover"])
+        self.assertIn("(from your answers)", html["genres"])
+        self.assertIn("(from your answers)", html["type"])
+        self.assertNotIn("our guess", " ".join(html.values()))
+        x = html["xposts"]
+        self.assertIn("&lt;b&gt;Agents&lt;/b&gt;", x)                         # escaped
+        self.assertNotIn("<b>Agents", x)
+        self.assertNotIn("One more", x)                                    # three themes at most
+        plain = dict(node_cards(chat.unpack(chat.quick_link(dict(llm, via="memory", x_posts=["Only one"]), 2026)[1])))
+        self.assertNotIn("xposts", plain)                                  # one theme: no card
+        self.assertNotIn("from your answers", plain["cover"])
+        self.assertIn("our guess", plain["genres"])
+        full = dict(node_cards({"v": 1, "s": {"year": 2026, "totals": {"hours": 5}}, "l": {"x_posts": ["a b", "c d"], "via": "answers"}}))
+        self.assertNotIn("xposts", full)                                   # quick edition only
+        self.assertNotIn("from your answers", " ".join(full.values()))
+
     def test_names_regex_is_linear(self):
         if not NODE:
             return
