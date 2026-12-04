@@ -102,6 +102,7 @@ def page(build):
 
 SONG_CACHE = os.path.join(os.path.expanduser('~'), '.cache', 'agents-wrapped', 'web-songs.json')
 AUDIO_HOSTS = ['https://audio-ssl.itunes.apple.com']  # where iTunes preview clips stream from
+SEARCH_HOSTS = ['https://itunes.apple.com']  # the iTunes Search API: web/sound.js looks up a link's AI-picked songs (CORS fetch)
 
 
 def _norm(s):
@@ -152,7 +153,8 @@ def songs(man):
 def csp(man):
     """Content-Security-Policy: only this site, Google Fonts, and the media hosts in media/manifest.json
     (images load from them, and the PNG export fetches them again, hence connect-src). The song previews are in
-    connect-src too: Save video (web/video.js) fetches and decodes them to put the music in the file."""
+    connect-src too: Save video (web/video.js) fetches and decodes them to put the music in the file. The iTunes Search API is
+    in connect-src alone: web/sound.js looks up a link's AI-picked songs with fetch (Apple sends CORS headers), no script."""
     hosts = sorted(set(re.findall(r'https://([^/"]+)/', json.dumps({k: man[k] for k in ('memes', 'gifs', 'photos')}))))
     media = ' '.join('https://' + h for h in hosts)
     return '; '.join([
@@ -160,7 +162,7 @@ def csp(man):
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",  # cards set CSS variables in style attributes
         "font-src 'self' data: https://fonts.gstatic.com",
         "img-src 'self' data: blob: " + media,
-        "connect-src 'self' data: blob: https://fonts.googleapis.com https://fonts.gstatic.com " + media + ' ' + ' '.join(AUDIO_HOSTS),
+        "connect-src 'self' data: blob: https://fonts.googleapis.com https://fonts.gstatic.com " + media + ' ' + ' '.join(AUDIO_HOSTS + SEARCH_HOSTS),
         "media-src 'self' " + ' '.join(AUDIO_HOSTS),  # song previews stream straight from Apple (web/sound.js)
         "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"])
 

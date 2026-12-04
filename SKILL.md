@@ -52,6 +52,7 @@ The judgement parts:
 - `titles`: ten session titles
 - `type_name`, `skill_card` `{title, move}`, `place_why`
 - `book` `{title, blurb}`, `roast`, `toast`
+- `songs`: their soundtrack on the page, up to 4 `{part, title, artist}`, one per part of the story (`open`, `stack`, `habits`, `end`). Real, widely known songs whose official title and artist you are sure of, picked to fit this person (mood, habits, the roast); title and artist at most 60 characters; nothing explicit or offensive. The page looks each one up and falls back to its own song. Leave a part out if unsure.
 
 `handle`: the name signed at the bottom of every card instead of "@you". Use the person's own first name or the handle they go by: from this conversation or your memory of them, else the first word of `git config user.name`, else `gh api user -q .login`. Lowercase, no spaces, at most 16 characters, no "@". It's their own name on their own cards, so the no-names rule below doesn't cover it; never use anyone else's name. Leave it out if you can't tell.
 

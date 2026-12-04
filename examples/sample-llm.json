@@ -174,5 +174,27 @@
     "phrases": "1,402 times “you’re absolutely right”. You were not.",
     "caught": "It invented a file 23 times. Confidently.",
     "genres": "31% debugging. The other 69% made the bugs."
-  }
+  },
+  "songs": [
+    {
+      "part": "open",
+      "title": "Mr. Blue Sky",
+      "artist": "Electric Light Orchestra"
+    },
+    {
+      "part": "stack",
+      "title": "Harder, Better, Faster, Stronger",
+      "artist": "Daft Punk"
+    },
+    {
+      "part": "habits",
+      "title": "Under Pressure",
+      "artist": "Queen"
+    },
+    {
+      "part": "end",
+      "title": "Don't Stop Me Now",
+      "artist": "Queen"
+    }
+  ]
 }

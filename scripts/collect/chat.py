@@ -199,9 +199,35 @@ def expand_heat(s):
     return s
 
 
+# llm.songs: the soundtrack the agent picked for the page (it looks each one up on iTunes and falls back to its fixed
+# songs). Up to 4 entries {"part", "title", "artist"}, one per part of the story; title and artist 1-60 characters
+# after trimming; a bad or repeated entry is dropped. The same rule in every edition (song titles may hold digits).
+SONG_PARTS = ("open", "stack", "habits", "end")
+
+
+def songs(v):
+    out = {}
+    for x in v if isinstance(v, list) else []:
+        if not isinstance(x, dict) or x.get("part") not in SONG_PARTS:
+            continue
+        t, a = [x.get(k).strip() if isinstance(x.get(k), str) else "" for k in ("title", "artist")]
+        if 0 < len(t) <= 60 and 0 < len(a) <= 60:
+            out.setdefault(x["part"], {"part": x["part"], "title": t, "artist": a})
+    return list(out.values())
+
+
+def _with_songs(l, llm):
+    """l without songs, plus the valid songs from llm (none: no key)."""
+    l = {k: v for k, v in l.items() if k != "songs"}
+    sg = songs((llm or {}).get("songs"))
+    if sg:
+        l["songs"] = sg
+    return l
+
+
 def pack(stats, llm, public=True):
     """{"v":1,"s":..,"l":..} -> base64url(deflate-raw(compact JSON)), no padding."""
-    payload = {"v": 1, "s": public_stats(stats) if public else stats, "l": _strip_nulls(llm or {})}
+    payload = {"v": 1, "s": public_stats(stats) if public else stats, "l": _with_songs(_strip_nulls(llm or {}), llm)}
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
     data = c.compress(raw) + c.flush()
@@ -210,7 +236,7 @@ def pack(stats, llm, public=True):
 
 # Quick edition (no export yet): the llm fields that need no stats. No numbers anywhere.
 QUICK_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book",
-             "roast", "toast", "via", "x_posts")  # via "answers": the interview edition (CHAT.md section I)
+             "roast", "toast", "via", "x_posts", "songs")  # via "answers": the interview edition (CHAT.md section I)
 
 
 def _nod(v):
@@ -233,9 +259,9 @@ def _why(v):
 
 
 def quick_llm(llm):
-    """Only the quick fields; drop shares, times, counts and any text with a digit in it."""
+    """Only the quick fields; drop shares, times, counts and any text with a digit in it (songs: their own rule)."""
     out = {k: _why(llm[k]) if k == "type_why" else _nod(llm[k]) for k in QUICK_LLM if k in (llm or {})}
-    return {k: v for k, v in out.items() if v not in (None, {}, [])}
+    return _with_songs({k: v for k, v in out.items() if v not in (None, {}, [], "")}, llm)
 
 
 def quick_link(llm, year, base=BASE, look=None):
@@ -265,7 +291,7 @@ LIST_PUBLIC = {
 # The llm fields of a q:2 link. Text keeps the quick edition's rule (any text with a digit is dropped); the only
 # numbers are the counted ones: genres[].share (0-100) and three_am[].time (HH:MM, the real last-active time).
 LIST_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book",
-            "roast", "toast", "place_why")
+            "roast", "toast", "place_why", "songs")
 LIST_FOOTNOTE = "From your Claude.ai chat list (chats in Projects not included)"
 LIST_SRC = ("claude", "chatgpt")   # where the chat list came from; the first is the default
 LIST_FOOTNOTES = {"claude": LIST_FOOTNOTE, "chatgpt": "From your recent ChatGPT history (the last chats ChatGPT shows)"}
@@ -297,7 +323,7 @@ def list_llm(llm):
                 y["time"] = x["time"]
             t.append(y)
     out["genres"], out["three_am"] = g, t
-    return {k: v for k, v in out.items() if v not in (None, {}, [], "")}
+    return _with_songs({k: v for k, v in out.items() if v not in (None, {}, [], "")}, llm)
 
 
 # ChatGPT's compact local times: 20261204T11:23, 20261204T1123 or 20261120T13 (hour only). No zone: already local.
@@ -471,12 +497,20 @@ def _write(p, obj, indent=1):
         fh.write("\n")
 
 
+def _hero(a, stats, src=None):
+    """--hero: the first look, the summary card from the counted stats, before the llm fields exist."""
+    if a.hero is not None:
+        from . import chat_cards
+        print("FIRST LOOK:")
+        chat_cards.hero(stats, src, out=a.hero or None, display=False)
+
+
 def _cards(a, payload):
     """--cards: the in-chat card images, drawn from the same payload as the link."""
     if a.cards is not None:
         from . import chat_cards
         print("CARDS:")
-        chat_cards.cards(json.loads(json.dumps(payload)), out=a.cards or None, show=False)
+        chat_cards.cards(json.loads(json.dumps(payload)), out=a.cards or None, display=False)
 
 
 def main(argv=None):
@@ -499,6 +533,8 @@ def main(argv=None):
                     help="with --list: where the list came from (claude: recent_chats; chatgpt: the recent chats ChatGPT shows)")
     ap.add_argument("--cards", nargs="?", const="", metavar="DIR",
                     help="also draw the cards as PNG images, a contact sheet and a zip (needs Pillow; default folder: /mnt/user-data/outputs/agents-wrapped, /mnt/data/agents-wrapped or ./agents-wrapped)")
+    ap.add_argument("--hero", nargs="?", const="", metavar="DIR",
+                    help="with an export or --list: also draw the first look (the summary card from the counts; needs Pillow)")
     ap.add_argument("--base", default=BASE)
     a = ap.parse_args(argv)
     stats = None
@@ -515,6 +551,7 @@ def main(argv=None):
         print("no data for: " + ", ".join(nulls))
         if a.stats_out:
             print("wrote " + a.stats_out + (" and " + a.digest_out if a.digest_out else ""))
+        _hero(a, stats)
     if a.list:
         rows = read_chatlist(a.list)
         stats = list_stats(rows, a.year, a.tz, a.end, src=a.src)
@@ -526,6 +563,7 @@ def main(argv=None):
         t = stats.get("totals") or {}
         print("chat list, %d: %d chats by last activity, time zone %s%s" % (
             a.year, t.get("chats", 0), time.strftime("%z"), "; " + coverage_label(stats) if coverage_label(stats) else ""))
+        _hero(a, stats, a.src)
         payload, url = list_link(stats, llm, a.base, a.look, a.src)
         if a.pack:
             _write(a.pack, payload, indent=None)

@@ -50,6 +50,30 @@ button{font:inherit;color:inherit;cursor:pointer}
 .frame .aw-snd svg{width:clamp(16px,5.6cqw,34px);height:clamp(16px,5.6cqw,34px)}
 /* on the cover, "Play with sound" sits in the gap under "wrapped." so it doesn't hide the edition or coverage line */
 .frame .aw-snd.on-cover{bottom:auto;top:65cqh}
+/* Start screen (web edition, O.gate): the story holds on its first card until one of these is tapped */
+.sgate{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:2.4cqw;padding:16cqh 5cqw 9cqh;
+ background:linear-gradient(to top,color-mix(in srgb,var(--pg) 88%,transparent) 30%,transparent)}
+.sgate.on-cover{bottom:auto;top:63cqh;padding:0 5cqw;background:none}
+.frame .sgate .btn,.frame .sends .btn{height:clamp(42px,12.4cqw,84px);padding:0 4.6cqw;font-size:clamp(14px,4.4cqw,28px);gap:2cqw}
+.frame .sgate .btn svg,.frame .sends .btn svg{width:clamp(16px,5cqw,32px);height:clamp(16px,5cqw,32px)}
+.sgate[hidden],.sends[hidden]{display:none}
+/* the ending: the last card steps back and holds; Share card, Replay, Make yours under it */
+.frame :is(#simg,#slive){transition:transform .6s cubic-bezier(.2,.9,.25,1),border-radius .6s,box-shadow .6s}
+.frame.ended{background:var(--pg)}
+.frame.ended :is(#simg,#slive){transform:translateY(-6cqh) scale(.72);border-radius:4.4cqw;
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--pf) 16%,transparent),0 4cqw 10cqw -2cqw rgba(0,0,0,.55)}
+.frame.ended .pause,.pause[hidden]{display:none}
+.sends{position:absolute;left:0;right:0;bottom:4.5cqh;z-index:5;display:flex;justify-content:center;gap:1.6cqw;padding:0 2.6cqw}
+.frame .sends .btn{padding:0 3.6cqw;font-size:clamp(13px,3.9cqw,26px);gap:1.6cqw;min-width:0}
+/* the story's card change: the incoming card's accent sweeps over the outgoing card, the incoming card right behind it
+   (templates/live.js swap); the headline is there from the first frame the card shows */
+.lv-sweep{position:absolute;inset:0;pointer-events:none}
+.lv-sweep,.lv.lv-in{clip-path:circle(0% at var(--sx,50%) var(--sy,100%))}
+.lv-sweep.run{animation:lvSweep .52s cubic-bezier(.65,0,.25,1) both}
+.lv.lv-in.run{animation:lvSweep .52s .1s cubic-bezier(.65,0,.25,1) both}
+@keyframes lvSweep{from{clip-path:circle(0% at var(--sx,50%) var(--sy,100%))}to{clip-path:circle(150% at var(--sx,50%) var(--sy,100%))}}
+#slive .wc.go>:is(.k,.h){animation:none}
+@media (prefers-reduced-motion:reduce){.lv-sweep{display:none}.lv.lv-in{clip-path:none}.frame.ended :is(#simg,#slive){transform:translateY(-6cqh) scale(.72)}}
 /* title, count, actions */
 .side h2{margin:0;font:800 clamp(40px,calc(var(--k) * 10),170px)/.9 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.045em;text-wrap:balance;overflow-wrap:break-word}
 .side .count{margin:calc(var(--k) * 1.8) 0 calc(var(--k) * 3.6);color:var(--mut);font:600 clamp(14px,calc(var(--k) * 1.9),28px)/1 Geist,sans-serif;font-variant-numeric:tabular-nums}
@@ -177,6 +201,8 @@ button{font:inherit;color:inherit;cursor:pointer}
           <img id="simg" alt=""><div id="slive" class="live" hidden></div>
           <button class="tap l" aria-label="Previous card"></button><button class="tap r" aria-label="Next card"></button>
           <button class="pause" id="spause" aria-label="Pause">ICON_PAUSE</button>
+          <div class="sgate" id="sgate" hidden><button type="button" class="btn pri" data-start="sound">ICON_PLAY<span>Play with sound</span></button><button type="button" class="btn" data-start="quiet">Play silently</button></div>
+          <div class="sends" id="sends" hidden><button type="button" class="btn pri" data-share="cur">ICON_SHARE Share card</button><button type="button" class="btn" id="sreplay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Replay</button><a class="btn" id="smake" href="./" hidden>Make yours</a></div>
         </div>
       </div>
       <div class="side">
@@ -207,7 +233,27 @@ button{font:inherit;color:inherit;cursor:pointer}
    looks: [[id, name]], look() -> id, setLook(id), live(card) -> bool, mount(el, card), thumb(card) -> html,
    painted(gridEl), file(card, name) -> Promise<File>, saveAll(toast, fetchPng),
    optional: onCard(index, card), onPause(paused), onView(view), onEnd() (the web edition's music follows these),
-   makeVideo({keys, file(i), signal, progress}) -> Promise<{blob, type, ext, note}> (the web edition's Save video)} */
+   makeVideo({keys, file(i), signal, progress}) -> Promise<{blob, type, ext, note}> (the web edition's Save video),
+   and the web edition's story: cut(keys) -> [indexes] (Story plays only those; a card opened from All cards or ?card=
+   joins in its place), hold(card) -> seconds, start (index to open on), gate (hold there until "Play with sound" or
+   "Play silently"; sound: false offers just "Play"), onStart(withSound, card) (called inside that tap), onReplay(card)
+   (inside the Replay tap), makeUrl (the ending's "Make yours" link), preload(card); mount(el, card, dir) may sweep
+   (dir 1 forward, -1 back, 0 at once) and returns the card's .wc.
+   The story always ends: the last card holds (no wrap to the first), with Share card (the PNG alone), Replay and Make yours. */
+/*aw:story*/
+/* the story's position, pure (tests/test_web.py runs it in node): n cards, cut = the indexes Story plays (null: all),
+   o = {gate, start}. seq = what plays now, pos = where in it, cur = the card (index into all n). */
+function awStory(n,cut,o){o=o||{};var all=[];for(var i=0;i<n;i++)all.push(i);
+ var base=(cut||[]).filter(function(i){return i>=0&&i<n}).sort(function(a,b){return a-b});if(!base.length)base=all;
+ var S={seq:base.slice(),pos:0,cur:base[0],gated:!!o.gate,ended:false};
+ /* show card i; outside the cut it joins the sequence in story order */
+ S.open=function(i){i=Math.max(0,Math.min(n-1,i|0));S.ended=false;S.seq=base.indexOf(i)>-1?base.slice():base.concat([i]).sort(function(a,b){return a-b});S.pos=S.seq.indexOf(i);S.cur=i;return S;};
+ S.next=function(){if(S.gated)return 'held';if(S.ended)return 'stay';if(S.pos<S.seq.length-1){S.cur=S.seq[++S.pos];return 'go';}S.ended=true;return 'end';};
+ S.prev=function(){if(S.gated)return 'held';var was=S.ended;S.ended=false;if(S.pos>0){S.cur=S.seq[--S.pos];return 'go';}return was?'go':'stay';};
+ S.start=function(){if(!S.gated)return false;S.gated=false;return true;};
+ S.replay=function(){S.seq=base.slice();S.pos=0;S.cur=S.seq[0];S.ended=false;return S;};
+ S.open(o.start||base[0]);return S;}
+/*aw:story-end*/
 function awViewer(O){
 var CARDS=O.cards, META=O.meta||'', HAS_VIDEO=!!O.video, VIDEO=O.video||'', YEAR=String(O.year||''), PREFIX=O.prefix||'agents-wrapped';
 if(!HAS_VIDEO&&document.querySelector('.tabs [data-v=watch]')){document.querySelector('.tabs [data-v=watch]').remove();var vw=document.getElementById('v-watch');vw.parentNode.removeChild(vw);}
@@ -223,16 +269,16 @@ function lookNow(){return O.look?O.look():'';}
 if(O.looks&&O.setLook){var lk=$('looks');lk.hidden=false;
  lk.innerHTML=O.looks.map(function(x){return '<button type="button" role="radio" data-look="'+x[0]+'">'+x[1]+'</button>';}).join('');
  var mark=function(){Array.prototype.forEach.call(lk.children,function(b){b.setAttribute('aria-checked',b.dataset.look===lookNow())});};mark();
- lk.addEventListener('click',function(e){var b=e.target.closest('[data-look]');if(!b||b.dataset.look===lookNow())return;O.setLook(b.dataset.look);mark();paintGrid();go(cur);vidLook();});}
+ lk.addEventListener('click',function(e){var b=e.target.closest('[data-look]');if(!b||b.dataset.look===lookNow())return;O.setLook(b.dataset.look);mark();paintGrid();if(!$('v-story').hidden)mountCur(0);vidLook();});}
 // ---- tabs
-var cur=0,timer=null,paused=false,t0=0,DUR=5000;
+var ST=awStory(CARDS.length,O.cut?O.cut(CARDS.map(function(c){return c.k})):null,{gate:!!O.gate,start:O.start||0});
+var cur=ST.cur,timer=null,paused=false,t0=0,DUR=5000,RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){show(b.dataset.v)}});
 function show(v){$('vw').setAttribute('data-view',v);document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.v===v)});
  ['watch','story','all'].forEach(function(x){if($('v-'+x))$('v-'+x).hidden=x!==v});
  if($('looks'))$('looks').classList.toggle('off',v==='watch');
  if(v!=='watch'&&$('vid'))$('vid').pause(); if(v==='story'){go(cur)}else{stop();paint(null);} if(!O.noHash)history.replaceState(null,'','#'+v); if(O.onView)O.onView(v);}
 // ---- story
-$('prog').innerHTML=CARDS.map(function(){return '<i><b></b></i>'}).join('');
 function stop(){cancelAnimationFrame(timer);timer=null;}
 // ---- the page takes the current card's colour (Wrapped's full-bleed field); text flips dark on light cards
 function paint(bg){var R=document.documentElement.style,m=/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(bg||'');
@@ -240,15 +286,36 @@ function paint(bg){var R=document.documentElement.style,m=/rgba?\((\d+),\s*(\d+)
  R.setProperty('--pg','rgb('+m[1]+','+m[2]+','+m[3]+')');R.setProperty('--pf',(.2126*m[1]+.7152*m[2]+.0722*m[3])/255>.62?'#111111':'#F6F3FA');}
 function paintImg(im){try{var cv=document.createElement('canvas');cv.width=cv.height=1;var x=cv.getContext('2d');x.drawImage(im,2,im.naturalHeight*.42,4,4,0,0,1,1);var d=x.getImageData(0,0,1,1).data;paint('rgb('+d[0]+','+d[1]+','+d[2]+')');}catch(e){paint(null);}}
 $('simg').onload=function(){if(!$('simg').hidden)paintImg(this);};
-function go(i){cur=(i+CARDS.length)%CARDS.length;var c=CARDS[cur],lv=isLive(c);$('simg').hidden=lv;$('slive').hidden=!lv;
- if(lv){O.mount($('slive'),c);var wc=$('slive').querySelector('.wc');paint(wc&&getComputedStyle(wc).backgroundColor);}else{$('slive').innerHTML='';$('simg').src=src(c);$('simg').alt=c.t;}$('stitle').textContent=c.t;$('scount').textContent=(cur+1)+' of '+CARDS.length;if(O.onCard)O.onCard(cur,c);
- var bars=$('prog').children;for(var j=0;j<bars.length;j++){bars[j].className=j<cur?'done':'';bars[j].firstChild.style.width=j<cur?'100%':'0';}
- var nx=CARDS[(cur+1)%CARDS.length];if(!isLive(nx)){var n=new Image();n.src=src(nx);}warm('cur');t0=performance.now();stop();if(!paused)tick();}
-function tick(){timer=requestAnimationFrame(function(now){var p=Math.min(1,(now-t0)/DUR);$('prog').children[cur].firstChild.style.width=(p*100)+'%';if(p>=1){if(cur<CARDS.length-1)go(cur+1);else{stop();if(O.onEnd)O.onEnd();}}else tick();});}
-document.querySelector('.tap.l').onclick=function(){go(cur-1)};document.querySelector('.tap.r').onclick=function(){go(cur+1)};
-$('spause').onclick=function(){paused=!paused;this.innerHTML=paused?'ICON_PLAY':'ICON_PAUSE';this.setAttribute('aria-label',paused?'Play':'Pause');if(O.onPause)O.onPause(paused);if(paused){stop()}else{var w=parseFloat($('prog').children[cur].firstChild.style.width)||0;t0=performance.now()-w/100*DUR;tick();}};
-document.addEventListener('keydown',function(e){if(!$('v-story')||$('v-story').hidden)return;if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key===' '){e.preventDefault();$('spause').click();}});
-if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)DUR=8000;
+/* seconds this card holds: the hold table (O.hold), half again as long with reduced motion */
+function holdMs(c){return (O.hold?O.hold(c):DUR/1000)*1000*(RM?1.5:1);}
+function mountCur(dir){var c=CARDS[cur],lv=isLive(c);$('simg').hidden=lv;$('slive').hidden=!lv;
+ if(lv){var wc=O.mount($('slive'),c,dir||0)||$('slive').querySelector('.wc');paint(wc&&getComputedStyle(wc).backgroundColor);}else{$('slive').innerHTML='';$('simg').src=src(c);$('simg').alt=c.t;}}
+function bars(){$('prog').innerHTML=ST.seq.map(function(_,j){var d=j<ST.pos||ST.ended;return '<i'+(d?' class="done"':'')+'><b'+(d?' style="width:100%"':'')+'></b></i>'}).join('');}
+/* the Start screen, the ending and the pause button follow the story's state */
+function chrome(){var f=$('sframe');f.classList.toggle('ended',ST.ended);$('sends').hidden=!ST.ended;$('sgate').hidden=!ST.gated;
+ $('sgate').classList.toggle('on-cover',CARDS[cur].k==='cover');$('spause').hidden=ST.gated;}
+function render(dir){cur=ST.cur;var c=CARDS[cur];mountCur(dir);
+ $('stitle').textContent=c.t;$('scount').textContent=(ST.pos+1)+' of '+ST.seq.length;bars();chrome();if(O.onCard)O.onCard(cur,c);
+ var nx=CARDS[ST.seq[Math.min(ST.pos+1,ST.seq.length-1)]];if(nx&&nx!==c){if(!isLive(nx)){var n=new Image();n.src=src(nx);}else if(O.preload)O.preload(nx);}
+ warm('cur');t0=performance.now();stop();if(!paused&&!ST.gated&&!ST.ended)tick();}
+function go(i,dir){ST.open(i);render(dir);}
+function step(d){var r=d>0?ST.next():ST.prev();if(r==='go')render(d);else if(r==='end')finish();}
+/* the last card: the clock stops and the card holds, with the ending's actions */
+function finish(){stop();ST.ended=true;bars();chrome();if(O.onEnd)O.onEnd();}
+function tick(){timer=requestAnimationFrame(function(now){var p=Math.min(1,(now-t0)/holdMs(CARDS[cur]));var b=$('prog').children[ST.pos];if(b)b.firstChild.style.width=(p*100)+'%';if(p>=1)step(1);else tick();});}
+/* Start: inside the tap, so the music may start with it (O.onStart); the tap itself doesn't move the story */
+function begin(sound){if(!ST.start())return;chrome();if(O.onStart)O.onStart(!!sound,CARDS[cur]);t0=performance.now();stop();if(!paused)tick();}
+$('sgate').addEventListener('click',function(e){var b=e.target.closest('[data-start]');if(b){e.stopPropagation();begin(b.dataset.start==='sound');}});
+if(O.sound===false){var gs=$('sgate').querySelector('[data-start=sound]');gs.lastChild.textContent='Play';gs.dataset.start='quiet';$('sgate').querySelector('.btn:not(.pri)').remove();}
+function replay(){ST.replay();if(paused){paused=false;$('spause').innerHTML='ICON_PAUSE';$('spause').setAttribute('aria-label','Pause');if(O.onPause)O.onPause(false);}
+ render(1);if(O.onReplay)O.onReplay(CARDS[cur]);}
+$('sreplay').onclick=function(e){e.stopPropagation();replay();};
+if(O.makeUrl){$('smake').href=O.makeUrl;$('smake').hidden=false;}else $('smake').remove();
+document.querySelector('.tap.l').onclick=function(){step(-1)};document.querySelector('.tap.r').onclick=function(){step(1)};
+$('spause').onclick=function(){if(ST.gated||ST.ended)return;paused=!paused;this.innerHTML=paused?'ICON_PLAY':'ICON_PAUSE';this.setAttribute('aria-label',paused?'Play':'Pause');if(O.onPause)O.onPause(paused);if(paused){stop()}else{var w=parseFloat($('prog').children[ST.pos].firstChild.style.width)||0;t0=performance.now()-w/100*holdMs(CARDS[cur]);tick();}};
+document.addEventListener('keydown',function(e){if(!$('v-story')||$('v-story').hidden)return;if((e.key===' '||e.key==='Enter')&&e.target&&e.target.closest&&e.target.closest('button:not(.tap),a,input'))return;
+ if(ST.gated){if(e.key===' '){e.preventDefault();begin(O.sound!==false);}return;}
+ if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key===' '){e.preventDefault();$('spause').click();}});
 // ---- grid
 $('allcount').textContent=CARDS.length+' cards · 1080 × 1920 PNG, ready for Stories';
 function paintGrid(){$('grid').innerHTML=CARDS.map(function(c,i){var th=isLive(c)?O.thumb(c):'<img src="'+src(c)+'" alt="" loading="lazy">',sv=O.file?'<button data-save="'+i+'">Save</button>':'<a href="'+src(c)+'" download="'+PREFIX+'-'+c.f+'">Save</a>';
@@ -307,7 +374,7 @@ function video(){
 if(O.makeVideo){vidLabel('idle');document.querySelectorAll('[data-vid]').forEach(function(b){b.hidden=false;b.onclick=video;});}
 else document.querySelectorAll('[data-vid]').forEach(function(b){b.remove();});
 var first=O.noHash?'':(location.hash||'').slice(1).replace(/[^a-z]/g,'');if(['watch','story','all'].indexOf(first)<0||(!HAS_VIDEO&&first==='watch'))first=HAS_VIDEO?'watch':'story';show(first);
-return {show:show,go:go};
+return {show:show,go:go,story:ST,start:begin,replay:replay,card:function(){return CARDS[cur]}};
 }
 /*aw:start*/(function(){var O={cards:__CARDS__,meta:__META__,video:__HASVIDEO__?'__VIDEO__':'',year:'__YEAR__',prefix:'__PREFIX__',zip:'__ZIP__'};
 var D=window.AW_LOCAL;if(D&&window.AWLive&&window.htmlToImage){try{if(AWLive.start(null,{built:D.cards,fontCSS:D.fontCSS,look:D.look,pngLook:D.look,pngs:O.cards,meta:O.meta,video:O.video,year:O.year,prefix:O.prefix,zip:O.zip}))return;}catch(e){if(window.console)console.warn('live cards:',e);}}
