@@ -1019,10 +1019,16 @@ F.more = function (S, L, X) {
    of three short numbers, rows of two, a wide row for a quote or the song); the roast's zinger, whole; a strip along
    the bottom (every day of the year, the chat clock, or the eras) and the site's address. Each tile: [label, value,
    kind 'n' short number | 'w' word | 'l' wide, small line under it]. */
-/* "One. Two." -> ["One.", "Two."]; Japanese and Chinese sentences end on 。！？ with no space after */
+/* "One. Two." -> ["One.", "Two."]; Japanese and Chinese sentences end on 。！？ with no space after. Not a sentence end:
+   a title or short abbreviation ("Mr.", "vs.", "e.g.", "J."), or a stop the next word carries on from in lower case
+   ("3 a.m. you", "Honestly… you", "“why?” she said"), so a zinger never starts or ends mid-sentence */
+var ABBR = /^["“‘(]*(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|e\.g|i\.e|cf|[A-Z])\.$/i;
 function sents(t) {
-  var out = [], cur = '';
-  String(t).trim().split(/(\s+)/).forEach(function (w) { cur += w; if (/[.!?…。！？][”’"')\]」』]*$/.test(w)) { out.push(cur.trim()); cur = ''; } });
+  var out = [], cur = '', ws = String(t).trim().split(/(\s+)/);
+  ws.forEach(function (w, i) {
+    cur += w;
+    if (/[.!?…。！？][”’"')\]」』]*$/.test(w) && !ABBR.test(w) && !/^["“‘(]*[a-z]/.test(ws[i + 2] || 'X')) { out.push(cur.trim()); cur = ''; }
+  });
   if (cur.trim()) out.push(cur.trim());
   return [].concat.apply([], out.map(function (x) { return x.match(/[^。！？]+(?:[。！？]+[”’"')\]」』]*|$)/g) || [x]; })).filter(function (x) { return x.trim(); });
 }

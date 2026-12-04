@@ -331,6 +331,12 @@ class ShareCardTest(unittest.TestCase):
         self.assertEqual(got[3], "x" * 150, "never cut: the layout makes it smaller")
         for z in got[:3]:
             self.assertLessEqual(len(z), 90)
+        # an abbreviation, an initial or a stop the next word carries on from is not a sentence end: no zinger from mid-sentence
+        pre, tail = "A" * 95 + ". ", " the very next morning."
+        want = ["You compared React vs. Vue eleven times", "At 3 a.m. you asked if pigeons dream", "You asked Dr. Who about databases",
+                "Honestly… you opened forty tabs about one bug"]
+        got = node(js, CARDS_JS, [pre + w + tail for w in want])
+        self.assertEqual(got, [w + tail for w in want])
 
 
 @unittest.skipUnless(NODE, "node not installed")
