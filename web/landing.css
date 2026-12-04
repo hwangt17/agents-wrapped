@@ -127,8 +127,10 @@ body.landing > .glow{display:none}
 .lp-ext{font:800 27px/1.15 var(--d);color:var(--lime)!important;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 .lp-ext::after{content:" ↗";text-decoration:none;display:inline-block;margin-left:4px}
 .lp-wait{display:block;margin-top:6px;font-size:16px;color:var(--mut)}
-.lp-quick{margin:36px 0 0;padding:20px 22px;border-radius:18px;background:rgba(212,242,106,.1);font:500 19px/1.45 var(--t)}
-.lp-quick b{color:var(--lime)}
+/* the no-export note on the chat paths: one quiet tinted box above the steps */
+.lp-quick{margin:0 0 44px;padding:18px 20px;border-radius:16px;border:1px solid rgba(212,242,106,.22);background:rgba(212,242,106,.06);font:500 17px/1.5 var(--t)}
+.lp-quick b{color:var(--lime);font-weight:600}
+.lp-quick small{display:block;margin-top:8px;font-size:15px;line-height:1.5;color:var(--mut)}
 .lp-drop{position:relative;display:flex;align-items:center;justify-content:center;gap:.35em;flex-wrap:wrap;text-align:center;min-height:180px;max-width:660px;margin:64px auto 0;padding:32px 24px;border-radius:20px;border:1.5px dashed rgba(255,255,255,.16);
   font:500 17px/1.45 var(--t);color:var(--mut);cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
 .lp-drop u{color:var(--fg);text-underline-offset:4px}
