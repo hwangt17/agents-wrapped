@@ -40,12 +40,14 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 | Where you talk to AI | What you do | What you get |
 |---|---|---|
 | **Claude Code, Codex** | Paste the prompt | Cards + video |
-| **ChatGPT, Claude.ai** | [Export your data](#chatgpt-and-claudeai), attach the zip, paste the prompt | A link to your cards |
+| **ChatGPT, Claude.ai** | [Export your data](#chatgpt-and-claudeai), attach the zip, paste the prompt | Your cards, right in the chat |
 | **No export yet?** | Paste the prompt in ChatGPT or Claude.ai, nothing attached | A quick version, in about a minute |
 | **Grok, Grok Bot** | Paste the prompt, nothing attached | A quick version, or an interview version when there's no memory |
 | **Cursor, Gemini** | Cursor and Gemini CLI: experimental, read if present when you run it in Claude Code or Codex · Gemini: coming soon | |
 
 > [!NOTE]
+> **Your cards show up right in the chat** in ChatGPT, Claude.ai and Grok, ready to save and post. The video, music and ten looks are one tap away on the link.
+>
 > **No export needed for a quick version.** In ChatGPT or Claude.ai, paste the prompt with nothing attached. In about a minute you get cards written from what the assistant already remembers about you (plus past-chat search in Claude.ai, if it's on). The quick version has no numbers.
 >
 > **Claude.ai on a paid plan, with chat search on** (Settings → Your Claude → Search and reference chats): you also get real chat counts from your chat list, with no export.

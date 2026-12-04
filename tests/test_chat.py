@@ -298,7 +298,7 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(back["s"], {"year": 2026})
         self.assertFalse(re.search(r"\d", json.dumps(back["l"], ensure_ascii=False)), "no digits in quick llm text")
         # the CHAT.md quick block makes the same payload
-        src = quick_block().replace('print(quick_link(llm, None, "<style>"))', "")
+        src = quick_block().replace('link = quick_link(llm, None, "<style>"); print(link)', "")
         ns = {}
         exec(src, ns)  # noqa: S102 - our own docs
         self.assertEqual(chat.unpack(ns["quick_link"](L, 2026, "poster")), back)
@@ -326,7 +326,7 @@ class ChatTest(unittest.TestCase):
         back = chat.unpack(chat.quick_link(llm, 2026)[1])
         self.assertEqual(back["l"]["via"], "answers")
         self.assertEqual(back["l"]["x_posts"], ["Benchmarks are vibes", "<b>Agents</b> that book flights", "Open models", "One more"])
-        src = quick_block().replace('print(quick_link(llm, None, "<style>"))', "")
+        src = quick_block().replace('link = quick_link(llm, None, "<style>"); print(link)', "")
         ns = {}
         exec(src, ns)  # noqa: S102 - our own docs
         self.assertEqual(chat.unpack(ns["quick_link"](llm, 2026, "glow")), back)

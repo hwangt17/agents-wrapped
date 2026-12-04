@@ -3,8 +3,9 @@
 Bundled into chat/wrapped_chat.py by scripts/make_chat_script.py. Usage (from that file):
 
   python3 wrapped_chat.py export.zip --stats-out stats.json --digest-out digest.json [--tz Europe/Paris]
-  python3 wrapped_chat.py --stats stats.json --llm llm.json --pack my-agents-wrapped.json
+  python3 wrapped_chat.py --stats stats.json --llm llm.json --pack my-agents-wrapped.json --cards
 
+--cards also draws the cards as PNG images to show in the chat (chat_cards.py, needs Pillow).
 The link is https://agents-wrapped.vercel.app/#v1.<data>, where <data> is the compact JSON
 {"v":1,"s":stats,"l":llm}, deflate-raw compressed and base64url encoded without padding.
 """
@@ -470,6 +471,14 @@ def _write(p, obj, indent=1):
         fh.write("\n")
 
 
+def _cards(a, payload):
+    """--cards: the in-chat card images, drawn from the same payload as the link."""
+    if a.cards is not None:
+        from . import chat_cards
+        print("CARDS:")
+        chat_cards.cards(json.loads(json.dumps(payload)), out=a.cards or None, show=False)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Agents Wrapped, chat edition: export -> stats; stats + llm -> link.")
     ap.add_argument("export", nargs="?", help="ChatGPT or Claude.ai export zip (or its folder, or conversations.json)")
@@ -488,6 +497,8 @@ def main(argv=None):
     ap.add_argument("--end", action="store_true", help="with --list: recent_chats said there are no older chats")
     ap.add_argument("--src", choices=LIST_SRC, default=LIST_SRC[0],
                     help="with --list: where the list came from (claude: recent_chats; chatgpt: the recent chats ChatGPT shows)")
+    ap.add_argument("--cards", nargs="?", const="", metavar="DIR",
+                    help="also draw the cards as PNG images, a contact sheet and a zip (needs Pillow; default folder: /mnt/user-data/outputs/agents-wrapped, /mnt/data/agents-wrapped or ./agents-wrapped)")
     ap.add_argument("--base", default=BASE)
     a = ap.parse_args(argv)
     stats = None
@@ -520,6 +531,7 @@ def main(argv=None):
             _write(a.pack, payload, indent=None)
         print("LIST LINK (%d characters):" % len(url))
         print(url)
+        _cards(a, payload)
         return 0
     if a.quick:
         payload, url = quick_link(_load(a.llm) if a.llm else {}, a.year, a.base, a.look)
@@ -527,6 +539,7 @@ def main(argv=None):
             _write(a.pack, payload, indent=None)
         print("QUICK LINK (%d characters):" % len(url))
         print(url)
+        _cards(a, payload)
         return 0
     if a.stats or (stats is not None and a.llm):
         stats = _load(a.stats) if a.stats else stats
@@ -538,6 +551,7 @@ def main(argv=None):
         print(url)
         if a.pack:
             print("payload file: " + a.pack)
+        _cards(a, payload)
     elif not a.export:
         ap.print_help()
         return 2
