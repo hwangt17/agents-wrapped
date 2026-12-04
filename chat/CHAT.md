@@ -225,7 +225,7 @@ Path A: save `llm` as `llm.json`, then run
 python3 wrapped_chat.py --stats stats.json --llm llm.json --pack my-agents-wrapped.json --cards
 ```
 
-`--cards` draws the cards (section C) and prints `SHOW:` and `ZIP:`, then the link.
+It prints the link, then `--cards` draws the cards (section C) and prints `SHOW:` and `ZIP:`.
 
 Path B: run block C2 (section C), then `files = cards({"s": S, "l": llm})`: the cards appear. Then run block B2 exactly,
 and `link = wrapped_link(S, llm); print(link)`. (If your sandbox forgot `S`, run B1 again first.)
@@ -731,7 +731,9 @@ if len(T) < 5: print("*** Fewer than 5 chats this year: use the quick edition (s
 ```
 
 **The first look.** Then run block C1 (section C) and `hero(S, SRC)`, and show the summary card as in step 2 ("Here's a
-first look. Writing the rest now…").
+first look. Writing the rest now…"). Where Python forgets its variables between runs (Claude.ai), save the L4 block as
+`aw_l4.py` once, fetch `chat_cards.py` (section C), and run them together each time:
+`exec(open("aw_l4.py").read()); from chat_cards import *; hero(S, SRC)`.
 
 **L5. Write `llm`** from the list and the summaries. Only these fields; anything else is ignored:
 
@@ -753,8 +755,9 @@ first look. Writing the rest now…").
 - No fields for tokens, Esc, models, hours or prompts: the chat list doesn't have them.
 
 **L6. Make the link and the cards:** run block C2 (section C), then define `llm = {...}` and run this block as it is
-(it keeps `S`, `GENRES` and `SRC` from L4: don't run L4 again). It prints the link, writes `my-agents-wrapped.json`
-and keeps the link in `link`. Then `files = cards(link)`. If you type the link into your reply, copy it exactly as
+(it uses `S`, `GENRES` and `SRC` from L4: in the same sandbox, don't run L4 again; in Claude.ai, run
+`exec(open("aw_l4.py").read()); from chat_cards import *` first in the same run, with `llm` and this block). It prints
+the link, writes `my-agents-wrapped.json` and keeps the link in `link`. Then `files = cards(link)`. If you type the link into your reply, copy it exactly as
 printed.
 
 ```python

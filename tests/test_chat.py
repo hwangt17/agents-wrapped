@@ -99,6 +99,11 @@ def kit_ns():
 
 
 NODE = shutil.which("node")
+try:
+    import PIL  # noqa: F401
+    HAS_PIL = True
+except ImportError:
+    HAS_PIL = False
 CARDS_JS = os.path.join(ROOT, "templates", "cards.js")
 
 
@@ -909,6 +914,52 @@ class SongsTest(unittest.TestCase):
         p = chat.unpack(chat.quick_link({"roast": "x", "songs": self.SONGS}, 2026)[1])
         r = subprocess.run([NODE, "-e", app_valid_js() + "\nconsole.log(valid(JSON.parse(process.argv[1])))", json.dumps(p)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.stdout.strip(), "true", r.stderr)
+
+
+@unittest.skipUnless(HAS_PIL, "Pillow needed")
+class BlockOrderTest(unittest.TestCase):
+    """The blocks in the order the model runs them: the first look from B1 + C1 alone (before C2 exists), the cards from
+    B1's own S before B2, the first look in the chat list from L4 + C1, and the bundle's --hero."""
+
+    def run_py(self, src, cwd):
+        r = subprocess.run([sys.executable, "-c", src], cwd=cwd, capture_output=True, text=True, timeout=180, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_path_b_order(self):
+        c1, c2 = md_block("# Agents Wrapped in-chat cards, block C1"), md_block("# Block C2")
+        with tempfile.TemporaryDirectory() as d:
+            z = make_zip(d, "chatgpt")
+            b1 = 'ZIP, YEAR, TZ = %r, 2026, "UTC"\n' % z + fallback_block().split("\n", 1)[1]
+            out = self.run_py(b1 + c1 + "\nassert 'cards' not in globals()\nhero(S, display=False)\n" + c2 +
+                              "\nfiles = cards({'s': S, 'l': {'roast': 'You typed please a lot.', 'type_code': 'SNCB'}}, display=False)\n"
+                              "assert 'paste' not in S and 'wrapped_link' not in globals()\n" + md_block("# Agents Wrapped chat fallback, block B2") +
+                              "\nprint('LINK=' + wrapped_link(S, {'roast': 'x'}))\n", d)
+            self.assertIn("00-first-look.png", out)
+            shown = out.split("SHOW:\n")[1].split("ZIP:")[0].split()
+            self.assertTrue(shown and not [f for f in shown if "summary" in f], shown)   # the first look stood in for the summary
+            self.assertTrue(re.search(r"^LINK=https://agents-wrapped\.vercel\.app/#v1\.", out, re.M))
+
+    @unittest.skipIf(sys.version_info < (3, 9), "zoneinfo needed")
+    def test_chat_list_order(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "rows.jsonl")
+            with open(p, "w", encoding="utf-8") as fh:
+                for r in list_rows():
+                    fh.write(json.dumps(r) + "\n")
+            l4 = "ROWS, YEAR, TZ, END, SRC = %r, 2026, 'America/New_York', False, 'claude'\n" % p + md_block("ROWS, YEAR, TZ, END, SRC").split("\n", 1)[1]
+            out = self.run_py(l4 + md_block("# Agents Wrapped in-chat cards, block C1") + "\nhero(S, SRC, display=False)\n", d)
+            self.assertIn("00-first-look.png", out)
+
+    def test_bundle_hero(self):
+        with tempfile.TemporaryDirectory() as d:
+            z = make_zip(d, "claude")
+            r = subprocess.run([sys.executable, BUNDLE, z, "--year", "2026", "--tz", "UTC", "--stats-out", "s.json", "--hero", os.path.join(d, "fl")],
+                               cwd=d, capture_output=True, text=True, timeout=180, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = r.stdout
+            self.assertIn("FIRST LOOK:", out)
+            self.assertTrue(os.path.exists(os.path.join(d, "fl", "00-first-look.png")))
 
 
 _CWD = []

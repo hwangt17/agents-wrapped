@@ -1,7 +1,6 @@
 # Design: chat first (the in-chat experience)
 
-Status: **built** on branch `chat-first` (4 Dec 2026). Background: the git-wrapped teardown and its Codex and Fable
-reviews. In a chat app the person waits minutes. On ChatGPT most of that wait is the model retyping our code blocks
+Status: **built** on branch `chat-first` (4 Dec 2026). In a chat app the person waits minutes. On ChatGPT most of that wait is the model retyping our code blocks
 (its Python has no internet). Drawing the cards takes about a second.
 
 Where it lives: `chat/CHAT.md` (steps 1 to 5, sections C, Q, I and L), `scripts/collect/chat_cards.py` (copied into
