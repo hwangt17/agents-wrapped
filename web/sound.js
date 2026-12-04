@@ -90,7 +90,7 @@ var ICON_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v
 
 function showButtons() {
   var big = document.getElementById('aw-snd'), m = document.getElementById('aw-mute');
-  if (big) big.hidden = on;
+  if (big) { big.hidden = on; big.classList.toggle('on-cover', curKey === 'cover'); }
   if (m) m.hidden = !on;
 }
 function attach() {
@@ -115,7 +115,7 @@ function attach() {
 
 function hooks() {
   return {
-    onCard: function (i, c) { curKey = c && c.k || curKey; ended = false; later(); },
+    onCard: function (i, c) { curKey = c && c.k || curKey; ended = false; later(); showButtons(); },
     onPause: function (p) { userPaused = p; later(); },
     onView: function (v) { view = v; later(); },
     onEnd: function () { ended = true; if (on && el) fade(0, 1400, function () { el.pause(); }); }

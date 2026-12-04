@@ -48,6 +48,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pause svg,.frame .aw-mute svg{width:45%;height:45%}
 .frame .aw-snd{bottom:9cqh;height:clamp(40px,13cqw,84px);padding:0 6cqw 0 4.4cqw;gap:2.4cqw;font-size:clamp(14px,5cqw,30px);max-width:86cqw;white-space:nowrap}
 .frame .aw-snd svg{width:clamp(16px,5.6cqw,34px);height:clamp(16px,5.6cqw,34px)}
+/* on the cover, "Play with sound" sits in the gap under "wrapped." so it doesn't hide the edition or coverage line */
+.frame .aw-snd.on-cover{bottom:auto;top:65cqh}
 /* title, count, actions */
 .side h2{margin:0;font:800 clamp(40px,calc(var(--k) * 10),170px)/.9 "Bricolage Grotesque",Geist,sans-serif;letter-spacing:-.045em;text-wrap:balance;overflow-wrap:break-word}
 .side .count{margin:calc(var(--k) * 1.8) 0 calc(var(--k) * 3.6);color:var(--mut);font:600 clamp(14px,calc(var(--k) * 1.9),28px)/1 Geist,sans-serif;font-variant-numeric:tabular-nums}
