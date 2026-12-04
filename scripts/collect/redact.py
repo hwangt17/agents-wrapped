@@ -28,10 +28,12 @@ _HEX = re.compile(r"\b[0-9a-f]{20,}\b", re.I)
 _B64 = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
 _PHONE = re.compile(r"(?<![\w.])\+?\d[\d ().-]{7,}\d(?![\w.])")
 # Exact money amounts ("$16,326", "₩3.4M", "50만원", "1,200 USD"). Money in general ("budget") stays.
+# "$" needs two digits, a decimal or a suffix, so shell and regex positionals ("$1") stay; a bare "won" isn't money.
 _MONEY = re.compile(
-    r"[$€£¥₩]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn|b)\b)?"
+    r"\$\s?(?:\d{2,}[\d,]*|\d[.,]\d+|\d\s?(?:k|m|bn)\b)(?:\.\d+)?(?:\s?(?:k|m|bn|b)\b)?"
+    r"|[€£¥₩]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn|b)\b)?"
     r"|(?<![\d.,])\d[\d,]*(?:\.\d+)?\s?(?:천만\s?원|만\s?원|억\s?원|천만|만|억|원)"
-    r"|(?<![\w.,])\d[\d,]*(?:\.\d+)?\s?(?:k|m|bn)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?|won|yen)\b",
+    r"|(?<![\w.,])\d[\d,]*(?:\.\d+)?\s?(?:k|m|bn)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?)\b",
     re.I)
 _HOME_PATH = re.compile(
     r"(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)[^/\\\s]+", re.I)

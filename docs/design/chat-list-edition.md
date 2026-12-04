@@ -111,7 +111,7 @@ Not probed: how many calls the model makes in one turn (the build caps it at 10)
 - If it isn't, run quick (Q) as today, adding one line on how to turn it on (paid plans).
 
 1. **Ask** the style and the city, as in step 1 of CHAT.md. The time zone is needed here because hour and late-night counts depend on it.
-2. **Page.** Call `recent_chats(n=20, sort_order="desc")`. Then repeat with `before=<oldest updated_at seen>` until either:
+2. **Page.** Call `recent_chats(n=20)` (built: no `sort_order`, see Probe results). Then repeat with `before=<oldest updated_at seen>` until either:
    - the oldest `updated_at` falls before 1 January of the year; or
    - the call budget runs out (below).
 
@@ -142,7 +142,7 @@ Not probed: how many calls the model makes in one turn (the build caps it at 10)
 ### Call budget
 
 - **Built: 10 calls** (Decisions 1). The proposal was 25 calls (about 500 chats at 20 per call), a guess before the probe.
-- If the year isn't covered by then, stop and ask once: "That's 500 chats back to 12 Jun. Keep going?" The file in `/mnt/data` survives into the next turn, so paging resumes from the oldest timestamp.
+- Proposal (not built): stop and ask once, "That's 500 chats back to 12 Jun. Keep going?" Built: no ask, the cards say what they cover (Decisions 1).
 - If they say no, set `range.since` to the oldest date reached. Every counted card then says "since 12 Jun", the way Claude Code cards already say "since <date>" (`win()` in `templates/cards.js`).
 - **Context:** if each result carries snippets, 25 calls × 20 chats is roughly 50–80k tokens. Probe step 6 decides whether a smaller cap is needed.
 
@@ -161,7 +161,7 @@ The keys are the ones `templates/cards.js` reads today. "Label" is the card's ki
 | `genres` | fill | `L.genres` with share | "Your top chat genres", with the existing tiny "rough guess" note. |
 | `place` | fill | `place.kind`, `clock.buckets` | `place_why` says "of your chats", not "of your prompts". |
 | `type` | quick-style | `L.type_code` | The agent's guess, as in quick. Only the night/day letter could be real (from `clock`). Keep it a guess and say so. |
-| `eras`, `diary`, `book`, `roast` | fill | `L.*` | They may use real counts now. Digits are allowed in this edition. |
+| `eras`, `diary`, `book`, `roast` | fill | `L.*` | Built: the quick digit rule still applies to every text (Decisions 6); numbers in words only. |
 | `summary` | relabel | `totals.chats`, top genre, busiest month/hour | Tiles: Chats, Busiest month, Busiest hour, Top genre. No Hours or Prompts tiles. |
 | `more` | fill | — | "That was the chat-list edition. Attach your export for hours, prompts, your first prompt and your greatest hits." |
 | `first` | **skip** | — | The first chat of the year can't be known from last-active times. A chat started on 1 Jan and continued in March shows only March. Fill it only if the probe finds a created time; even then the first prompt's text needs `conversation_search` and paraphrasing. |
@@ -201,8 +201,8 @@ All of them count chats, not prompts, and all are by last activity.
 ## Privacy
 
 Chat titles are the user's own text, and Claude.ai titles often name people, clients or health topics. So:
-- **Today:** `F.titles` shows only the agent's rewrites (`L.titles`), and `PUBLIC` bars free text from `S`.
-- **This design keeps that rule.** Titles reach a card only through `L.titles` and `L.three_am`, picked and lightly edited by the agent under the sensitive-topics list in step 3 of CHAT.md. Raw rows stay in the sandbox file and never enter the link.
+- `F.titles` shows only the agent's picks (`L.titles`), and `LIST_PUBLIC` bars free text from `S`.
+- Titles reach a card only through `L.titles` and `L.three_am`, picked by the agent and shown word for word unless CHAT.md section P says to reword or drop them. The genre tags reach the genres card, so they follow section P too. Raw rows stay in the sandbox file and never enter the link.
 - The JSONL in `/mnt/data` holds only titles, timestamps and URLs. The reply should say it can be deleted.
 
 **Owner decision (4 Dec 2026):** titles are shown word for word unless they hold something private under CHAT.md section P; see Decisions 5. The reply tells the person that some cards show real chat titles.
@@ -216,7 +216,7 @@ Chat titles are the user's own text, and Claude.ai titles often name people, cli
 | Code execution off | the sandbox call fails | As step 0 today: say how to turn it on. Never count in the model's head. |
 | Too few chats (under 20 in the year, or under 3 months with any) | `totals.chats` in code | Fill `titles`, `3am` and `genres` only, and say the counts are too thin to chart. If there are under 5 chats, use the plain quick edition. |
 | The budget runs out | the call count | Ask to continue, else set `range.since` and show the "since" note. |
-| Paging returns overlaps or gaps | dedupe count, timestamps not ordered | Re-request with `before` = the oldest timestamp minus 1 s. If a gap persists, stop and label the cards "since <date>". |
+| Paging returns overlaps or gaps | the block's `unique` and `out of order` counts | The probe saw neither (`before` excludes the boundary, microsecond times). The model fixes the rows file; it never subtracts a second, which would skip chats. |
 | The tool stops early on its own (behaviour, not a cap) | fewer calls than asked | As for the budget. Never extrapolate. |
 | Run inside a project | the chats seen are that project's only | Say so and suggest running in a chat outside projects. Label the cards "from this project's chats". |
 | The schema differs from the reports | the probe, or the first call | The flow uses whatever timestamp field exists. With no timestamp at all, fall back to quick. |

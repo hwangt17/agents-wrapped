@@ -225,7 +225,7 @@ function namesRe(names) {
 }
 /* exact money amounts ("$16,326", "₩3.4M", "50만원", "1,200 USD"): never shown (chat/CHAT.md "What may be shown").
    Money in general ("budget spreadsheet") is fine. */
-var MONEY = /[$€£¥₩]\s?\d|\d[\d,.]*\s?(?:원|만|억|천만)|\b\d[\d,.]*\s?(?:k|m|bn)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?|won|yen)\b/i;
+var MONEY = /\$\s?(?:\d{2}|\d[.,]\d|\d\s?(?:k|m|bn)\b)|[€£¥₩]\s?\d|\d[\d,.]*\s?(?:원|만|억|천만)|\b\d[\d,.]*\s?(?:k|m|bn)?\s?(?:usd|eur|gbp|krw|jpy|dollars?|bucks|euros?)\b/i;
 /* tool, app, model, skill and MCP names may be shown (chat/CHAT.md "What may be shown"): these capitalised words
    pass the name check below, as do the person's own skill, MCP server, model and tool names (privacy() adds them) */
 var TOOLW = ('claude chatgpt codex gemini grok cursor copilot windsurf opus sonnet haiku fable mythos gpt openai anthropic mcp api cli sdk '
@@ -822,7 +822,7 @@ F.diary = function (S, L, X) {
 
 F.eras = function (S, L, X) {
   var e = arr(L.eras).filter(function (x) { return x && x.name; }).slice(0, 6); if (e.length < 2) return null;
-  return '<p class="k">Your ' + esc(X.year) + ', in eras</p><div class="cal" style="flex:1;grid-auto-rows:1fr">' + e.map(function (x) { return '<div><small>' + esc(x.months || '') + '</small><b>' + esc(x.name) + '</b></div>'; }).join('') + '</div>' + X.foot;
+  return '<p class="k">' + (X.cov ? 'Your chats, in eras' : 'Your ' + esc(X.year) + ', in eras') + '</p><div class="cal" style="flex:1;grid-auto-rows:1fr">' + e.map(function (x) { return '<div><small>' + esc(x.months || '') + '</small><b>' + esc(x.name) + '</b></div>'; }).join('') + '</div>' + X.foot;
 };
 
 F.titles = function (S, L, X) {
@@ -848,7 +848,7 @@ F.type = function (S, L, X) {
       '<circle class="gd" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="7" fill="' + A + '" stroke="var(--c-bg)" stroke-width="2.5"/><text class="gd" x="' + (x > 40 ? x - 14 : x + 14).toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" font-size="11" text-anchor="' + (x > 40 ? 'end' : 'start') + '">you</text>');
   }
   var sub = line(L, 'type', '');
-  return '<p class="k">Your agent type</p><p class="h">' + typeName(S, L) + '</p>' + codeH + axes + art(sc, 1) + (sub ? '<p class="sub">' + sub + '</p>' : '') + X.foot;
+  return '<p class="k">Your agent type</p><p class="h">' + (typeName(S, L) || 'Type ' + esc(code)) + '</p>' + codeH + axes + art(sc, 1) + (sub ? '<p class="sub">' + sub + '</p>' : '') + X.foot;
 };
 
 /* place.kind from the collector (scripts/collect/metrics.py PLACE_KINDS) -> [headline, clock bucket, when]; the photo is media "place-<kind>" */

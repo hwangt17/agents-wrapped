@@ -490,7 +490,8 @@ class ChatListTest(unittest.TestCase):
         # partial: every counted card says what it covers, and nothing claims the year
         cards = node_cards(chat.unpack(self.payload(partial=True)[1]))
         for k, text in cards:
-            self.assertNotRegex(text, re.compile(r"this year|your year", re.I), k)
+            if k != "cover":   # the cover keeps "Your 2026, wrapped." under its coverage label
+                self.assertNotRegex(text, re.compile(r"this year|your year|your 2026", re.I), k)
             if k in counted:
                 self.assertIn("Your last 7 chats, since 6 Mar", text, k)
         self.assertIn("Since 6 Mar you were in", dict(cards)["hours"])
@@ -519,7 +520,11 @@ class ChatListTest(unittest.TestCase):
                         fh.write(json.dumps(r, ensure_ascii=False) + "\n")
                 code = list_block().split("\n", 1)
                 self.assertTrue(code[0].startswith('ROWS, YEAR, TZ, END, LOOK = "~/aw-chatlist.jsonl"'), code[0])
-                llm = {"titles": ["Fix the Figma plugin", "Rent was $2,400"], "three_am": [{"time": "02:40", "text": "Bread"}], "roast": "ok"}
+                llm = {"handle": "sam", "titles": ["Fix the Figma plugin", "Rent was $2,400"], "roast": "ok", "toast": "24/7",
+                       "three_am": [{"time": "02:40", "text": "Bread"}, "Tides", {"time": "9am", "text": "x"}, {"text": "Call at 9"}],
+                       "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "Q3 Era"}], "diary": ["Day 3.", "Bread again."],
+                       "book": {"title": "Forty Ways", "blurb": "A novel in 412 chats."}, "type_name": "The Night Baker", "type_code": "SNCB",
+                       "genre_surprise": "Bread science", "place_why": "Because of 2am.", "lines": {"hours": "x"}, "words": [{"w": "hi", "n": 3}]}
                 src = ("llm = %r\nROWS, YEAR, TZ, END, LOOK = %r, 2026, 'America/New_York', %r, 'glow'\n" % (llm, p, end)) + code[1]
                 src += "\nimport json as _j\nprint('STATS=' + _j.dumps(S))\n"
                 r = subprocess.run([sys.executable, "-I", "-c", src], cwd=d, capture_output=True, text=True, timeout=120,
@@ -559,8 +564,10 @@ class ShownRuleTest(unittest.TestCase):
         self.assertEqual(redact.clean("the ₩3.4M quote"), "the [amount] quote")
         self.assertEqual(redact.clean("월세 50만원 냈어"), "월세 [amount] 냈어")
         self.assertEqual(redact.clean("a 1,200 USD invoice"), "a [amount] invoice")
+        self.assertEqual(redact.clean("rent is $2,400 and $3.50 tips"), "rent is [amount] and [amount] tips")
+        # kept on purpose: shell/regex positionals ("$1", so a lone "$5" stays too) and the word "won"
         for keep in ("budget spreadsheet", "fix the Figma plugin", "use the /swap skill", "legalize-kr search",
-                     "echo $HOME", "v1.2 release", "3 apples"):
+                     "echo $HOME", "v1.2 release", "3 apples", "these 2 won't work", "player 1 won", "echo $1 and $2"):
             self.assertEqual(redact.clean(keep), keep)
 
     @unittest.skipUnless(NODE, "node needed")
@@ -571,13 +578,13 @@ class ShownRuleTest(unittest.TestCase):
         S = {"year": 2026, "totals": {"prompts": 10}, "skills": {"top": [{"name": "swap", "calls": 4}, {"name": "acme-site", "calls": 2}]},
              "projects": [{"name": "acme-site", "prompts": 3}], "mcp": [{"name": "legalize-kr", "calls": 3}]}
         texts = ["fix the Figma plugin", "run the /swap skill again", "ask legalize-kr", "now try Opus", "ask Jennifer about it",
-                 "rent is $2,400", "send it to /Users/x/notes", "email bob@example.com"]
+                 "rent is $2,400", "send it to /Users/x/notes", "email bob@example.com", "these 2 won't work", "fix the $1 arg"]
         r = subprocess.run([NODE, "-e", js, CARDS_JS, json.dumps(S), json.dumps(texts)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         got = json.loads(r.stdout)
         self.assertEqual(got, {"fix the Figma plugin": True, "run the /swap skill again": True, "ask legalize-kr": True, "now try Opus": True,
                                "ask Jennifer about it": False, "rent is $2,400": False, "send it to /Users/x/notes": False,
-                               "email bob@example.com": False})
+                               "email bob@example.com": False, "these 2 won't work": True, "fix the $1 arg": True})
         # skill and MCP names are shown as they are, even one that shares a project's name
         js2 = ("const A=require(process.argv[1]);const c=A.build(JSON.parse(process.argv[2]),{},{});"
                "console.log(JSON.stringify(c.filter(x=>x.k==='skills'||x.k==='mcp').map(x=>x.html)))")

@@ -227,7 +227,7 @@ uses a plain line. Unknown keys are ignored.
 ```
 llm = {
   "handle": "sam",                                 # the name signed on every card (instead of @you): their own first name or handle, if you know it; leave out if not
-  "titles": ["Fix flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 conversation titles, paraphrased; leave out if they're all "New chat"
+  "titles": ["Fix flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 conversation titles, word for word unless private (section P); leave out if they're all "New chat"
   "first": {"text": "fix the build pls"},          # the year's first prompt, at most 8 words, paraphrased if it's private
   "three_am": [{"time": "02:14", "text": "Why is prod down"}],  # up to 4 prompts sent 01:00-04:59, their real local time, short
   "hits_shortest": "y",                            # the shortest prompt (one or two words are fine as they are)
@@ -338,6 +338,8 @@ Rules for the quick edition:
 - **No numbers anywhere:** no hours, counts, money, percentages, times or dates. Any text with a digit in it is dropped.
 - The same tone as step 3, and section P (What may be shown).
 - If you know too little about them, say so in one line and suggest waiting for the export instead.
+- In Claude.ai without the `recent_chats` tool, add one line: "On a paid plan, turn on Settings → Your Claude → Search
+  and reference chats and start a new chat, and I can count your real chats (section L)."
 
 Make the link in the same code cell as `llm` (define `llm` first; `<style>` is the name from step 1, `glow` for Glow;
 the year is this year, or last year until 15 January):
@@ -395,7 +397,8 @@ If yes, ask the two questions from step 1: the style, and the city or time zone 
 first, including empty titles and any chat older than 1 January (that's how the code knows the list is complete). Per
 entry: the uuid from the url, `updated_at` exactly as given, the title as given (`""` if empty), and a genre tag: one
 or two words you pick from the title and summary (Coding, Writing, Research, Trip planning…), the same tags each time,
-`""` if you can't tell. Never put a summary, or anything copied from one, in the file.
+`""` if you can't tell. The tags are shown on the genres card, so keep them generic and within section P (no client,
+person or health tag). Never put a summary, or anything copied from one, in the file.
 
 ```python
 import json, os
