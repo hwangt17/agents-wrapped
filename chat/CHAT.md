@@ -8,7 +8,8 @@ attached. You give back **one link** that opens their story cards. There is no v
 - **A dated list of their recent chats** (Claude.ai's `recent_chats` tool, ChatGPT's recent chat history): offer the
   chat-list edition (section L, real chat counts, no export).
 - **Only memory or summaries about them** (saved memories, a condensed summary of past conversation, as in Grok Bot):
-  the quick edition (section Q). Keyword search over past chats is not a list: never count with it.
+  the quick edition (section Q). Keyword search over past chats is not a list, and neither are the timestamped
+  messages of one ongoing conversation: never count with them.
 - **Nothing about them at all**: the interview edition (section I).
 
 A **Grok export** (`prod-grok-backend.json`) isn't read in the chat edition yet: say so, then go on as if no zip.
@@ -319,6 +320,8 @@ When there's no zip, offer this in one short message:
 > know about you, with the full stats once the export arrives?
 
 If they say yes, ask the style question from step 1 (no time zone needed), unless their answer already named a style.
+In an app whose export the chat edition can't read (Grok, Grok Bot), leave the export part out of the offer and the
+reply: the full version needs a ChatGPT or Claude.ai export.
 
 Then write `llm` from **only** what you already have: your memory or saved facts about them, and, in Claude.ai, past-chat
 search if it's on. Don't ask them questions to fill it in, and don't invent: fewer items is fine, and a field you
@@ -388,7 +391,7 @@ https://claude.ai/new#settings/data-privacy-controls → Export data). There is 
 ## I. Interview edition (nothing about them, no zip)
 
 When you have no memory, no past chats and no zip (Grok, for example), ask in **one** message, together with the
-style question from step 1:
+style question from step 1, and only once (no follow-ups: a question they skip just stays out of the cards):
 
 > I don't know anything about you yet, so five quick questions (a line each is plenty):
 > 1. What do you mostly ask AI for?
@@ -399,8 +402,8 @@ style question from step 1:
 
 Then write `llm` as in section Q from their answers **only** (riff on them, don't invent facts), with
 `"via": "answers"` so the cards say "from your answers". No numbers; section P applies. Make the link with the Q code
-and reply as in Q, adding one line: "Turn on memory, or attach your export, and the next one is about what you
-really asked."
+and reply as in Q, adding one line: "Turn on memory, or attach a ChatGPT or Claude.ai export, and the next one is
+about what you really asked." Leave out Q's line about sending their export when it's an app whose export isn't read.
 
 ## L. Chat-list edition (Claude.ai or ChatGPT, no export)
 
