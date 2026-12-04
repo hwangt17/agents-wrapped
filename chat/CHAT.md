@@ -388,12 +388,13 @@ If yes, ask the two questions from step 1: the style, and the city or time zone 
   chat out, and times go to microseconds, so pages neither overlap nor skip. Don't subtract a second.
 - Stop when a chat is older than 1 January of the year, when the tool says "No recent conversations found.", or after
   **10 calls** (about 200 chats, about 90k tokens), whichever comes first. Never more than 10.
-- Skip this chat: it's the newest entry, updated moments ago.
+- Skip this chat: if the newest entry is the conversation you're in now (updated moments ago), leave that one entry
+  out. If it isn't on the list, skip nothing.
 - Each entry is `<chat url='https://claude.ai/chat/<uuid>' updated_at='…'>Title: …` plus `Summary: …` (written by
   Claude) or, for older chats, `Content: …` (the person's raw turns). Some have an empty title and summary. There is no
   created time and no project field, and chats inside Projects aren't on the list.
 
-**L3. Record as you go**, after each page or every two, with this cell. Write **every** entry of the page, newest
+**L3. Record as you go**, after each page or every two, with this cell. Write **every** entry of the page (except this chat), newest
 first, including empty titles and any chat older than 1 January (that's how the code knows the list is complete). Per
 entry: the uuid from the url, `updated_at` exactly as given, the title as given (`""` if empty), and a genre tag: one
 or two words you pick from the title and summary (Coding, Writing, Research, Trip planning…), the same tags each time,
