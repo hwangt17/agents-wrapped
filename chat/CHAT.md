@@ -362,20 +362,21 @@ def covers(path, text):  # a missing glyph draws the same box as U+FFFF
         if not _G[path, ch]: return False
     return True
 def pick(text, weight="bold"):  # (text, font) that draws every glyph; (None, None) drops the line rather than draw boxes
-    text = re.sub(r"\s+", " ", EMOJI.sub("", str(text))).strip()
+    text = re.sub(r"\s+", " ", EMOJI.sub("", str(text)[:1000])).strip()  # no card shows more than this
     paths = [p for p in dict.fromkeys([FONTS.get(weight), FONTS.get("bold"), FONTS.get("cjk")]) if p] or [None]
     for t in (text, text.translate(FOLD)):
         for p in paths:
             if t and covers(p, t): return t, p
     return None, None
-def wrap(t, f, width):
+def wrap(t, f, width, most=99):  # stops after most + 1 lines: enough to know the text gets cut
     lines, cur = [], ""
     for tok in re.findall(r"\S+\s*", t):
-        if f.getlength((cur + tok).rstrip()) <= width: cur += tok; continue
+        if len(lines) > most: break
+        if f.getlength((cur + tok[:400]).rstrip()) <= width and len(tok) <= 400: cur += tok; continue
         if cur.strip(): lines.append(cur.rstrip())
-        while f.getlength(tok.rstrip()) > width:  # too wide alone (CJK, a long word): break it by character
-            i = 1
-            while i < len(tok) and f.getlength(tok[:i + 1]) <= width: i += 1
+        while len(lines) <= most and f.getlength(tok[:400].rstrip()) > width:  # too wide alone (CJK, a long word): break it by character
+            i, hi = 1, min(len(tok), 400)  # the longest start that fits (at least one character), by halving
+            while i < hi: mid = (i + hi + 1) // 2; i, hi = (mid, hi) if f.getlength(tok[:mid]) <= width else (i, mid - 1)
             lines.append(tok[:i]); tok = tok[i:]
         cur = tok
     return lines + ([cur.rstrip()] if cur.strip() else [])
@@ -389,8 +390,8 @@ def Txt(text, size, color=FG, weight="bold", gap=0, lines=3, lh=1.14, right=None
         z, g, rf = max(14, int(size * s)), int(gap * s), font(FONTS.get("bold"), max(14, int(size * s)))
         wd = W - 2 * M - (int(rf.getlength(right)) + 40 if right else 0)
         while z > 24 and max(font(p, z).getlength(w) if len(w) <= 14 else 0 for w in t.split()) > wd: z = int(z * 0.92)
-        while z > max(24, size * s * 0.6) and len(wrap(t, font(p, z), wd)) > lines: z = int(z * 0.92)  # too many lines: smaller first, then cut
-        f = font(p, z); ls = wrap(t, f, wd); step = int(z * lh); e = "\u2026" if covers(p, "\u2026") else "..."
+        while z > max(24, size * s * 0.6) and len(wrap(t, font(p, z), wd, lines)) > lines: z = int(z * 0.92)  # too many lines: smaller first, then cut
+        f = font(p, z); ls = wrap(t, f, wd, lines); step = int(z * lh); e = "\u2026" if covers(p, "\u2026") else "..."
         if len(ls) > lines:
             ls = ls[:lines]
             while ls[-1] and f.getlength(ls[-1] + e) > wd: ls[-1] = ls[-1][:-1]
@@ -494,7 +495,7 @@ def cards(link, out=None, fonts=None, show=True):
         tail = "" if q == 1 else " You were in %s chats that late." % fmt(n3) if q == 2 else " You made %s." % fmt(n3)
         C["3am"] = [K("Your 3am energy" if q == 1 else "Your chats between 1 and 5am" + (" (UTC)" if tz == "(UTC)" else "") if q == 2 else "Between 1 and 5am %s you asked about" % tz), FLEX] + \
             [Txt(t, 72, FG, "bold", 44, 3, right=re.sub(r"^0(\d:)", r"\1", tm) or None) for t, tm in am] + [FLEX, Txt("Nobody makes good decisions at 3am." + tail, 36, DIM, "reg", 0, 3)] + note
-    gs = [(ok(g(x, "name")), g(x, "share") if q != 1 and num(g(x, "share")) else None) for x in L.get("genres") or []]
+    gs = [(ok(g(x, "name")), g(x, "share") if q != 1 and num(g(x, "share")) and 0 <= g(x, "share") <= 100 else None) for x in L.get("genres") or []]
     gs = [x for x in gs if x[0]][:5]; gmax = max([x[1] or 0 for x in gs] + [1])
     if gs:
         C["genres"] = [K("Your top %s genres%s" % ("chat" if q == 2 else "task", guess if q == 1 else "")), FLEX] + \
@@ -519,7 +520,7 @@ def cards(link, out=None, fonts=None, show=True):
     bk = ok(g(L, "book", "title"))
     if bk: C["book"] = [K("If your %s a book" % ("chats were" if cov else "year were")), FLEX, Txt("A NOVEL", 30, LIME), Txt(bk, 140, FG, "bold", 24, 4, 1.05), Txt(ok(g(L, "book", "blurb")), 40, DIM, "reg", 40, 4), Txt("by you & your agent", 32, VIO, "bold", 40), FLEX]
     tm = [x for x in g(S, "models", "top") or [] if isinstance(x, dict) and ok(x.get("name")) and x["name"] != "others"][:1]
-    if q == 2: tl = [("Chats", fmt(big)), ("Days in a chat", fmt(sum(1 for x in hd if x)) if hd else None), ("Busiest month", MONTHS[mon.index(max(mon))] if mon else None), ("Busiest hour", "%02d:00" % hr.index(max(hr)) if hr else None)]
+    if q == 2: tl = [("Chats", fmt(big) if num(big) else None), ("Days in a chat", fmt(sum(1 for x in hd if x)) if hd else None), ("Busiest month", MONTHS[mon.index(max(mon))] if mon else None), ("Busiest hour", "%02d:00" % hr.index(max(hr)) if hr else None)]
     else: tl = [(k.title(), fmt(tot[k]) if num(tot.get(k)) and tot[k] else None) for k in ("hours", "prompts")] + [("Top model", tm and tm[0]["name"] + (" \u00b7 %d%%" % tm[0]["share"] if num(tm[0].get("share")) else ""))]
     tl += [("Top genre", gs and gs[0][0]), ("Late-night " + ("chats" if q == 2 else "prompts"), fmt(n3) if num(n3) else None)] + \
         [("Longest streak", "%d days" % S["heat"]["streak"] if q == 0 and num(g(S, "heat", "streak")) and S["heat"]["streak"] > 1 else None)]

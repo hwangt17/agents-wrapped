@@ -283,6 +283,20 @@ class RenderTest(unittest.TestCase):
             self.assertNotIn("You typed 42 prompts.", texts)
             self.assertNotIn("B 2", texts)
 
+    def test_odd_payloads(self):
+        """Missing fields, a share out of range and one huge unbroken word: cards still come out, and quickly."""
+        import time
+        odd = [{}, {"q": 2}, {"q": 1, "l": {"titles": [], "genres": [], "three_am": []}},
+               {"l": {"genres": [{"name": "a", "share": 1e30}, {"name": "b", "share": -5}]}},
+               {"s": {"year": 2026}, "l": {"roast": "A" * 100000, "titles": ["漢" * 5000] * 4}}]
+        for p in odd:
+            with tempfile.TemporaryDirectory() as d:
+                t = time.time()
+                files, boxes = run(p, out=d, fonts=self.fonts, show=False)
+                self.assertGreaterEqual(len(files), 3, p)
+                self.assertLess(time.time() - t, 20, "too slow")
+                self.check_boxes(boxes, files)
+
 
 if __name__ == "__main__":
     unittest.main()
