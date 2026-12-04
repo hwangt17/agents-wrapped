@@ -421,8 +421,9 @@ print(len(rows), "rows added")
 **L4. Count in code.** Run this block exactly; change only the first line. Never count in your head. Every number is
 by **last-active time** (the list has no start times). It prints the counts, what they cover, the late-night chats
 with their real times and the genre shares from your tags. If `unique` is less than `rows` or `out of order` isn't 0,
-a page went in twice or out of order: fix the file, never guess (Claude.ai only: with `SRC = "chatgpt"` the block
-removes exact duplicates and sorts by time itself). Fewer than 5 chats: use section Q instead.
+a page went in twice or out of order: fix the file, never guess. That check is for Claude.ai only: with
+`SRC = "chatgpt"` the block removes exact duplicates and sorts by time itself, so skip it. Fewer than 5 chats: use
+section Q instead.
 
 ```python
 ROWS, YEAR, TZ, END, LOOK, SRC = "~/aw-chatlist.jsonl", None, "", False, "glow", "claude"  # <- rows file, year (None: this year), IANA time zone ("" if unknown), True if recent_chats said "No recent conversations found.", style, "claude" or "chatgpt"
