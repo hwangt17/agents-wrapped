@@ -1,0 +1,6 @@
+{
+ "b-claude": {"name": "Claude", "cover": "claude-spark-clay.svg", "share": "claude-spark-clay.svg", "glyph": 1},
+ "b-chatgpt": {"name": "OpenAI", "cover": "openai-blossom-white.svg", "share": "openai-blossom-black.svg", "glyph": 0.51},
+ "b-codex": {"name": "OpenAI", "cover": "openai-blossom-white.svg", "share": "openai-blossom-white.svg", "glyph": 0.51},
+ "b-gemini": {"name": "Gemini", "cover": "gemini-sparkle.svg", "share": "gemini-sparkle.svg", "glyph": 0.92}
+}

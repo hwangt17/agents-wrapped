@@ -695,3 +695,112 @@ class OpenInAppTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+BRAND = os.path.join(ROOT, "web", "brand")
+
+
+def load_build_web():
+    spec = importlib.util.spec_from_file_location("aw_build_web", os.path.join(ROOT, "scripts", "build_web.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class BrandMarkTest(unittest.TestCase):
+    """The brand looks' company marks (web/brand, templates/live.js withMark, docs/brand-marks.md): each brand look
+    with a mark has its files, the files are clean SVG, the marks sit only on the cover and the share card beside
+    "Unofficial fan project", and no other look ever gets one."""
+
+    BRAND_LOOKS = ["b-claude", "b-chatgpt", "b-codex", "b-gemini", "b-grok"]
+    OTHER_LOOKS = ["glow", "recap", "poster", "term", "edit"]
+
+    def marks(self):
+        with open(os.path.join(BRAND, "marks.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_files_exist_and_are_clean(self):
+        bw = load_build_web()
+        marks = self.marks()
+        self.assertEqual(set(marks), {"b-claude", "b-chatgpt", "b-codex", "b-gemini"}, "Grok stays out until xAI's own kit is reachable")
+        for look, m in marks.items():
+            self.assertIn(look, self.BRAND_LOOKS)
+            for f in (m["cover"], m["share"]):
+                with open(os.path.join(BRAND, f), encoding="utf-8") as fh:
+                    svg = fh.read()
+                self.assertEqual(bw.svg_problems(svg), [], f)
+                self.assertNotRegex(svg, r"(?i)<\s*script")
+                for href in re.findall(r"(?i)\bhref\s*=\s*[\"']([^\"']*)", svg):
+                    self.assertTrue(href.startswith("#") or href.startswith("data:image/"), f + ": " + href[:40])
+                self.assertNotRegex(svg, r"(?i)url\(\s*['\"]?(https?:|//)")
+        self.assertEqual(bw.brand_marks(), marks)
+        on_disk = {f for f in os.listdir(BRAND) if f.endswith(".svg")}
+        self.assertEqual(on_disk, {m[k] for m in marks.values() for k in ("cover", "share")}, "no stray mark files")
+        doc = open(os.path.join(ROOT, "docs", "brand-marks.md"), encoding="utf-8").read()
+        for f in on_disk:
+            self.assertIn(f, doc, "every file's source is recorded")
+
+    def test_checker_catches_unsafe_svg(self):
+        bw = load_build_web()
+        ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1z" fill="url(#g)"/></svg>'
+        self.assertEqual(bw.svg_problems(ok), [])
+        for bad in ('<svg><script>alert(1)</script></svg>', '<svg onload="x()"><path/></svg>',
+                    '<svg><image href="https://evil.example/a.png"/></svg>', '<svg><use xlink:href="other.svg#a"/></svg>',
+                    '<svg><path style="fill:url(https://evil.example/x)"/></svg>', '<svg><foreignObject/></svg>',
+                    '<!DOCTYPE svg [<!ENTITY a "b">]><svg/>', '<html><svg/></html>', '<svg><style>@import "x.css";</style></svg>'):
+            self.assertTrue(bw.svg_problems(bad), bad)
+
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_only_brand_looks_get_a_mark_on_cover_and_share_card(self):
+        js = ("const W=require(process.argv[1]).AWLive.withMark,A=require(process.argv[2]),fs=require('fs');"
+              "const S=JSON.parse(fs.readFileSync(process.argv[3])),L=JSON.parse(fs.readFileSync(process.argv[4])),M=JSON.parse(process.argv[5]);"
+              "const cards=A.build(S,L,{});const out={};"
+              "for(const look of JSON.parse(process.argv[6])){out[look]={};for(const c of cards)out[look][c.k]=W(c,look,M);}"
+              "out._plain={};for(const c of cards)out._plain[c.k]=c.html;console.log(JSON.stringify(out));")
+        marks = self.marks()
+        got = node(js, LIVE_JS, CARDS_JS, os.path.join(ROOT, "examples", "sample-stats.json"), os.path.join(ROOT, "examples", "sample-llm.json"),
+                   marks, self.BRAND_LOOKS + self.OTHER_LOOKS)
+        plain = got.pop("_plain")
+        self.assertIn('<i class="mk"></i>', plain["summary"], "the share card keeps its hidden slot")
+        for look, cards in got.items():
+            m = marks.get(look)
+            for k, html in cards.items():
+                if not m or k not in ("cover", "summary"):
+                    self.assertEqual(html, plain[k], "%s %s: no mark" % (look, k))
+                    self.assertNotIn("brand/", html)
+                    continue
+                f = m["cover"] if k == "cover" else m["share"]
+                self.assertEqual(html.count('src="brand/'), 1, "%s %s: one mark" % (look, k))
+                self.assertIn('src="brand/' + f + '"', html)
+                self.assertIn("Unofficial fan project", html, "%s %s: always beside the fan-project line" % (look, k))
+                self.assertNotRegex(html, r"(?i)official partner|endorsed|sponsored|powered by")
+            if m:
+                self.assertRegex(cards["cover"], r'^<div class="wc[^"]*"[^>]*><div class="bmk"><img class="bm" [^>]*><span>Unofficial fan project</span></div>')
+                self.assertIn('<div class="foot sf hm">', cards["summary"])
+                self.assertNotIn('<i class="mk"></i>', cards["summary"])
+        # a link can't smuggle markup through the map: bad names or paths draw no mark
+        bad = {"b-claude": {"name": "x\"><script>", "cover": "a.svg", "share": "a.svg", "glyph": 1},
+               "b-codex": {"name": "Codex", "cover": "../x.svg", "share": "https://e.x/a.svg", "glyph": 1}}
+        got = node(js, LIVE_JS, CARDS_JS, os.path.join(ROOT, "examples", "sample-stats.json"), os.path.join(ROOT, "examples", "sample-llm.json"),
+                   bad, ["b-claude", "b-codex"])
+        plain = got.pop("_plain")
+        for look in ("b-claude", "b-codex"):
+            self.assertEqual(got[look]["cover"], plain["cover"])
+
+    def test_wiring_size_and_no_animation(self):
+        live = open(LIVE_JS, encoding="utf-8").read()
+        self.assertIn("withMark(c, STATE.look, STATE.marks)", live[live.index("function wrap("):], "every draw, PNG and video frame goes through wrap")
+        self.assertIn("cl.contains('bmk')) s", live, "the cover's mark row never animates in")
+        self.assertRegex(live, r"var MARK_H = 4\.4;", "visible mark 48 px at 1080 wide")
+        self.assertTrue(40 <= 4.4 / 100 * 1080 <= 56)
+        self.assertIn("marks: window.AW_MARKS || null", open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read())
+        self.assertNotIn("AW_MARKS", viewer_html(), "the local page has no marks")
+        css = re.sub(r"/\*.*?\*/", "", open(os.path.join(ROOT, "templates", "cards.css"), encoding="utf-8").read(), flags=re.S)
+        for rule in re.findall(r"[^{}]*(?:\.bmk|\.mk|\.bm\b|\.hm)[^{]*\{[^}]*\}", css):
+            self.assertNotRegex(rule, r"[{;]\s*(animation|transform|filter|mix-blend-mode)\s*:|[{;]\s*opacity:\s*\.", rule)
+        self.assertIn(".sc .foot.sf.hm{opacity:1;", css, "the footer around the mark isn't faded")
+        bw = open(os.path.join(ROOT, "scripts", "build_web.py"), encoding="utf-8").read()
+        self.assertIn("window.AW_MARKS=", bw)
+        self.assertIn("\"img-src 'self' data: blob: \"", bw, "marks load from the site itself, never hotlinked")
+        readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+        self.assertIn("logos belong to their owners", readme)

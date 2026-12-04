@@ -12,6 +12,8 @@ Music: the four song chapters in media/manifest.json are looked up once here (iT
 30-second preview links go into media.js; the browser streams them from Apple, nothing is rehosted. If the lookup
 fails (offline), the last good links from ~/.cache/agents-wrapped/web-songs.json are used, else the example is silent.
 The example (sample.json) is examples/sample-stats.json + sample-llm.json, packed like a chat link.
+Brand marks: web/brand/ (each company's own SVG, unaltered; docs/brand-marks.md) is copied to brand/ after svg_problems
+finds nothing unsafe in it, and web/brand/marks.json (which file each brand look shows) goes into media.js as AW_MARKS.
 """
 
 import argparse
@@ -150,6 +152,49 @@ def songs(man):
     return {'acts': sm.get('acts') or {}, 'chapters': out}
 
 
+BRAND = os.path.join(WEB, 'brand')
+
+
+def svg_problems(text):
+    """What would make a brand mark unsafe to serve: anything but one plain <svg> image with no script, no event
+    handler, no foreignObject, no entity, and no link or url() out of the file (only #id and data:image/ inside it).
+    The page shows the marks as <img>, which never runs scripts or loads outside files anyway; this keeps the files clean."""
+    out = []
+    body = re.sub(r'^\ufeff?\s*(<\?xml[^>]*\?>\s*)?', '', text)
+    if not body.startswith('<svg') or not body.rstrip().endswith('</svg>') or body.count('<svg') != 1:
+        out.append('not a single <svg> element')
+    if re.search(r'<\s*script', text, re.I):
+        out.append('<script>')
+    if re.search(r'<\s*foreignObject', text, re.I):
+        out.append('<foreignObject>')
+    if re.search(r'<!(DOCTYPE|ENTITY)', text, re.I):
+        out.append('DOCTYPE or ENTITY')
+    if re.search(r'\son[a-z]+\s*=', text, re.I):
+        out.append('event handler attribute')
+    for v in re.findall(r'\b(?:xlink:)?href\s*=\s*["\']([^"\']*)', text, re.I):
+        if not (v.startswith('#') or v.startswith('data:image/')):
+            out.append('link out of the file: ' + v[:60])
+    for v in re.findall(r'url\(\s*["\']?([^)"\']*)', text, re.I):
+        if not v.startswith('#'):
+            out.append('url() out of the file: ' + v[:60])
+    if re.search(r'@import|javascript:', text, re.I):
+        out.append('@import or javascript:')
+    return out
+
+
+def brand_marks():
+    """web/brand/marks.json, checked: every look's files exist and pass svg_problems."""
+    marks = json.loads(read(BRAND, 'marks.json'))
+    for look, m in marks.items():
+        assert re.fullmatch(r'b-[a-z]+', look), look
+        assert re.fullmatch(r'[\w .-]+', m['name']) and 0 < m['glyph'] <= 1, look
+        for f in (m['cover'], m['share']):
+            assert re.fullmatch(r'[\w.-]+\.svg', f), f
+            bad = svg_problems(read(BRAND, f))
+            assert not bad, '%s: %s' % (f, ', '.join(bad))
+    return marks
+
+
 def csp(man):
     """Content-Security-Policy: only this site, Google Fonts, and the media hosts in media/manifest.json
     (images load from them, and the PNG export fetches them again, hence connect-src). The song previews are in
@@ -194,6 +239,10 @@ def main():
                      (('web', 'favicon.svg'), 'favicon.svg'), (('web', 'apple-touch-icon.png'), 'apple-touch-icon.png'), (('web', 'og.jpg'), 'og.jpg')):
         shutil.copy2(os.path.join(ROOT, *src), os.path.join(out, dst))
     shutil.copytree(os.path.join(WEB, 'landing'), os.path.join(out, 'landing'))  # landing card images (shown until the live cards draw)
+    marks = brand_marks()
+    os.makedirs(os.path.join(out, 'brand'))
+    for f in sorted({m[k] for m in marks.values() for k in ('cover', 'share')}):
+        shutil.copy2(os.path.join(BRAND, f), os.path.join(out, 'brand', f))
     for f in os.listdir(os.path.join(WEB, 'vendor')):
         shutil.copy2(os.path.join(WEB, 'vendor', f), os.path.join(out, 'vendor', f))
     man = json.loads(read(ROOT, 'media', 'manifest.json'))
@@ -201,7 +250,9 @@ def main():
     media['songs'] = songs(man)
     with open(os.path.join(out, 'media.js'), 'w', encoding='utf-8') as fh:
         fh.write('/* links from media/manifest.json; loaded from their original hosts */\nwindow.AW_MEDIA=' +
-                 json.dumps(media, ensure_ascii=False, separators=(',', ':')) + ';\n')
+                 json.dumps(media, ensure_ascii=False, separators=(',', ':')) + ';\n'
+                 '/* web/brand/marks.json: the company mark each brand look shows (docs/brand-marks.md) */\nwindow.AW_MARKS=' +
+                 json.dumps(marks, separators=(',', ':')) + ';\n')
     S = json.loads(read(ROOT, 'examples', 'sample-stats.json'))
     L = json.loads(read(ROOT, 'examples', 'sample-llm.json'))
     # the example is made-up data, so it keeps every card (a real link only carries chat.PUBLIC)
