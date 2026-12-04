@@ -324,6 +324,8 @@ llm = {
   "type_name": "The Night Owl",           # a 2-3 word title
   "type_code": "SNCE",                    # 4 letters: S solo (one chat at a time) or W swarm (many at once), D day or N night,
                                           # C checks every answer or T trusts it, E long essay prompts or B brief ones
+  "type_why": ["You finish one thing first.", "Your best ideas show up after dark.", "You ask for sources.", "Your prompts read like briefs."],
+                                          # one short line per letter, in order, from what you know; "" for a letter you can't back up
   "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "..."}],  # 2-6 eras; "months" only if you know roughly when
   "diary": ["They asked me to rename everything. Again.", "..."],  # 3 short entries from the AI's side
   "book": {"title": "Forty Ways to Say Fix It", "blurb": "A novel in too many prompts."},
@@ -351,13 +353,14 @@ the year is this year, or last year until 15 January):
 import base64, json, re, zlib
 def quick_link(llm, year=None, look="glow"):
     import datetime; d = datetime.date.today(); year = year or d.year - (d.month == 1 and d.day <= 15)
-    keep = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book", "roast", "toast")
+    keep = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book", "roast", "toast")
     def nod(v):
         if isinstance(v, str): return None if re.search(r"\d", v) else v
         if isinstance(v, list): return [x for x in (nod(x) for x in v) if x not in (None, {}, [])]
         if isinstance(v, dict): return {k: y for k, y in ((k, nod(x)) for k, x in v.items() if k not in ("share", "time", "n")) if y not in (None, {}, [])}
         return None
-    l = {k: nod(llm[k]) for k in keep if k in llm}; l = {k: v for k, v in l.items() if v not in (None, {}, [])}
+    why = lambda v: (lambda o: o if any(o) else None)([x.strip() if isinstance(x, str) and not re.search(r"\d", x) else "" for x in (v if isinstance(v, list) else [])[:4]])
+    l = {k: why(llm[k]) if k == "type_why" else nod(llm[k]) for k in keep if k in llm}; l = {k: v for k, v in l.items() if v not in (None, {}, [])}
     raw = json.dumps({"v": 1, "q": 1, "s": {"year": year}, "l": l}, ensure_ascii=False, separators=(",", ":")).encode()
     c = zlib.compressobj(9, zlib.DEFLATED, -15); q = "?look=" + look if look != "glow" else ""
     return "https://agents-wrapped.vercel.app/" + q + "#v1." + base64.urlsafe_b64encode(c.compress(raw) + c.flush()).decode().rstrip("=")
@@ -486,6 +489,7 @@ if len(T) < 5: print("*** Fewer than 5 chats this year: use the quick edition (s
 def list_link(S, llm, look="glow"):
     nod = lambda v: (None if re.search(r"\d", v) else v) if isinstance(v, str) else [y for y in (nod(x) for x in v) if y not in (None, {}, [])] if isinstance(v, list) else {k: y for k, y in ((k, nod(x)) for k, x in v.items() if k not in ("share", "time", "n")) if y not in (None, {}, [])} if isinstance(v, dict) else None
     l = {k: nod(llm[k]) for k in ("handle", "genre_surprise", "type_name", "type_code", "diary", "eras", "titles", "book", "roast", "toast", "place_why") if k in llm}
+    why = [x.strip() if isinstance(x, str) and not re.search(r"\d", x) else "" for x in (llm.get("type_why") if isinstance(llm.get("type_why"), list) else [])[:4]]; l["type_why"] = why if any(why) else None
     l["genres"] = [dict({"name": g["name"]}, **({"share": g["share"]} if isinstance(g.get("share"), (int, float)) and not isinstance(g.get("share"), bool) and 0 <= g["share"] <= 100 else {}))
                    for g in llm.get("genres") or [] if isinstance(g, dict) and isinstance(g.get("name"), str) and g["name"].strip() and not re.search(r"\d", g["name"])]
     l["three_am"] = [dict({"text": i["text"]}, **({"time": i["time"]} if isinstance(i.get("time"), str) and re.match(r"^(?:[01]?\d|2[0-3]):[0-5]\d$", i["time"]) else {}))
@@ -512,6 +516,8 @@ if isinstance(globals().get("llm"), dict):
 - `three_am`: up to 4 `{"time": "02:14", "text": "<title>"}` from the late-night list the block printed: the time as
   printed, the title under the same rule.
 - `genres`: leave it out; the block fills it from your tags (shares of the chats seen this year).
+- `type_why`: four short lines, one per letter of `type_code`, in order (as in Q); `""` for a letter you can't back
+  up. The D/N line is filled from the clock on the card, so write `""` there.
 - `genre_surprise`, `type_name`, `type_code` (as in Q: a guess), `eras` (months by last activity), `diary`, `book`,
   `roast`, `toast`, `place_why`: written from the titles and summaries, same tone as step 3 and the same rule
   (section P). Never quote a summary or a `Content:` excerpt, and never carry over its details: no names, exact

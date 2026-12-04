@@ -208,7 +208,7 @@ def pack(stats, llm, public=True):
 
 
 # Quick edition (no export yet): the llm fields that need no stats. No numbers anywhere.
-QUICK_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book",
+QUICK_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book",
              "roast", "toast")
 
 
@@ -224,9 +224,16 @@ def _nod(v):
     return None
 
 
+def _why(v):
+    """type_why: one short line per letter of type_code, in order. A line with a digit becomes "" so the rest keep
+    their letter; nothing at all when every line is empty."""
+    out = [x.strip() if isinstance(x, str) and not re.search(r"\d", x) else "" for x in (v if isinstance(v, list) else [])[:4]]
+    return out if any(out) else None
+
+
 def quick_llm(llm):
     """Only the quick fields; drop shares, times, counts and any text with a digit in it."""
-    out = {k: _nod(llm[k]) for k in QUICK_LLM if k in (llm or {})}
+    out = {k: _why(llm[k]) if k == "type_why" else _nod(llm[k]) for k in QUICK_LLM if k in (llm or {})}
     return {k: v for k, v in out.items() if v not in (None, {}, [])}
 
 
@@ -256,7 +263,7 @@ LIST_PUBLIC = {
 }
 # The llm fields of a q:2 link. Text keeps the quick edition's rule (any text with a digit is dropped); the only
 # numbers are the counted ones: genres[].share (0-100) and three_am[].time (HH:MM, the real last-active time).
-LIST_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "diary", "eras", "titles", "book",
+LIST_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book",
             "roast", "toast", "place_why")
 LIST_FOOTNOTE = "From your Claude.ai chat list (chats in Projects not included)"
 LIST_SRC = ("claude", "chatgpt")   # where the chat list came from; the first is the default
@@ -272,7 +279,7 @@ def _num(v):
 def list_llm(llm):
     """The q:2 llm allowlist: the quick rule for every text, plus genre shares and real 3am times."""
     llm = llm or {}
-    out = {k: _nod(llm[k]) for k in LIST_LLM if k in llm and k not in ("genres", "three_am")}
+    out = {k: _why(llm[k]) if k == "type_why" else _nod(llm[k]) for k in LIST_LLM if k in llm and k not in ("genres", "three_am")}
     g = []
     for x in llm.get("genres") or []:
         if isinstance(x, dict) and isinstance(x.get("name"), str) and x["name"].strip() and not re.search(r"\d", x["name"]):

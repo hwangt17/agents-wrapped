@@ -639,6 +639,38 @@ class ChatListTest(unittest.TestCase):
             self.assertEqual(back["src"], "chatgpt")
             self.assertEqual(back["s"], chat.list_link(m, {})[0]["s"])
 
+    def test_type_why_and_filled_cards(self):
+        """type_why keeps one line per letter (a line with a digit becomes ""), and the type, eras and book cards fill up."""
+        why = ["One tab at a time.", "Up at 3am again.", "", "Short asks."]
+        self.assertEqual(chat.list_llm({"type_why": why})["type_why"], ["One tab at a time.", "", "", "Short asks."])
+        self.assertEqual(chat.quick_llm({"type_why": why})["type_why"], ["One tab at a time.", "", "", "Short asks."])
+        self.assertNotIn("type_why", chat.list_llm({"type_why": ["9 to 5", ""]}))
+        if not NODE:
+            return
+        llm = {"type_code": "SNCB", "type_why": why, "type_name": "The Night Baker",
+               "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"months": "Mar", "name": "The Bread Era"},
+                        {"months": "Nov - Dec", "name": "The Late Era"}, {"months": "Spring", "name": "The Vague Era"}],
+               "book": {"title": "Forty Ways to Proof", "blurb": "A novel."}}
+        cards = dict(node_cards(chat.unpack(self.payload(**llm)[1])))
+        t = cards["type"]
+        for w in ("Solo", "one chat at a time", "One tab at a time.", "Night", "Checks", "Brief", "Short asks."):
+            self.assertIn(w, t)
+        self.assertNotIn("Up at 3am", t)
+        self.assertIn("% of your chats were between", t)              # D/N from the counted clock
+        self.assertRegex(t, r"S\s+solo\s+N\s+night\s+C\s+checks\s+B\s+brief")   # tile words follow the letters
+        e = cards["eras"]
+        e = re.sub(r"\s+", " ", e)
+        self.assertIn("The Setup Era 4 chats", e)                     # Jan–Mar: 1 Jan + 3 in March
+        self.assertIn("The Bread Era 3 chats", e)                     # Mar
+        self.assertIn("The Late Era 3 chats", e)                      # Nov - Dec: 2 + 1
+        self.assertEqual(e.count("chats"), 3)                         # "Spring" gets no count
+        self.assertIn("A novel", cards["book"])
+        self.assertIn("by you &amp; your agent".replace("&amp;", "&"), cards["book"].replace("&amp;", "&"))
+        q = dict(node_cards(chat.unpack(chat.quick_link(llm, 2026)[1])))
+        self.assertIn("One tab at a time.", q["type"])
+        self.assertNotIn("% of your", q["type"])                       # no clock in the quick edition
+        self.assertNotIn("chats", q["eras"])                           # no counts in the quick edition
+
     def test_bundle_cli(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "rows.jsonl")
@@ -667,7 +699,8 @@ class ChatListTest(unittest.TestCase):
                        "three_am": [{"time": "02:40", "text": "Bread"}, "Tides", {"time": "9am", "text": "x"}, {"text": "Call at 9"}],
                        "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "Q3 Era"}], "diary": ["Day 3.", "Bread again."],
                        "book": {"title": "Forty Ways", "blurb": "A novel in 412 chats."}, "type_name": "The Night Baker", "type_code": "SNCB",
-                       "genre_surprise": "Bread science", "place_why": "Because of 2am.", "lines": {"hours": "x"}, "words": [{"w": "hi", "n": 3}]}
+                       "genre_surprise": "Bread science", "place_why": "Because of 2am.", "lines": {"hours": "x"}, "words": [{"w": "hi", "n": 3}],
+                       "type_why": ["One tab at a time.", "", "Checks twice, 2x.", "Short asks."]}
                 src = ("llm = %r\nROWS, YEAR, TZ, END, LOOK, SRC = %r, 2026, 'America/New_York', %r, 'glow', 'claude'\n" % (llm, p, end)) + code[1]
                 src += "\nimport json as _j\nprint('STATS=' + _j.dumps(S))\n"
                 r = subprocess.run([sys.executable, "-I", "-c", src], cwd=d, capture_output=True, text=True, timeout=120,
