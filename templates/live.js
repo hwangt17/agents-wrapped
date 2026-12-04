@@ -40,7 +40,7 @@ var STATE = {look: 'glow', year: '', marks: null};
 /* The brand looks' company marks (web edition only: cfg.marks = web/brand/marks.json, put in media.js by
    scripts/build_web.py; the local page has none). The owner's own file, unaltered, as an <img> so html-to-image
    embeds it in the PNGs and the video. Small, never the hero, always beside "Unofficial fan project": on the cover a
-   row in the top corner, on the share card the footer's .mk slot. MARK_H is the visible mark's height (4.4cqw = 48 px
+   row in the top left corner (clear of the story's sound and pause buttons, top right), on the share card the footer's .mk slot. MARK_H is the visible mark's height (4.4cqw = 48 px
    at 1080 wide); a file whose glyph fills only part of its square (m.glyph) gets a bigger box with negative margins. */
 var MARK_H = 4.4;
 function markImg(m, file, cls) {
@@ -51,7 +51,7 @@ function markImg(m, file, cls) {
 function withMark(c, look, M) {
   var m = M && Object.prototype.hasOwnProperty.call(M, look) ? M[look] : null;
   if (!m || !/^[\w.-]+\.svg$/.test(m.cover || '') || !/^[\w.-]+\.svg$/.test(m.share || '') || !/^[\w .-]+$/.test(m.name || '')) return c.html;
-  if (c.k === 'cover') return c.html.replace(/^(<div class="wc[^"]*"[^>]*>)/, '$1<div class="bmk"><span>Unofficial fan project</span>' + markImg(m, m.cover, 'bm') + '</div>');
+  if (c.k === 'cover') return c.html.replace(/^(<div class="wc[^"]*"[^>]*>)/, '$1<div class="bmk">' + markImg(m, m.cover, 'bm') + '<span>Unofficial fan project</span></div>');
   if (c.k === 'summary') return c.html.replace('<div class="foot sf">', '<div class="foot sf hm">').replace('<i class="mk"></i>', markImg(m, m.share, 'mk'));
   return c.html;
 }

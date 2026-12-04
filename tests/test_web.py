@@ -775,7 +775,7 @@ class BrandMarkTest(unittest.TestCase):
                 self.assertIn("Unofficial fan project", html, "%s %s: always beside the fan-project line" % (look, k))
                 self.assertNotRegex(html, r"(?i)official partner|endorsed|sponsored|powered by")
             if m:
-                self.assertRegex(cards["cover"], r'^<div class="wc[^"]*"[^>]*><div class="bmk"><span>Unofficial fan project</span><img class="bm" ')
+                self.assertRegex(cards["cover"], r'^<div class="wc[^"]*"[^>]*><div class="bmk"><img class="bm" [^>]*><span>Unofficial fan project</span></div>')
                 self.assertIn('<div class="foot sf hm">', cards["summary"])
                 self.assertNotIn('<i class="mk"></i>', cards["summary"])
         # a link can't smuggle markup through the map: bad names or paths draw no mark

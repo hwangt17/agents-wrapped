@@ -25,7 +25,7 @@ The user should only have to type one prompt and answer one question (the style)
 3. **Poster**: big bold type, flat colours
 4. **Terminal**: amber on black, like a shell window
 5. **Editorial**: magazine look, cream paper and red
-6. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (no logos)
+6. **Claude**, **ChatGPT**, **Codex**, **Gemini** or **Grok**: a nod to that app's colours (an unofficial tribute; on the web page, all but Grok also show the company's logo, small)
 
 They can also answer in their own words ("dark", "like a magazine"); pick the closest. If they don't answer or say "you pick", use Glow. Map the answer to `--look` in step 4. If you can run commands in the background, start step 2 before asking, so no time is lost while they decide.
 

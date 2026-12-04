@@ -323,7 +323,7 @@
 @keyframes rvFade{from{opacity:0}}
 @keyframes rvLand{0%{transform:none}35%{transform:scale(1.14)}70%{transform:scale(.97)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.wc.rv [data-rv],.wc.rv [data-rv]::after{animation:none!important}}
-/* company looks: a nod to each tool's colours and type, no logos or marks */
+/* company looks: a nod to each tool's colours and type; the marks are added on the web only (templates/live.js withMark) */
 [data-look^="b-"] .wc{--c-kfont:'Geist Mono',monospace;--c-font:'Geist',sans-serif;--c-hfont:'Geist',sans-serif;--c-qfont:'Geist',sans-serif;--c-hw:700;--c-qw:600;--c-track:-.03em;--c-case:none}
 [data-look^="b-"] .wc .k{letter-spacing:.04em}
 [data-look^="b-"] .wc .rk,[data-look^="b-"] .wc .bars,[data-look^="b-"] .wc .cnt,[data-look^="b-"] .wc .cal{text-align:left}
@@ -493,7 +493,7 @@
 .sc .sf img.mk{display:block;position:static;flex:none;max-width:none;object-fit:contain}
 .sc .foot.sf.hm{opacity:1;color:color-mix(in srgb,var(--c-fg) 80%,transparent);gap:2cqw;font-size:2.4cqw;letter-spacing:.03em;white-space:nowrap}
 .sc .sf.hm .url{font-size:2.8cqw;gap:1.6cqw}
-.wc .bmk{display:flex;align-items:center;justify-content:flex-end;gap:2.4cqw;margin:-1.6cqw -1cqw 3cqw 0;font:700 2.7cqw var(--c-kfont);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c-fg) 75%,transparent);flex:none}
+.wc .bmk{display:flex;align-items:center;justify-content:flex-start;gap:2.4cqw;margin:-1.6cqw 0 3cqw;font:700 2.7cqw var(--c-kfont);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c-fg) 75%,transparent);flex:none}
 .wc .bmk img{display:block;position:static;flex:none;max-width:none;object-fit:contain}
 /* per look: the tiles take the look's own colours and fonts */
 [data-look="glow"] .wc.sc{--cq:.54;--cw:.56;--cwd:.58;--s1:#D4F26A;--n1:#0B0A10;--s2:#FF9FD6;--n2:#0B0A10;--s3:#B6A6FF;--n3:#0B0A10;--s4:#FF9C8A;--n4:#0B0A10;--s5:#8FD0FF;--n5:#0B0A10;--s6:#7FF0C4;--n6:#0B0A10;--stc:#D4F26A}
