@@ -27,7 +27,8 @@ CHAT.md as blocks C1 and C2), `scripts/collect/chat.py` (`songs`, `--hero`), and
   edition only: a chat list's streak is a lower bound), 1–5am, busiest month and day, top genre, agent type, and a
   24-hour clock strip. The quick and interview editions get word tiles instead: type, top genres, eras, book. Two
   formats from the same data: 1080×1920 (Stories, the chat) and 1200×630 (X and link previews, the zip).
-- **Four story cards**, picked per edition, the roast last:
+- **Four story cards**, picked per edition, the roast last (a 3am or genres card with fewer than 2 lines left to draw
+  is skipped and the next one in the order takes its place):
   - full: 3am, genres, type, roast (then titles, diary);
   - chat list: titles, 3am, type, roast (then genres, diary);
   - quick and interview: 3am, diary, type, roast (then titles, genres).

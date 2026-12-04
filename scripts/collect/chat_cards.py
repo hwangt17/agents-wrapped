@@ -134,11 +134,11 @@ def cards(link, out=None, fonts=None, display=True):
     F, C, cov = facts(S, L, q, p.get("src")), {}, q == 2 and (S.get("range") or {}).get("since")
     gu = " (from your answers)" if L.get("via") == "answers" and q == 1 else " (our guess)"
     am = ls("three_am", lambda x: tx(x) and (q != 1 and isinstance(x, dict) and re.match(r"^\d{1,2}:\d\d$", str(x.get("time"))) and re.sub("^0(\\d)", r"\1", x["time"]) or None, tx(x)))[:4]
-    if len(am) >= 2 if q == 1 else am and num(F["n3"]) and F["n3"] >= 3:
+    if len(am) > 1 and (q == 1 or num(F["n3"]) and F["n3"] >= 3):
         C["3am"] = ("Your 3am energy" if q == 1 else "Between 1 and 5am " + F["tz"], "3AM", am, "Nobody makes good decisions at 3am." + ("" if q == 1 else " You were in %s chats that late." % fmt(F["n3"]) if q == 2 else " You made %s." % fmt(F["n3"])), 120)
     gs = ls("genres", lambda x: isinstance(x, dict) and ok(x.get("name")) and (q != 1 and num(x.get("share")) and 0 <= x["share"] <= 100 and "%d%%" % x["share"] or None, ok(x["name"])))[:5]
     sur = ok(L.get("genre_surprise"))
-    if gs: C["genres"] = ("Your top genres" + gu * (q == 1), None, gs, sur and "The genre you didn't know you had: %s." % sur, 130)
+    if len(gs) > 1: C["genres"] = ("Your top genres" + gu * (q == 1), None, gs, sur and "The genre you didn't know you had: %s." % sur, 130)
     why = ls("type_why", lambda x: [ok(x)]) + [[None]] * 4
     if F["code"]: C["type"] = ("Your agent type" + gu * (not (S.get("type") or {}).get("code")), ok(L.get("type_name")) or "Type " + F["code"],
                                [(c + " \u00b7 " + LETTER[c].split("|")[0].upper(), LETTER[c].split("|")[1] + ". " + (why[i][0] or "")) for i, c in enumerate(F["code"])], None, 80)

@@ -244,6 +244,23 @@ class RenderTest(unittest.TestCase):
         for n in ("quick", "interview"):
             self.assertEqual(k[n], ["summary", "3am", "diary", "type", "roast"], n)
 
+    def test_thin_cards_give_way(self):
+        """A 3am card with one line, or a genres card with one genre, looks empty: the next card in the edition's order
+        takes its place. Counted after the font check (Korean lines with no Korean font are left out)."""
+        today = datetime.date(2026, 12, 4)
+        rows = [["u%d" % i, "2026-%02d-%02dT%02d:%02d:00+00:00" % (3 + i % 9, 1 + i % 27, (i * 7) % 24, i % 60), "Chat %d" % i, "Coding"] for i in range(60)]
+        LS = chat.list_stats(rows, 2026, "America/New_York", end=True, today=today)
+        L = {"handle": "sam", "titles": ["Fix the Figma plugin", "Rent prices in Lisbon", "Birthday toast draft", "Why is my build slow"],
+             "three_am": [{"time": "02:40", "text": "Is bread alive"}], "genres": [{"name": "Coding", "share": 100}],
+             "type_code": "SNCB", "type_name": "The Night Baker", "diary": ["Day three. Bread again."], "roast": "You asked whether bread is alive."}
+        with tempfile.TemporaryDirectory() as d:
+            files, _, _ = run(chat.list_link(LS, L, src="chatgpt")[1], out=d, fonts=self.fonts, display=False)
+        self.assertEqual(keys_of(files), ["summary", "titles", "type", "diary", "roast"])
+        with tempfile.TemporaryDirectory() as d:
+            files, _, _ = run(chat.quick_link(dict(L, three_am=["Is bread alive"], genres=[{"name": "Bread science"}], titles=[]), 2026)[1],
+                              out=d, fonts=self.fonts, display=False)
+        self.assertEqual(keys_of(files), ["summary", "diary", "type", "roast"])
+
     def test_labels(self):
         t = {n: " | ".join(x[1] for x in boxes) for n, (_, boxes, _) in self.out.items()}
         self.assertIn("1,284", t["full"])
@@ -286,9 +303,10 @@ class RenderTest(unittest.TestCase):
             files, boxes, _ = run(self.links["list-chatgpt-ko"], out=d, fonts={"bold": latin, "cjk": None}, display=False)
             self.assertFalse([t for _, t, _, _ in boxes if HANGUL.search(t)])     # dropped, never drawn as boxes
             texts = " ".join(t for _, t, _, _ in boxes)
-            for keep in ("Is cereal soup", "Your last 39 chats", "Type SNCB"):     # the type name was Korean: the code stands in
+            for keep in ("Your last 39 chats", "Type SNCB"):                       # the type name was Korean: the code stands in
                 self.assertIn(keep, texts)
             self.assertFalse([f for f in files if f.endswith("titles.png")])      # two drawable titles are too few for the card
+            self.assertEqual(keys_of(files), ["summary", "type", "roast"])         # one 3am line and one genre: too few as well
             self.check(files, boxes)
 
     def test_glyph_check(self):
