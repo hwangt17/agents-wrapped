@@ -269,7 +269,7 @@ function lookNow(){return O.look?O.look():'';}
 if(O.looks&&O.setLook){var lk=$('looks');lk.hidden=false;
  lk.innerHTML=O.looks.map(function(x){return '<button type="button" role="radio" data-look="'+x[0]+'">'+x[1]+'</button>';}).join('');
  var mark=function(){Array.prototype.forEach.call(lk.children,function(b){b.setAttribute('aria-checked',b.dataset.look===lookNow())});};mark();
- lk.addEventListener('click',function(e){var b=e.target.closest('[data-look]');if(!b||b.dataset.look===lookNow())return;O.setLook(b.dataset.look);mark();paintGrid();if(!$('v-story').hidden)mountCur(0);vidLook();});}
+ lk.addEventListener('click',function(e){var b=e.target.closest('[data-look]');if(!b||b.dataset.look===lookNow())return;O.setLook(b.dataset.look);mark();paintGrid();if(!$('v-story').hidden)mountCur(0,true);vidLook();});}
 // ---- tabs
 var ST=awStory(CARDS.length,O.cut?O.cut(CARDS.map(function(c){return c.k})):null,{gate:!!O.gate,start:O.start||0});
 var cur=ST.cur,timer=null,paused=false,t0=0,DUR=5000,RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -289,9 +289,10 @@ $('simg').onload=function(){if(!$('simg').hidden)paintImg(this);};
 /* seconds this card holds: the hold table (O.hold) plus the time its content takes to build up (O.lead, ms; none with
    reduced motion), half again as long with reduced motion */
 function holdMs(c){return ((O.hold?O.hold(c):DUR/1000)*1000+(O.lead?O.lead(c):0))*(RM?1.5:1);}
-/* a live card's reveal waits behind the Start screen and doesn't run on a paused or ended story (O.reveal) */
-function mountCur(dir){var c=CARDS[cur],lv=isLive(c);$('simg').hidden=lv;$('slive').hidden=!lv;
- if(lv){var wc=O.mount($('slive'),c,dir||0,{wait:ST.gated,still:paused||ST.ended})||$('slive').querySelector('.wc');paint(wc&&getComputedStyle(wc).backgroundColor);}else{$('slive').innerHTML='';$('simg').src=src(c);$('simg').alt=c.t;}}
+/* a live card's reveal waits behind the Start screen and doesn't run on a paused or ended story, or when only the look
+   changed (look: the story clock keeps going, so the card shows at once) (O.reveal) */
+function mountCur(dir,look){var c=CARDS[cur],lv=isLive(c);$('simg').hidden=lv;$('slive').hidden=!lv;
+ if(lv){var wc=O.mount($('slive'),c,dir||0,{wait:ST.gated,still:!ST.gated&&(paused||ST.ended||!!look)})||$('slive').querySelector('.wc');paint(wc&&getComputedStyle(wc).backgroundColor);}else{$('slive').innerHTML='';$('simg').src=src(c);$('simg').alt=c.t;}}
 function bars(){$('prog').innerHTML=ST.seq.map(function(_,j){var d=j<ST.pos||ST.ended;return '<i'+(d?' class="done"':'')+'><b'+(d?' style="width:100%"':'')+'></b></i>'}).join('');}
 /* the Start screen, the ending and the pause button follow the story's state */
 function chrome(){var f=$('sframe');f.classList.toggle('ended',ST.ended);$('sends').hidden=!ST.ended;$('sgate').hidden=!ST.gated;

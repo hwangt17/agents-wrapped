@@ -437,7 +437,8 @@ class RevealTest(unittest.TestCase):
                 if sel.strip() and not sel.strip().startswith("@"):
                     self.assertTrue(sel.strip().startswith(".wc.rv"), "only under .wc.rv: " + sel)
         h = viewer_html()
-        self.assertIn("O.mount($('slive'),c,dir||0,{wait:ST.gated,still:paused||ST.ended})", h)
+        self.assertIn("O.mount($('slive'),c,dir||0,{wait:ST.gated,still:!ST.gated&&(paused||ST.ended||!!look)})", h)
+        self.assertIn("mountCur(0,true);", h, "a look change shows the card at once (the story clock keeps going)")
         self.assertIn("if(O.onStart)O.onStart(!!sound,CARDS[cur]);if(O.reveal)O.reveal('play');", h, "the first card's reveal plays after the Start tap")
         self.assertIn("if(O.reveal)O.reveal(paused?'pause':'resume');", h, "Pause freezes the reveal")
         self.assertIn("file:function(i){return getFile(item(String(i)))}", h, "Save video draws from the PNGs")
