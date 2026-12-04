@@ -47,7 +47,7 @@ download fails or times out, use path B.
 **Path A, the script.** Run:
 
 ```
-curl -sLO https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/chat/wrapped_chat.py
+curl -fsSLO https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/chat/wrapped_chat.py
 python3 wrapped_chat.py export.zip --tz America/New_York --stats-out stats.json --digest-out digest.json --hero
 ```
 
@@ -313,9 +313,9 @@ Two blocks, each run once per sandbox, exactly as they are: **C1** (fonts, drawi
 same code. They need Pillow, which chat sandboxes usually have, and no internet.
 
 **Fetch, don't type.** With internet (Claude.ai, Grok), don't type C1 and C2: run
-`curl -sLO https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/scripts/collect/chat_cards.py`, then
-`from chat_cards import *` in the Python that runs the next step: the same code as C1 and C2 together. ChatGPT can't
-download, so type them there. Where Python doesn't keep its variables between runs (Claude.ai), save any block you typed
+`curl -fsSLO https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/scripts/collect/chat_cards.py`, then
+`from chat_cards import *` in the Python that runs the next step: the same code as C1 and C2 together. Fetch only that
+address. If the download or the import fails, type C1 and C2 below instead. ChatGPT can't download, so type them there. Where Python doesn't keep its variables between runs (Claude.ai), save any block you typed
 to a file the first time and `exec(open(<file>).read())` it later, rather than typing it again.
 
 `hero(S)` draws the summary card from the counts alone. `cards(link)` draws the summary and up to four story cards

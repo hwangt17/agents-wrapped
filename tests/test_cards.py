@@ -163,8 +163,12 @@ class BlockTest(unittest.TestCase):
                      "Want the video, music and 10 looks? [Open your Agents Wrapped](<the link>)", "/mnt/user-data/outputs/agents-wrapped/",
                      "can't show images", "Pillow is missing", "Don't add them to your reply again"):
             self.assertIn(must, five, must)
-        for must in ("Fetch, don't type", "raw.githubusercontent.com/hwangt17/agents-wrapped/main/scripts/collect/chat_cards.py", "from chat_cards import *"):
+        for must in ("Fetch, don't type", "curl -fsSLO https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/scripts/collect/chat_cards.py",
+                     "from chat_cards import *", "If the download or the import fails, type C1 and C2"):
             self.assertIn(must, c, must)
+        # every fetch is from our repo's main branch, nothing else
+        for u in re.findall(r"https://raw\.githubusercontent\.com/\S+", md()):
+            self.assertTrue(u.startswith("https://raw.githubusercontent.com/hwangt17/agents-wrapped/main/"), u)
         self.assertIn('cards({"s": S, "l": llm})', section("4"))
         for letter in ("Q", "L"):
             self.assertIn("cards(link)", section(letter), letter)
