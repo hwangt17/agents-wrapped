@@ -40,8 +40,12 @@ LOOK_PAL_BG = {'poster': {1: '#F5C142', 2: '#6D5BFF', 3: '#1A1612', 4: '#FF7A45'
                'recap': {1: '#FFE7A1', 2: '#CDEBFF', 3: '#FF2D4B', 4: '#DCCDFF', 5: '#FFC2D9', 6: '#C9F5DF'}}
 
 
-def scene_bg(look, pal):
-    return LOOK_PAL_BG.get(look, {}).get(pal) or LOOK_BG.get(look, '#0B0A10')
+# the share card (summary) sets its own ground in these looks (templates/cards.css .wc.sc)
+SHARE_BG = {'poster': '#1A1612', 'b-chatgpt': '#FFFFFF'}
+
+
+def scene_bg(look, pal, key=None):
+    return (key == 'summary' and SHARE_BG.get(look)) or LOOK_PAL_BG.get(look, {}).get(pal) or LOOK_BG.get(look, '#0B0A10')
 
 
 def log(*a):
@@ -291,7 +295,7 @@ def write_stills_project(proj, cards, look, year, fcss, cards_css, gsap):
     hosts = []
     for i, c in enumerate(cards):
         hosts.append('<div id="s-%s" class="clip" data-start="%d" data-duration="1" data-track-index="1" style="position:absolute;inset:0;background:%s">'
-                     '<div class="scale3">%s</div></div>' % (re.sub(r'[^a-z0-9]', '', c['k']) or 'x', i, scene_bg(look, c['pal']), card_wrap(look, year, c['html'])))
+                     '<div class="scale3">%s</div></div>' % (re.sub(r'[^a-z0-9]', '', c['k']) or 'x', i, scene_bg(look, c['pal'], c['k']), card_wrap(look, year, c['html'])))
     css = cards_css + PAGE_CSS + '.wc .art *,.wc svg.chart *{animation:none!important}'
     page = head('agents-wrapped stills', fcss, css, gsap) + '''
   <body>
@@ -384,7 +388,7 @@ def write_video_project(proj, cards, reel_keys, look, year, fcss, cards_css, gsa
     %(js)s
   </script>
 </template>
-''' % dict(k=k, bg=scene_bg(look, c['pal']), h=card_wrap(look, year, h), conf=conf, js='\n    '.join(js))
+''' % dict(k=k, bg=scene_bg(look, c['pal'], c['k']), h=card_wrap(look, year, h), conf=conf, js='\n    '.join(js))
         open(os.path.join(proj, 'compositions', k + '.html'), 'w').write(scene)
         hosts.append('<div id="%s" data-composition-id="%s" data-composition-src="compositions/%s.html" data-start="%.2f" data-duration="%.2f" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>' % (k, k, k, t, D))
         timing.append((ck, c['act'], round(t, 2), D))

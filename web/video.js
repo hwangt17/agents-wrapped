@@ -21,7 +21,7 @@ var CAP = 59, FLOOR = 3.5; /* the video stays under a minute (a longer Story spl
 
 /* ---------- the story cut (pure) ---------- */
 /* The cover, the roast and the summary, then the strongest cards there are, up to MAX, played in story order.
-   Never the "get the full stats" card, so the story ends on the summary (the roast in the quick edition). */
+   Never the "get the full stats" card, so the story ends on the summary, the share card (every edition has one). */
 var MAX = 14, MUST = ['cover', 'roast', 'summary'], SKIP = ['more'];
 var BEST = ['hours', '3am', 'esc', 'models', 'phrases', 'type', 'first', 'genres', 'clock', 'heat', 'level', 'skills', 'rage',
   'receipts', 'wasted', 'caught', 'diary', 'eras', 'book', 'titles', 'hits', 'place', 'cloud', 'army', 'limits', 'trust', 'xposts'];

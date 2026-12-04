@@ -75,7 +75,7 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 
 ![The cover card in all 10 styles](docs/demo/styles.png)
 
-Your agent asks which one you want, and you can switch on the page afterwards. Tap to see each style:
+Your agent asks which one you want, and you can switch on the page afterwards. Brand looks are an unofficial tribute; logos belong to their owners. Tap to see each style:
 
 <details><summary><b>Glow</b></summary>
 

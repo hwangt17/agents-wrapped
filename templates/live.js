@@ -120,7 +120,7 @@ function swap(el, c, dir, st) {
    go(). One clock: the CSS animations and the count-ups both stop while frozen (sweep, Start screen, Pause).
    Order: kicker (already there), headline, the hero number counting up from 0 and landing with a punch, then lists
    item by item, chart bars from the baseline, grids cell by cell, the roast sentence by sentence and then the toast,
-   the summary tile by tile. Behind the Start screen (o.gate) the headline stays up, so the first card isn't empty, and
+   the share card (summary) tile by tile after its hero number. Behind the Start screen (o.gate) the headline stays up, so the first card isn't empty, and
    lands with a bump after the tap. Reduced motion: no reveal at all. */
 var RV = {START: 440, COUNT: 1400, LAND: 1200,
   /* item gaps, ms: [least, most, the whole run spread over at most this] */
@@ -185,7 +185,7 @@ function plan(steps, o) {
    the container's own entrance] */
 var RV_LISTS = [['rk', ':scope>li', 'list', 'item'], ['cnt', ':scope>p', 'list', 'item'], ['diary', ':scope>p', 'list', 'item'],
   ['book', ':scope>*', 'list', 'item'], ['bars', ':scope>div', 'list', 'item'], ['tc', '.tc-in>:not(.tc-st),.tc-st>p', 'tile', 'item', 'pop'],
-  ['rcpt', ':scope>*', 'tile', 'item'], ['axes', ':scope>p', 'tile', 'item'], ['sum', ':scope>div', 'tile', 'pop'], ['tiles', ':scope>div', 'tile', 'pop'],
+  ['rcpt', ':scope>*', 'tile', 'item'], ['axes', ':scope>p', 'tile', 'item'], ['sg', '.sr>div', 'tile', 'pop'], ['tiles', ':scope>div', 'tile', 'pop'],
   ['cal', ':scope>div', 'tile', 'pop'], ['code', ':scope>div', 'tile', 'pop'], ['chk', ':scope>span', 'tile', 'pop'], ['stubs', ':scope>.stub', 'tile', 'pop'],
   ['legend', ':scope>span', 'tile', 'pop'], ['colbars', ':scope>div', 'tile', 'pop'], ['stack', ':scope>span', 'tile', 'growx'],
   ['cloud', ':scope>span', 'cloud', 'pop'], ['heat', ':scope>i', 'cell', 'cell']];
@@ -198,6 +198,9 @@ function arm(wc, o) {
     var cl = ch.classList, s = null;
     if (cl.contains('k') || cl.contains('foot') || cl.contains('sp') || cl.contains('bgph') || cl.contains('mcr')) s = cl.contains('k') ? {t: 'k'} : null;
     else if (cl.contains('big')) { var P = ch.children.length ? null : countParse(ch.textContent); s = P ? {t: 'cu', P: P} : {t: 'punch'}; hero = true; }
+    /* the share card: its top (My 2026) is there from the start, its hero tile pops in and the number inside counts up */
+    else if (cl.contains('sh')) { var nb = ch.querySelector('.shn'), P2 = nb && !nb.children.length ? countParse(nb.textContent) : null; s = P2 ? {t: 'cu', P: P2, num: nb} : {t: 'tile'}; hero = true; }
+    else if (cl.contains('st')) s = {t: 'k'};
     else if (cl.contains('h')) s = {t: hero ? 'text' : 'head'};
     else if (cl.contains('q')) s = {t: 'type'};
     else if (cl.contains('split')) {
@@ -233,6 +236,7 @@ function arm(wc, o) {
     var a = T.at[i], g = T.gap[i], el = s.el;
     if (s.t === 'k') return;
     if (s.t === 'cu') {
+      if (s.num) { rvTag(el, 'pop', a); el = s.num; }
       rvTag(el, 'cu', a); el.classList.add('rv-cu'); rvOrigin(el);
       el.textContent = countText(s.P, 0); cus.push({el: el, P: s.P, at: a + 80, done: false});
     } else if (s.t === 'list' || (s.t === 'chart' && s.items)) {
@@ -258,7 +262,7 @@ function arm(wc, o) {
         t += 180 + Math.max(0, x.ss.length - 1) * g + 520;
       });
     } else if ((s.t === 'head' || s.t === 'punch') && o && o.gate) { rvTag(el, 'land', a); rvOrigin(el); }
-    else rvTag(el, s.t === 'head' ? 'head' : s.t === 'punch' ? 'punch' : s.t === 'type' ? 'type' : s.t === 'art' ? 'art' : s.t === 'fade' ? 'fade' : 'rise', a);
+    else rvTag(el, s.t === 'head' ? 'head' : s.t === 'punch' ? 'punch' : s.t === 'tile' ? 'pop' : s.t === 'type' ? 'type' : s.t === 'art' ? 'art' : s.t === 'fade' ? 'fade' : 'rise', a);
     if (s.t === 'art' || s.t === 'fade' || s.t === 'chart') Array.prototype.forEach.call(el.querySelectorAll('.ph .cap'), function (cp) { rvTag(cp, 'punch', a + 450); });
   });
   Array.prototype.forEach.call(wc.querySelectorAll('.ph img,.bgph img'), function (im) { rvTag(im, 'ken', 0); });
@@ -309,7 +313,14 @@ function preload(c) {
 }
 
 /* ---------- PNG export: one at a time, from an off-screen 360x640 node, at x3 ---------- */
-var fontCSS = null, queue = Promise.resolve();
+/* the fonts to embed, per set of font families a card uses: html-to-image embeds only the families in the node it's
+   given, so one cache for every card would leave a card in another look (or with another font) in a fallback font */
+var fontCSS = {}, queue = Promise.resolve();
+function usedFonts(node) {
+  var s = {};
+  (function walk(n) { String(getComputedStyle(n).fontFamily || '').split(',').forEach(function (f) { s[f.trim().replace(/["']/g, '')] = 1; }); Array.prototype.forEach.call(n.children, walk); })(node);
+  return Object.keys(s).sort().join('|');
+}
 function imagesReady(node) {
   return Promise.all(Array.prototype.map.call(node.querySelectorAll('img'), function (im) {
     return im.complete ? null : new Promise(function (ok) { im.onload = im.onerror = ok; });
@@ -322,7 +333,8 @@ function cardFile(c, name) {
     host.innerHTML = wrap(c);
     var node = host.firstChild;
     return imagesReady(node).then(function () {
-      return fontCSS || (fontCSS = root.htmlToImage.getFontEmbedCSS(node));
+      var key = usedFonts(node);
+      return fontCSS[key] || (fontCSS[key] = root.htmlToImage.getFontEmbedCSS(node));
     }).then(function (css) {
       var bg = getComputedStyle(node.querySelector('.wc')).backgroundColor;
       return root.htmlToImage.toBlob(node, {width: 360, height: 640, pixelRatio: 3, fontEmbedCSS: css, backgroundColor: bg, cacheBust: false});
