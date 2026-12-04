@@ -170,8 +170,11 @@ def main():
     build = load_build()
     out = a.out
     if os.path.isdir(out):
-        shutil.rmtree(out)
-    os.makedirs(os.path.join(out, 'vendor'))
+        # empty it in place rather than delete it, so a local server started in web/dist keeps serving
+        for f in os.listdir(out):
+            p = os.path.join(out, f)
+            shutil.rmtree(p) if os.path.isdir(p) and not os.path.islink(p) else os.remove(p)
+    os.makedirs(os.path.join(out, 'vendor'), exist_ok=True)
     html, viewer_js, viewer_css = page(build)
     with open(os.path.join(out, 'index.html'), 'w', encoding='utf-8') as fh:
         fh.write(html)
