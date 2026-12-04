@@ -261,7 +261,7 @@ function make(o) {
   var note = null, SILENT = 'Music couldn’t be added in this browser, so the video is silent.';
   /* made here, inside the tap, in case the video has to be recorded in real time with the music playing */
   var AC = root.AudioContext || root.webkitAudioContext, actx = null;
-  if (AC && recOk() && !(wcOk() && root.AudioEncoder)) { try { actx = new AC(); } catch (e) { actx = null; } }
+  if (AC && recOk()) { try { actx = new AC(); } catch (e) { actx = null; } } /* closed below if it isn't needed */
   var audio = timeout(mixAudio(P, sig), 25000).catch(function (e) {
     if (e && e.name === 'AbortError') throw e;
     if (root.console) console.warn('video music:', e);
@@ -273,7 +273,7 @@ function make(o) {
     var abuf = r[0], vcfg = r[1], acfg = r[2];
     var hasSongs = P.audio.some(function (x) { return songs()[x.ch]; });
     /* WebCodecs can draw it but can't write AAC here: record in real time to keep the music, where that works */
-    var useRec = !vcfg || (abuf && !acfg && recOk() && /mp4/.test(recMime(true)));
+    var useRec = !vcfg || (abuf && !acfg && actx && recOk() && /mp4/.test(recMime(true)));
     if (!vcfg && !recOk()) throw new Error('This browser can’t make videos. Try a current Chrome or Safari.');
     if (useRec) {
       return encodeRec(P, o, abuf, actx).then(function (r) {
