@@ -42,7 +42,8 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 | **Claude Code, Codex** | Paste the prompt | Cards + video |
 | **ChatGPT, Claude.ai** | [Export your data](#chatgpt-and-claudeai), attach the zip, paste the prompt | A link to your cards |
 | **No export yet?** | Paste the prompt in ChatGPT or Claude.ai, nothing attached | A quick version, in about a minute |
-| **Cursor, Gemini, Grok** | Cursor and Gemini CLI: experimental, read if present when you run it in Claude Code or Codex · Gemini, Grok: coming soon | |
+| **Grok, Grok Bot** | Paste the prompt, nothing attached | A quick version, or an interview version when there's no memory |
+| **Cursor, Gemini** | Cursor and Gemini CLI: experimental, read if present when you run it in Claude Code or Codex · Gemini: coming soon | |
 
 > [!NOTE]
 > **No export needed for a quick version.** In ChatGPT or Claude.ai, paste the prompt with nothing attached. In about a minute you get cards written from what the assistant already remembers about you (plus past-chat search in Claude.ai, if it's on). The quick version has no numbers.
@@ -50,6 +51,8 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 > **Claude.ai on a paid plan, with chat search on** (Settings → Your Claude → Search and reference chats): you also get real chat counts from your chat list, with no export.
 >
 > **ChatGPT with chat history on** (Settings → Personalization → Memory → Reference chat history, where your plan has it): you also get real counts for your most recent chats (about 40), with no export.
+>
+> **Works in Grok and Grok Bot:** the quick version from what it remembers, or the interview version (five quick questions, cards from your answers) when there's no memory. No numbers in either. In Grok Bot you can also opt in to a card about what you posted on X about AI.
 >
 > For the **full version** with real stats (hours, counts, 3am times), attach your data export. It takes hours (Claude.ai) to days (ChatGPT) to arrive, so run the quick one now and the full one when it lands.
 
@@ -145,6 +148,7 @@ Chat apps keep your history online, so for the full version download it first an
 
 - **ChatGPT:** open [chatgpt.com/settings/data-controls](https://chatgpt.com/settings/data-controls) and click **Export data**. ChatGPT emails you a download link when it's ready; its email says this "may take a few days".
 - **Claude.ai:** open [claude.ai → Settings → Privacy](https://claude.ai/new#settings/data-privacy-controls) and click **Export data**. Claude emails you when it's ready, usually within a few hours and at most about 12.
+- **Grok:** xAI lets you download your account data (at the time of writing from [accounts.x.ai/data](https://accounts.x.ai/data)). The chat edition doesn't read that export yet, so use the quick or interview version for now.
 
 ## Good to know
 

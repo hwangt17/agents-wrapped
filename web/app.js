@@ -68,7 +68,7 @@ function open(p) {
   var V = window.AWLive.start(p, {
     media: window.AWLive.manifestMedia(window.AW_MEDIA), look: 'glow', noHash: true,
     onCard: snd.onCard, onPause: snd.onPause, onView: snd.onView, onEnd: snd.onEnd,
-    meta: p.q === 1 ? 'Quick edition · attach your export for the full stats' : p.q === 2 ? 'Chat-list edition · ' + SRC[p.src || 'claude'] : [r.from && r.to ? ds(r.from) + ' – ' + ds(r.to) + ' ' + year : year, tools.join(', ')].filter(Boolean).join(' · '),
+    meta: p.q === 1 ? (p.l && p.l.via === 'answers' ? 'Quick edition · from your answers' : 'Quick edition · attach your export for the full stats') : p.q === 2 ? 'Chat-list edition · ' + SRC[p.src || 'claude'] : [r.from && r.to ? ds(r.from) + ' – ' + ds(r.to) + ' ' + year : year, tools.join(', ')].filter(Boolean).join(' · '),
     footer: 'Made with Agents Wrapped, an unofficial fan project. Your stats live only in this link: there’s no server, nothing was sent to us. Fonts, GIFs and song previews load from Google, GIPHY and Apple.'
   });
   if (!V) { show('landing', 'That link has no cards in it.'); return; }

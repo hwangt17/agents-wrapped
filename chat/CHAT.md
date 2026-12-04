@@ -1,11 +1,18 @@
-# Agents Wrapped in ChatGPT or Claude.ai
+# Agents Wrapped in a chat app (ChatGPT, Claude.ai, Grok…)
 
-For the chat model. The person asked for their Agents Wrapped, usually with their ChatGPT or Claude.ai export zip
+For the chat model. The person asked for their Agents Wrapped, often with their ChatGPT or Claude.ai export zip
 attached. You give back **one link** that opens their story cards. There is no video in the chat edition.
 
-**No zip attached?** Don't just ask for it. After step 0: in Claude.ai with the past-chats tool `recent_chats`, or in
-ChatGPT when you can see a list of their recent chats with times in your own context, offer the chat-list edition
-(section L, real chat counts, no export); otherwise do the quick edition (section Q), unless they'd rather wait.
+**No zip attached?** Don't just ask for it. After step 0, go by what you can actually see, not by the app's name:
+
+- **A dated list of their recent chats** (Claude.ai's `recent_chats` tool, ChatGPT's recent chat history): offer the
+  chat-list edition (section L, real chat counts, no export).
+- **Only memory or summaries about them** (saved memories, a condensed summary of past conversation, as in Grok Bot):
+  the quick edition (section Q). Keyword search over past chats is not a list, and neither are the timestamped
+  messages of one ongoing conversation: never count with them.
+- **Nothing about them at all**: the interview edition (section I).
+
+A **Grok export** (`prod-grok-backend.json`) isn't read in the chat edition yet: say so, then go on as if no zip.
 
 Everything you write for the cards follows **What may be shown** (section P).
 
@@ -18,8 +25,9 @@ If you can't run code, stop and tell the person how to turn it on, then to send 
 
 - **ChatGPT:** code runs by default on most plans. If it's off, start a new chat with a model that can analyze files.
 - **Claude.ai:** Settings → Capabilities (or Features) → turn on **Code execution and file creation**.
+- **Grok, Grok Bot and other apps:** if you can run Python, go on.
 
-If no zip is attached, go to section L (Claude.ai with the `recent_chats` tool, or ChatGPT showing you their recent chats: section L, "ChatGPT") or section Q (everything else). The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
+If no zip is attached, go by the list at the top: section L, Q or I. The export links, for when they want the full version: ChatGPT: https://chatgpt.com/settings/data-controls → Export data (ChatGPT emails the zip; it can take a few days). Claude.ai: https://claude.ai/new#settings/data-privacy-controls → Export data (Claude emails it, usually within a few hours, up to 12). The zip arrives by email.
 
 ## 1. Ask one question (two parts)
 
@@ -312,6 +320,8 @@ When there's no zip, offer this in one short message:
 > know about you, with the full stats once the export arrives?
 
 If they say yes, ask the style question from step 1 (no time zone needed), unless their answer already named a style.
+In an app whose export the chat edition can't read (Grok, Grok Bot), leave the export part out of the offer and the
+reply: the full version needs a ChatGPT or Claude.ai export.
 
 Then write `llm` from **only** what you already have: your memory or saved facts about them, and, in Claude.ai, past-chat
 search if it's on. Don't ask them questions to fill it in, and don't invent: fewer items is fine, and a field you
@@ -327,12 +337,13 @@ llm = {
   "type_why": ["You finish one thing first.", "Your best ideas show up after dark.", "You ask for sources.", "Your prompts read like briefs."],
                                           # one short line per letter, in order, from what you know; "" for a letter you can't back up
   "eras": [{"months": "Jan–Mar", "name": "The Setup Era"}, {"name": "..."}],  # 2-6 eras; "months" only if you know roughly when
-  "diary": ["They asked me to rename everything. Again.", "..."],  # 3 short entries from the AI's side
+  "diary": ["They asked me to rename everything. Again.", "..."],  # 4 short entries from the AI's side
   "book": {"title": "Forty Ways to Say Fix It", "blurb": "A novel in too many prompts."},
   "titles": ["Fix the flaky login", "Rent prices", "Birthday toast", "Why is my code slow"],  # 4-8 typical chat titles
-  "genres": [{"name": "Debugging"}, {"name": "Writing"}, {"name": "Trip planning"}],  # 3-5 kinds of task, no percentages
+  "genres": [{"name": "Flaky test hunts"}, {"name": "Toast writing"}, {"name": "Trip planning"}],  # 3-5 specific kinds of task, no percentages
   "genre_surprise": "Renaming things",
   "three_am": ["Can cats eat grapes", "Is it too late to learn piano"],  # the 3am vibe: 2-4 short questions, no times
+  "x_posts": ["Benchmarks are vibes", "Agents that book flights"],  # optional, opt-in: see "X posts" below
 }
 ```
 
@@ -340,11 +351,17 @@ Rules for the quick edition:
 
 - **No numbers anywhere:** no hours, counts, money, percentages, times or dates. Any text with a digit in it is dropped.
 - The same tone as step 3, and section P (What may be shown).
-- If you know too little about them, say so in one line and suggest waiting for the export instead.
+- Genres are specific and characterful ("Menu translation", "Race pacing math"), never generic buckets like
+  "Research", "Language" or "Writing".
+- If you know too little about them, say so in one line and suggest waiting for the export instead, or, where no
+  export is read (Grok, Grok Bot), offer the interview edition (section I).
 - In Claude.ai without the `recent_chats` tool, add one line: "On a paid plan, turn on Settings → Your Claude → Search
   and reference chats and start a new chat, and I can count your real chats (section L)."
 - In ChatGPT when you can't see a list of their recent chats (or it has fewer than 10), add one line: "With Settings →
   Personalization → Memory → Reference chat history on, I can count your recent chats in a new chat."
+- **X posts (opt-in):** only if you can look up their **public** X posts (Grok Bot can), ask once: "Want a card about
+  what you posted on X about AI this year?" If yes, `x_posts`: 2–3 short themes, in your own words. Never quote a
+  post, never use likes, section P applies.
 
 Make the link in the same code cell as `llm` (define `llm` first; `<style>` is the name from step 1, `glow` for Glow;
 the year is this year, or last year until 15 January):
@@ -353,7 +370,7 @@ the year is this year, or last year until 15 January):
 import base64, json, re, zlib
 def quick_link(llm, year=None, look="glow"):
     import datetime; d = datetime.date.today(); year = year or d.year - (d.month == 1 and d.day <= 15)
-    keep = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book", "roast", "toast")
+    keep = ("genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book", "roast", "toast", "via", "x_posts")
     def nod(v):
         if isinstance(v, str): return None if re.search(r"\d", v) else v
         if isinstance(v, list): return [x for x in (nod(x) for x in v) if x not in (None, {}, [])]
@@ -371,6 +388,23 @@ Reply as in step 5, with two changes: line 2 becomes "Your Wrapped lives only in
 and say it's the quick edition, and that they can send the same prompt with their export
 zip later for the full stats (ChatGPT: https://chatgpt.com/settings/data-controls → Export data; Claude.ai:
 https://claude.ai/new#settings/data-privacy-controls → Export data). There is no `my-agents-wrapped.json` to offer.
+
+## I. Interview edition (nothing about them, no zip)
+
+When you have no memory, no past chats and no zip (Grok, for example), ask in **one** message, together with the
+style question from step 1, and only once (no follow-ups: a question they skip just stays out of the cards):
+
+> I don't know anything about you yet, so five quick questions (a line each is plenty):
+> 1. What do you mostly ask AI for?
+> 2. Your weirdest late-night question?
+> 3. Which AI do you use most?
+> 4. A phrase you type to AI all the time?
+> 5. One thing AI got hilariously wrong?
+
+Then write `llm` as in section Q from their answers **only** (riff on them, don't invent facts), with
+`"via": "answers"` so the cards say "from your answers". No numbers; section P applies. Make the link with the Q code
+and reply as in Q, adding one line: "Turn on memory, or attach a ChatGPT or Claude.ai export, and the next one is
+about what you really asked." Leave out Q's line about sending their export when it's an app whose export isn't read.
 
 ## L. Chat-list edition (Claude.ai or ChatGPT, no export)
 
@@ -565,14 +599,25 @@ probably off).
    - **Never guess, invent or "fill in" a chat**, a time or a title. Never add rows or counts from
      `personal_context.search`, memory or the excerpts of their messages: only the list itself counts. There are no
      conversation ids; don't make any up.
-   - Genre tags as in L3, from the title (and what the excerpts make obvious), under section P.
+   - Genre tags from the title (and what the excerpts make obvious), under section P, but **specific and
+     characterful**, not L3's generic ones: "Menu translation", "Hairstyle prompts", "Race pacing math", never
+     "Research", "Language", "Writing" or "Coding". Reuse one tag for chats that share it, so the top five cover
+     much of the list: the shares are counted over the listed chats.
 3. **Count in code:** the L4 block with `SRC = "chatgpt"`, `END = False` and `TZ` from the city. It always sets the
    coverage label ("Your last 39 chats, since 23 Sep"), because ChatGPT only ever shows the most recent window.
    A late-night time without minutes prints as hour only: leave `time` out of that `three_am` item.
-4. **Write `llm`** as in L5, with `titles` and `three_am` from the list. The roast, toast, eras, diary, book and genre
-   surprise may also draw on what you remember about them and the excerpts of their own messages you can see, under
-   section P. Never use anything about relationships or dating, health, children or their names, or confidential
-   business (plans, deals, clients, funding or job applications), even when memory has it, not even as a joke.
+4. **Write `llm`** as in L5. You see only titles, memory and excerpts of their own past messages, so work harder:
+   - `titles`: 8 titles picked from the whole list for variety and humour, not just the newest. Word for word in their
+     original language (Korean is fine) when they pass section P.
+   - `three_am`: every chat the block printed between 1 and 5am, up to 4.
+   - **Required:** `type_code` and `type_why`, at least 4 `diary` entries, and a `roast` that names 2–3 concrete things
+     from the titles.
+   - `eras`: inside the window the cards cover, e.g. "Late Sep", "Oct", "Nov", "Dec so far". Memory from before the
+     window can feed the jokes, not the eras.
+   - The roast, toast, eras, diary, book and genre surprise may also draw on memory and the excerpts of their own
+     messages for flavour (their phrasing, habits, running jokes), under section P. Never quote anything private.
+     Never use anything about relationships or dating, health, children or their names, or confidential business
+     (plans, deals, clients, funding or job applications), even when memory has it, not even as a joke.
 5. **Link and reply** as in L6 and L7, but the counted line is: "Counted from your recent ChatGPT history (the last
    chats ChatGPT shows me). Your export has the whole year: hours, prompts and more." Then say what the cards cover
    ("your last 39 chats, since 23 Sep"), the titles line and the rows file line.

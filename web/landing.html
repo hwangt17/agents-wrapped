@@ -110,9 +110,13 @@
     </div>
 
     <div class="lp-path" id="lp-path-grok" role="region" aria-label="Grok" tabindex="-1" hidden>
-      <p class="lp-say lp-say-big">Coming very soon.</p>
-      <p class="lp-then">Grok support is almost ready. Meanwhile, the quick version works in <button class="lp-inline" type="button" data-lp-go="gpt">ChatGPT</button> or <button class="lp-inline" type="button" data-lp-go="cai">Claude.ai</button> with no export.</p>
-      <p class="lp-small"><a href="https://github.com/hwangt17/agents-wrapped" target="_blank" rel="noopener">Star it on GitHub to hear when it lands</a></p>
+      <p class="lp-quick"><b>Works in Grok and Grok Bot.</b> Paste the prompt below with nothing attached. You get the quick version from what it remembers about you, or the interview version (five quick questions, cards from your answers) when there’s no memory.
+        <small>Neither has numbers. In Grok Bot you can also opt in to a card about what you posted on X about AI.</small></p>
+      <ol class="lp-steps">
+        <li>Paste this in a new chat:
+          <div class="lp-prompt"><code id="lp-prompt-grok">Make my Agents Wrapped: <span class="lp-nw">https://github.com/</span><wbr><span class="lp-nw">hwangt17/</span><wbr><span class="lp-nw">agents-wrapped</span></code><button class="lp-copy" type="button" data-lp-copy="lp-prompt-grok">Copy</button></div>
+        </li>
+      </ol>
     </div>
 
     <div class="lp-path" id="lp-path-else" role="region" aria-label="Something else" tabindex="-1" hidden>

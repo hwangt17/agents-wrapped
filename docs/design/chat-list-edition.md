@@ -253,6 +253,22 @@ Chat titles are the user's own text, and Claude.ai titles often name people, cli
 | The schema differs from the reports | the probe, or the first call | The flow uses whatever timestamp field exists. With no timestamp at all, fall back to quick. |
 | Incognito, deleted or Personal Finance chats | can't detect | A fixed line in the "more" card: "Incognito and deleted chats aren't on your list." |
 
+## Grok and Grok Bot (4 Dec 2026 probe; follow-up)
+
+- **Grok:** no memory, no past chats, no chat-history tool, no X data; runs Python and reads raw GitHub. Routes to
+  the interview edition (CHAT.md section I).
+- **Grok Bot:** one ongoing conversation (the older part condensed into an undated prose summary), about 14 dated
+  memory notes, timestamped recent messages, keyword search over past conversation (no listing or paging), code and
+  links, public X posts (likes only with a connected X account). Routes to the quick edition: no dated list of
+  chats, so no chat-list edition, and keyword search is never used for counts. Opt-in `x_posts` card (themes of
+  public posts about AI, paraphrased, never likes).
+- **Export (follow-up, not built):** accounts.x.ai/data (also grok.com → Settings → Data Controls) gives a zip of JSON,
+  `prod-grok-backend.json`: `conversations[]` of `{conversation: {id, title, create_time, modify_time}, responses:
+  [{response: {sender: human|assistant, message, model, create_time}}]}`, response times as Mongo
+  `{"$date": {"$numberLong": ms}}`. `scripts/collect/grok_export.py` already reads it for the local skill; the chat
+  edition would need it in `chat.py`'s `detect`/`collect_export`, the generated `wrapped_chat.py` and CHAT.md's path B
+  block (kept equal to the bundle by the tests). Until then CHAT.md says a Grok zip isn't read yet.
+
 ## Open questions
 
 1. ~~Can verbatim titles be shown?~~ Yes, under section P (Decisions 5).

@@ -301,18 +301,40 @@ function timeline(pts, o) {
 function cols(rows, unit) {
   return '<div class="colbars">' + rows.map(function (a) { return '<div><b>' + a[1] + (unit || '') + '</b><i style="--h:' + a[2] + '%"></i><span>' + a[0] + '</span></div>'; }).join('') + '</div>';
 }
-function heat(days, year) {
+function heatRef(days) {
   var vals = Object.keys(days || {}).map(function (k) { return own(days, k); }).filter(num).sort(function (a, b) { return a - b; });
-  var ref = vals.length ? vals[Math.floor((vals.length - 1) * .9)] || vals[vals.length - 1] : 1, h = '';
+  return vals.length ? vals[Math.floor((vals.length - 1) * .9)] || vals[vals.length - 1] : 1;
+}
+function heatV(n, ref) { return Math.round((num(n) && n > 0 ? Math.max(.18, Math.min(1, n / (ref || 1))) : 0) * 100); }
+/* months: [first, last] month index to draw (the chat list crops to the months it covers); default all twelve */
+function heat(days, year, months) {
+  var ref = heatRef(days), h = '', m0 = months ? months[0] : 0, m1 = months ? months[1] : 11;
   MON.forEach(function (m, r) {
+    if (r < m0 || r > m1) return;
     h += '<u>' + m + '</u>';
     for (var d = 0; d < 31; d++) {
       var key = year + '-' + ('0' + (r + 1)).slice(-2) + '-' + ('0' + (d + 1)).slice(-2), n = own(days, key);
-      var v = num(n) && n > 0 ? Math.max(.18, Math.min(1, n / (ref || 1))) : 0;
-      h += '<i style="--v:' + Math.round(v * 100) + '%"></i>';
+      h += '<i style="--v:' + heatV(n, ref) + '%"></i>';
     }
   });
-  return '<div class="heat">' + h + '</div>';
+  return '<div class="heat"' + (m1 - m0 < 11 ? ' style="grid-auto-rows:minmax(0,6cqw);align-content:center"' : '') + '>' + h + '</div>';
+}
+/* a short window (up to 16 weeks), as whole weeks Monday to Sunday: a row a week, a month label where a month starts,
+   and the days outside the window [a, z] (as [y, m, d]) drawn blank */
+function heatWeeks(days, a, z) {
+  var ref = heatRef(days), t0 = Date.UTC(a[0], a[1] - 1, a[2]), t1 = Date.UTC(z[0], z[1] - 1, z[2]);
+  var start = t0 - ((new Date(t0).getUTCDay() + 6) % 7) * 864e5, end = t1 + (6 - (new Date(t1).getUTCDay() + 6) % 7) * 864e5;
+  var h = '<u></u>' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (d) { return '<u class="d">' + d + '</u>'; }).join('');
+  for (var w = start; w <= end; w += 7 * 864e5) {
+    var lab = '';
+    for (var i = 0; i < 7; i++) { var dd = new Date(w + i * 864e5); if (w + i * 864e5 >= t0 && (dd.getUTCDate() === 1 || w + i * 864e5 === t0)) { lab = MSHORT[dd.getUTCMonth()]; break; } }
+    h += '<u>' + lab + '</u>';
+    for (var j = 0; j < 7; j++) {
+      var t = w + j * 864e5;
+      h += t < t0 || t > t1 ? '<i class="o"></i>' : '<i style="--v:' + heatV(own(days, new Date(t).toISOString().slice(0, 10)), ref) + '%"></i>';
+    }
+  }
+  return '<div class="heat wk">' + h + '</div>';
 }
 
 /* a meme: an imgflip template with our own captions (labels: [text, x%, y%, size%, 'bub'?, widthCap?]) */
@@ -355,11 +377,13 @@ var CARDS = [
   ['trust', 'habits', 1, 'Trust meter'], ['patience', 'habits', 2, 'Patience'], ['esc', 'habits', 3, 'The Esc key'], ['ghost', 'habits', 4, 'Ghosted sessions'], ['paste', 'habits', 5, 'The paste reflex'], ['groundhog', 'habits', 6, 'Groundhog bug'], ['rage', 'habits', 2, 'Rage curve'], ['voice', 'habits', 3, 'Voice prompts'],
   ['cloud', 'words', 4, 'Your words'], ['hits', 'words', 5, 'Greatest hits'], ['receipts', 'words', 6, 'The little things'], ['lazy', 'words', 1, 'The laziness curve'], ['lang', 'words', 2, 'Language switch'],
   ['phrases', 'agent', 3, 'Its catchphrases'], ['caught', 'agent', 4, 'Caught it making things up'], ['diary', 'agent', 5, 'Your agent’s diary'],
-  ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your session titles'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
+  ['eras', 'you', 6, 'Your eras'], ['titles', 'you', 1, 'Your session titles'], ['xposts', 'you', 3, 'Your year on X'], ['type', 'you', 2, 'Your 4-letter agent type'], ['place', 'you', 3, 'Where you prompt'], ['book', 'you', 4, 'Your year as a book'], ['roast', 'you', 5, 'Roast and toast'],
   ['summary', 'end', 6, 'Your summary'], ['more', 'end', 3, 'Get the full stats']
 ];
-/* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats */
-var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'book', 'roast', 'more'];
+/* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats.
+   L.via 'answers': the interview edition (the assistant knew nothing about them, so it asked); L.x_posts: themes of
+   their public X posts (Grok Bot, opt-in) */
+var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'xposts', 'book', 'roast', 'more'];
 /* chat-list edition (no export; link q:2): real chat counts from the chat list. Link src: 'claude' (recent_chats, by
    last-active time; the default, older links have no src) or 'chatgpt' (the ~40 recent chats ChatGPT shows the model).
    LIST_S / LIST_L mirror scripts/collect/chat.py LIST_PUBLIC / LIST_LLM: anything else in the link is ignored. */
@@ -434,7 +458,7 @@ var F = {};
 F.cover = function (S, L, X) {
   var r = S.range || {}, y = X.year;
   var k = r.from && r.to ? esc(dShort(r.from)) + ' – ' + esc(dShort(r.to)) + (num(r.days) ? ' · ' + times(r.days, 'day') : '') : esc(y);
-  var tools = X.quick ? 'Quick edition · from what your AI already knows about you' : X.list ? X.ls.cover : arr(S.tools).map(esc).join(' · ');
+  var tools = X.quick ? 'Quick edition · ' + (X.answers ? 'from your answers' : 'from what your AI already knows about you') : X.list ? X.ls.cover : arr(S.tools).map(esc).join(' · ');
   if (X.quick) k = 'Quick edition';
   if (X.list && X.cov) k = esc(X.cov);
   return '<p class="k">' + k + '</p>' + SP + '<p class="big" style="font-size:17cqw;line-height:.95">Your<br>' + esc(y) + ',<br>wrapped.</p>' + SP + (tools ? '<p class="sub">' + tools + '</p>' : '') + X.foot;
@@ -513,14 +537,24 @@ F.heat = function (S, L, X) {
   /* chat list: a chat shows only on its last-active day, so the streak is a lower bound and the break an upper bound */
   var hh = num(h.streak) && h.streak > 1 ? (X.list ? 'At least ' + fmt(h.streak) + ' days in a row.' : fmt(h.streak) + '-day streak.') : X.list ? 'Your chats, one square a day.' : 'Your year, one square a day.';
   var e = ymd(h.streak_end), to = ymd(get(S, 'range.to'));
-  if (num(h.streak) && e && !(to && e[0] === to[0] && e[1] === to[1] && e[2] === to[2])) {
-    var nd = new Date(Date.UTC(e[0], e[1] - 1, e[2] + 1)); hh += ' Then ' + MLONG[nd.getUTCMonth()] + ' happened.';
+  if (num(h.streak) && h.streak > 1 && e && !(to && e[0] === to[0] && e[1] === to[1] && e[2] === to[2])) {
+    /* "Then <month> happened" only when the streak ran to the end of a month and the next month is in the range;
+       else the chat list says when it ended */
+    var nd = new Date(Date.UTC(e[0], e[1] - 1, e[2] + 1)), nt = Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth(), 1);
+    if (nd.getUTCMonth() !== e[1] - 1 && (!to || nt <= Date.UTC(to[0], to[1] - 1, to[2]))) hh += ' Then ' + MLONG[nd.getUTCMonth()] + ' happened.';
+    else if (X.list) hh = hh.replace(/\.$/, ', up to ' + esc(dShort(h.streak_end)) + '.');
+  }
+  /* the chat list draws only the window it covers: whole weeks when it's short (up to 16 weeks), else whole months */
+  var grid = null, a = ymd(get(S, 'range.since') || get(S, 'range.from')) || ymd(Object.keys(h.days).sort()[0]), z = to || ymd(Object.keys(h.days).sort().pop());
+  if (X.list && a && z && a[0] === z[0]) {
+    var span = Math.round((Date.UTC(z[0], z[1] - 1, z[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 864e5) + 1;
+    if (span > 0) grid = span <= 112 ? heatWeeks(h.days, a, z) : heat(h.days, X.year, [a[1] - 1, z[1] - 1]);
   }
   var bits = [];
   if (num(h.longest_break)) bits.push('Longest break: ' + (X.list ? 'up to ' : '') + fmt(h.longest_break) + ' day' + (h.longest_break === 1 ? '' : 's') + '.');
   var ls = h.longest_session;
   if (ls && num(ls.minutes)) bits.push('Longest session: ' + Math.floor(ls.minutes / 60) + 'h ' + (ls.minutes % 60) + 'm' + (ls.date ? ' on ' + esc(dShort(ls.date)) : '') + '.');
-  return '<p class="k">' + (X.list ? 'Days you were in a chat' : 'Every day you prompted') + '</p><p class="h s">' + hh + '</p>' + heat(h.days, X.year) + (bits.length ? '<p class="sub">' + bits.join(' ') + '</p>' : '') + X.foot;
+  return '<p class="k">' + (X.list ? 'Days you were in a chat' : 'Every day you prompted') + '</p><p class="h s">' + hh + '</p>' + (grid || heat(h.days, X.year)) + (bits.length ? '<p class="sub">' + bits.join(' ') + '</p>' : '') + X.foot;
 };
 
 F['3am'] = function (S, L, X) {
@@ -535,6 +569,7 @@ F['3am'] = function (S, L, X) {
   items = items.slice(0, 4); if (!items.length) return null;
   var c3 = items.filter(function (i) { return /^0?3:/.test(i.time || ''); })[0] || items[0];
   var n = get(S, 'night.count');
+  if (X.list && num(n) && n < 3) return null; /* one or two late chats aren't a card (the summary still counts them) */
   var fb = num(n) && n > 0 ? 'Nobody makes good decisions at 3am. You made ' + fmt(n) + '.' : 'Nobody makes good decisions at 3am.';
   if (X.list) fb = num(n) && n > 0 ? 'Nobody makes good decisions at 3am. You were in ' + times(n, 'chat') + ' that late.' : 'Nobody makes good decisions at 3am.';
   return '<p class="k">' + (X.list ? 'Your chats between 1 and 5am' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') : 'Between 1 and 5am' + (tzWord(S) ? ' (' + tzWord(S) + ')' : '') + ' you asked about') + '</p><div class="cnt">' + items.map(function (i) { return '<p>' + esc(i.text) + ' <b>' + esc(hm(i.time)) + '</b></p>'; }).join('') + '</div>' +
@@ -545,7 +580,7 @@ F.genres = function (S, L, X) {
   var g = arr(L.genres).filter(function (x) { return x && x.name; }).slice(0, 5); if (!g.length) return null;
   var sub = L.genre_surprise ? 'The genre you didn’t know you had: <b>' + esc(L.genre_surprise) + '</b>.' : line(L, 'genres', 'Mostly ' + esc(g[0].name).toLowerCase() + '.');
     var shares = !X.quick && g.some(function (x) { return num(x.share); });
-  return '<p class="k">Your top ' + (X.list ? 'chat' : 'task') + ' genres' + (X.quick ? ' (our guess)' : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' +
+  return '<p class="k">Your top ' + (X.list ? 'chat' : 'task') + ' genres' + (X.quick ? X.guess : '') + '</p>' + rk(g.map(function (x) { return {name: esc(x.name), em: !X.quick && num(x.share) ? fmt(x.share) + '%' : ''}; })) + SP + '<p class="sub">' + sub + '</p>' +
     (shares ? '<p class="tiny">' + (X.list ? 'Shares of the chats seen, sorted by your agent.' : 'Shares are your agent’s rough guess.') + '</p>' : '') + X.foot;
 };
 
@@ -849,7 +884,9 @@ F.caught = function (S, L, X) {
 
 F.diary = function (S, L, X) {
   var d = arr(L.diary).filter(Boolean).slice(0, 5); if (!d.length) return null;
-  return '<p class="k">From your agent’s diary</p><div class="diary">' + d.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' + X.foot;
+  /* three entries or fewer: a page sized to them, in larger type, instead of a half-blank one */
+  var short = d.length <= 3, page = '<div class="diary' + (short ? ' s' : '') + '">' + d.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>';
+  return '<p class="k">From your agent’s diary</p>' + (short ? SP + page + SP : page) + X.foot;
 };
 
 /* an era's months ("Mar–Apr", "Jan", "Jun - Sep", "November to January") -> month indexes 0-11, or null */
@@ -861,23 +898,40 @@ function eraMonths(s) {
   for (var i = a; out.length < 12; i = (i + 1) % 12) { out.push(i); if (i === z) break; }
   return out;
 }
+/* chat list: an era's months only when they all lie in the window [m0, m1]; "Late Sep" only for the month the window
+   starts in, "Dec so far" only for the month it ends in */
+function eraIn(s, m0, m1) {
+  var t = String(s || '').trim().toLowerCase(), late = /^late\s+/.test(t), sofar = /\s+so far$/.test(t);
+  var ms = eraMonths(t.replace(/^late\s+/, '').replace(/\s+so far$/, ''));
+  if (!ms || (late && ms[0] !== m0) || (sofar && ms[ms.length - 1] !== m1)) return null;
+  return ms.every(function (m) { return m >= m0 && m <= m1; }) ? ms : null;
+}
 F.eras = function (S, L, X) {
   var e = arr(L.eras).filter(function (x) { return x && x.name; }).slice(0, 6); if (e.length < 2) return null;
-  /* chat-list edition: each era's chat count from its months (only months the list reaches) */
+  /* chat-list edition: each era's chat count from its months (only when the list covers all of them) */
   var cm = X.list ? arr(get(S, 'totals.chats_by_month')) : [], since = ymd(get(S, 'range.since')), m0 = since ? since[1] - 1 : 0, cnt = 0;
+  var to = ym(get(S, 'range.to')), m1 = to == null ? 11 : to;
   var tiles = e.map(function (x) {
-    var ms = cm.length === 12 ? eraMonths(x.months) : null, n = null;
-    if (ms && ms.every(function (m) { return m >= m0 && num(cm[m]); })) { n = ms.reduce(function (t, m) { return t + cm[m]; }, 0); cnt++; }
+    var ms = cm.length === 12 ? eraIn(x.months, m0, m1) : null, n = null;
+    if (ms && ms.every(function (m) { return num(cm[m]); })) { n = ms.reduce(function (t, m) { return t + cm[m]; }, 0); cnt++; }
     var nm = String(x.name), sz = nm.length > 30 ? ' class="l"' : '';
-    return '<div><small>' + esc(x.months || '') + '</small><b' + sz + '>' + esc(nm) + '</b>' + (n != null ? '<em><span>' + fmt(n) + '</span> ' + (n === 1 ? 'chat' : 'chats') + '</em>' : '') + '</div>';
+    return '<div' + (X.list && n == null ? ' class="o"' : '') + '><small>' + esc(x.months || '') + '</small><b' + sz + '>' + esc(nm) + '</b>' + (n != null ? '<em><span>' + fmt(n) + '</span> ' + (n === 1 ? 'chat' : 'chats') + '</em>' : '') + '</div>';
   });
   return '<p class="k">' + (X.cov ? 'Your chats, in eras' : 'Your ' + esc(X.year) + ', in eras') + '</p><div class="cal era' + (cnt ? ' n' : '') + '" style="flex:1;grid-auto-rows:1fr">' + tiles.join('') + '</div>' + X.foot;
+};
+
+/* quick edition, opt-in (Grok Bot): 2-3 paraphrased themes of their public X posts about AI, never quotes or likes */
+F.xposts = function (S, L, X) {
+  if (!X.quick) return null;
+  var t = arr(L.x_posts).filter(function (x) { return typeof x === 'string' && x.trim(); }).slice(0, 3); if (t.length < 2) return null;
+  return '<p class="k">Your year on X</p><p class="h s">What you posted about AI</p><div class="cnt titles" style="flex:1">' + t.map(function (x) { return '<p>' + esc(x.slice(0, 120)) + '</p>'; }).join('') + '</div>' +
+    '<p class="sub">Themes from your public posts, in our words.</p>' + X.foot;
 };
 
 F.titles = function (S, L, X) {
   /* titles are written in title case, so a product or client name at the start can't be told apart: only the agent's rewrites (L.titles) show */
   var t = arr(L.titles).filter(Boolean).slice(0, 10); if (t.length < 3) return null;
-  var k = X.list ? (X.cov ? 'Your recent chat titles' : 'Your year, in chat titles') : X.quick ? 'Your year, in session titles (our guess)' : win(S) ? 'Your recent session titles' : 'Your year, in session titles';
+  var k = X.list ? (X.cov ? 'Your recent chat titles' : 'Your year, in chat titles') : X.quick ? 'Your year, in session titles' + X.guess : win(S) ? 'Your recent session titles' : 'Your year, in session titles';
   return '<p class="k">' + k + '</p><div class="cnt titles" style="flex:1">' + t.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' + X.foot;
 };
 
@@ -907,7 +961,7 @@ F.type = function (S, L, X) {
       if (ln) any = true;
       return '<p><b>' + esc(code[i]) + '</b><span><strong>' + mean[0] + '</strong> ' + mean[1] + (ln ? '<em>' + esc(ln) + '</em>' : '') + '</span></p>';
     });
-    return '<p class="k">Your agent type (our guess)</p><p class="h">' + (typeName(S, L) || 'Type ' + esc(code)) + '</p>' + codeH +
+    return '<p class="k">Your agent type' + (X.guess || ' (our guess)') + '</p><p class="h">' + (typeName(S, L) || 'Type ' + esc(code)) + '</p>' + codeH +
       '<div class="tl' + (any ? '' : ' m') + '">' + rows.join('') + '</div>' + X.foot;
   }
   var axes = '<div class="axes">' + AX.filter(function (a) { return num(ax[a[0]]); }).map(function (a) { return '<p><span>' + a[1] + '</span><i style="--x:' + ax[a[0]] + '%"></i><span>' + a[2] + '</span></p>'; }).join('') + '</div>';
@@ -955,8 +1009,8 @@ F.more = function (S, L, X) {
       '<p class="sub">Your hours, your prompts, your first prompt and your greatest hits. Send the same prompt with your export zip.</p><p class="tiny">' + X.ls.gone + '</p>' + X.foot;
   }
   if (!X.quick) return null;
-  return '<p class="k">That was the quick edition</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Attach your export for the full stats.</p>' + SP +
-    '<p class="sub">Your hours, your real 3am questions, your streaks, your model loyalty. Send the same prompt with your export zip.</p>' + X.foot;
+  return '<p class="k">That was the quick edition' + (X.answers ? ', from your answers' : '') + '</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Attach your export for the full stats.</p>' + SP +
+    '<p class="sub">' + (X.answers ? 'With memory on, your assistant can write it from what it knows about you. ' : '') + 'Your hours, your real 3am questions, your streaks, your model loyalty. Send the same prompt with your export zip.</p>' + X.foot;
 };
 
 F.summary = function (S, L, X) {
@@ -1035,7 +1089,7 @@ function build(S, L, opt) {
     S = listStats(S); L = listLlm(L);
   }
   var X = privacy(S, L);
-  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.list = !opt.quick && !!opt.list; X.src = listSrc(opt.src); X.ls = LIST_SRC[X.src]; X.cov = X.list ? coverage(S) : null; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
+  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.answers = X.quick && L.via === 'answers'; X.guess = X.quick ? (X.answers ? ' (from your answers)' : ' (our guess)') : ''; X.list = !opt.quick && !!opt.list; X.src = listSrc(opt.src); X.ls = LIST_SRC[X.src]; X.cov = X.list ? coverage(S) : null; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
   var out = [], w = X.quick ? null : win(S), tk = arr(get(S, 'sources.transcript_only_keys'));
   var wnote = w ? '<p class="note">' + (arr(S.tools).length > 1 ? 'Claude Code data since ' : 'Since ') + esc(w.since) + '</p>' : '';
   /* chat list: every counted card says where its numbers come from (and what they cover, when the list is partial) */
