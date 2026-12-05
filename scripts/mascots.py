@@ -97,12 +97,13 @@ def data_url(look):
 def block():
     out = [BEGIN,
            "/* one original character per brand look (scripts/mascots.py, docs/brand-marks.md): hidden in every other look */",
-           ".wc>.masc{display:none}",
-           '[data-look^="b-"] .wc>.masc{display:block;z-index:0;pointer-events:none;background:center/contain no-repeat}',
+           ".wc .masc{display:none}",
+           '[data-look^="b-"] .wc .masc{display:block;z-index:0;pointer-events:none;background:center/contain no-repeat}',
            '.wc.go>.masc{animation:rlBounce .8s cubic-bezier(.2,1.6,.4,1) both;animation-delay:calc(.15s + var(--i,0)*100ms)}']
-    out += ['[data-look^="b-"] .wc>.%s{%s}' % (k, v) for k, v in PLACES.items()]
+    out += ['[data-look^="b-"] .wc .%s{%s}' % (k, v) for k, v in PLACES.items()]
+    out.append('[data-look^="b-"] .scw .scl>.m-summary{right:0;top:0;width:15cqw;height:15cqw}')  # the wide share card
     out.append('[data-look="b-grok"] .sc .sty{font-size:16.4cqw}')  # Grok's heavy "My 2026" leaves the corner mascot room
-    out += ['[data-look="%s"] .wc>.masc{background-image:url("%s")}' % (k, data_url(k).replace('"', "%22")) for k in MASCOTS]
+    out += ['[data-look="%s"] .wc .masc{background-image:url("%s")}' % (k, data_url(k).replace('"', "%22")) for k in MASCOTS]
     out.append(END)
     return "\n".join(out)
 

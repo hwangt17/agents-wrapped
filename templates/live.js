@@ -351,18 +351,36 @@ function imagesReady(node) {
     return im.complete ? null : new Promise(function (ok) { im.onload = im.onerror = ok; });
   }));
 }
-function cardFile(c, name) {
+/* the wide share card (1200x630, for X and link previews): the share card's own pieces in two columns, in the same
+   look: on the left its top (My 2026, type, handle), the zinger, any note, the strip and the footer (site address, mark,
+   "Unofficial fan project"); on the right the hero tile and the tiles. Made only as a file. */
+var WIDE = {w: 400, h: 210};
+function widen(gal) {
+  var wc = gal.querySelector('.wc.sc'); if (!wc) return false;
+  var l = document.createElement('div'), r = document.createElement('div');
+  l.className = 'scl'; r.className = 'scr';
+  Array.prototype.slice.call(wc.children).forEach(function (ch) {
+    if (ch.classList.contains('sh') || ch.classList.contains('sg')) r.appendChild(ch); else l.appendChild(ch);
+  });
+  wc.appendChild(l); wc.appendChild(r);
+  wc.classList.add('scw'); gal.querySelector('.awc').classList.add('aww');
+  return true;
+}
+function cardFile(c, name, wide) {
   var job = queue.then(function () {
     var host = document.getElementById('aw-export');
     if (!host) { host = document.createElement('div'); host.id = 'aw-export'; host.setAttribute('aria-hidden', 'true'); document.body.appendChild(host); }
     host.innerHTML = wrap(c);
+    var W = wide ? WIDE.w : 360, H = wide ? WIDE.h : 640;
+    host.style.width = W + 'px'; host.style.height = H + 'px';
+    if (wide && !widen(host.firstChild)) { host.innerHTML = ''; throw new Error('no share card'); }
     var node = host.firstChild;
     return imagesReady(node).then(function () {
       var key = usedFonts(node);
       return fontCSS[key] || (fontCSS[key] = root.htmlToImage.getFontEmbedCSS(node));
     }).then(function (css) {
       var bg = getComputedStyle(node.querySelector('.wc')).backgroundColor;
-      return root.htmlToImage.toBlob(node, {width: 360, height: 640, pixelRatio: 3, fontEmbedCSS: css, backgroundColor: bg, cacheBust: false});
+      return root.htmlToImage.toBlob(node, {width: W, height: H, pixelRatio: 3, fontEmbedCSS: css, backgroundColor: bg, cacheBust: false});
     }).then(function (blob) { host.innerHTML = ''; if (!blob) throw new Error('no image'); return new File([blob], name, {type: 'image/png'}); });
   });
   queue = job.catch(function () {});
@@ -442,12 +460,19 @@ function start(p, cfg) {
       });
     },
     file: function (c, name) { return cardFile(c, name); },
+    wide: function (c, name) { return cardFile(c, name, true); },
     saveAll: function (toast, fetchPng) {
       if (STATE.look === png && cfg.zip) { var a = document.createElement('a'); a.href = cfg.zip; a.download = cfg.zip; document.body.appendChild(a); a.click(); a.remove(); return; }
       var out = [], i = 0;
       toast('Making ' + list.length + ' images…');
       (function next() {
-        if (i >= list.length) { download(zip(out), prefix + '-' + STATE.look + '-cards.zip'); toast('Saved ' + prefix + '-' + STATE.look + '-cards.zip'); return; }
+        if (i >= list.length) {
+          var done = function () { download(zip(out), prefix + '-' + STATE.look + '-cards.zip'); toast('Saved ' + prefix + '-' + STATE.look + '-cards.zip'); };
+          /* plus the wide share card (1200x630), when there is a live share card */
+          var sc = list.filter(function (x) { return x.k === 'summary' && x.html; })[0]; if (!sc) return done();
+          return cardFile(sc, 'summary-1200x630.png', true).then(function (f) { return f.arrayBuffer(); })
+            .then(function (buf) { out.push({name: prefix + '/summary-1200x630.png', data: new Uint8Array(buf)}); done(); }, done);
+        }
         var c = list[i++];
         (isLive(c) ? cardFile(c, c.f) : fetchPng(c)).then(function (f) { return f.arrayBuffer(); }).then(function (buf) {
           out.push({name: prefix + '/' + c.f, data: new Uint8Array(buf)}); if (i % 5 === 0) toast(i + ' of ' + list.length + '…'); next();
@@ -458,6 +483,6 @@ function start(p, cfg) {
   return V;
 }
 
-root.AWLive = {start: start, expandHeat: expandHeat, manifestMedia: manifestMedia, addCSS: addCSS, LOOKS: LOOKS, withMark: withMark,
+root.AWLive = {start: start, expandHeat: expandHeat, manifestMedia: manifestMedia, addCSS: addCSS, LOOKS: LOOKS, withMark: withMark, widen: widen,
   reveal: {RV: RV, parse: countParse, text: countText, sentences: sentences, plan: plan, arm: arm, still: place}};
 })(typeof window !== 'undefined' ? window : this);

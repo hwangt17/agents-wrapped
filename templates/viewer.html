@@ -201,7 +201,7 @@ button{font:inherit;color:inherit;cursor:pointer}
           <button class="tap l" aria-label="Previous card"></button><button class="tap r" aria-label="Next card"></button>
           <button class="pause" id="spause" aria-label="Pause">ICON_PAUSE</button>
           <div class="sgate" id="sgate" hidden><button type="button" class="btn pri" data-start="sound">ICON_PLAY<span>Play with sound</span></button><button type="button" class="btn" data-start="quiet">Play silently</button></div>
-          <div class="sends" id="sends" hidden><button type="button" class="btn pri" data-share="cur">ICON_SHARE Share card</button><button type="button" class="btn" id="sreplay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Replay</button><a class="btn" id="smake" href="./" hidden>Make yours</a></div>
+          <div class="sends" id="sends" hidden><button type="button" class="btn pri" data-share="cur">ICON_SHARE Share card</button><button type="button" class="btn" data-share="wide" id="swide" aria-label="Wide card, 1200 by 630, for X" title="Wide card (1200×630, for X)" hidden>Wide</button><button type="button" class="btn" id="sreplay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Replay</button><a class="btn" id="smake" href="./" hidden>Make yours</a></div>
         </div>
       </div>
       <div class="side">
@@ -315,6 +315,8 @@ function replay(){ST.replay();if(paused){paused=false;$('spause').innerHTML='ICO
  render(1);if(O.onReplay)O.onReplay(CARDS[cur]);}
 $('sreplay').onclick=function(e){e.stopPropagation();replay();};
 if(O.makeUrl){$('smake').href=O.makeUrl;$('smake').hidden=false;}else $('smake').remove();
+function wideCard(){for(var i=0;i<CARDS.length;i++)if(CARDS[i].k==='summary'&&CARDS[i].html)return CARDS[i];return null;}
+if(O.wide&&wideCard())$('swide').hidden=false;else $('swide').remove();
 document.querySelector('.tap.l').onclick=function(){step(-1)};document.querySelector('.tap.r').onclick=function(){step(1)};
 $('spause').onclick=function(){if(ST.gated||ST.ended)return;paused=!paused;this.innerHTML=paused?'ICON_PLAY':'ICON_PAUSE';this.setAttribute('aria-label',paused?'Play':'Pause');if(O.onPause)O.onPause(paused);if(O.reveal)O.reveal(paused?'pause':'resume');if(paused){stop()}else{var w=parseFloat($('prog').children[ST.pos].firstChild.style.width)||0;t0=performance.now()-w/100*holdMs(CARDS[cur]);tick();}};
 document.addEventListener('keydown',function(e){if(!$('v-story')||$('v-story').hidden)return;if((e.key===' '||e.key==='Enter')&&e.target&&e.target.closest&&e.target.closest('button:not(.tap),a,input'))return;
@@ -331,12 +333,14 @@ $('grid').addEventListener('focusin',function(e){var b=e.target.closest('.tile')
 $('grid').addEventListener('click',function(e){var b=e.target.closest('[data-open]');if(b){cur=+b.dataset.open;show('story');}});
 // ---- save / share / send
 function item(which){if(which==='video')return {url:'video/'+VIDEO,name:VIDEO,type:'video/mp4',t:'My '+YEAR+', wrapped'};
+ /* the wide share card (1200x630, for X and link previews), drawn live from the share card in this look */
+ if(which==='wide'){var sc=wideCard();return {url:null,card:sc,wide:true,name:PREFIX+'-'+lookNow()+'-summary-1200x630.png',type:'image/png',t:'Wide card'};}
  var c=CARDS[which==='cur'?cur:+which],lv=isLive(c);return {url:lv?null:src(c),card:c,name:PREFIX+'-'+(lv?lookNow()+'-':'')+c.f,type:'image/png',t:c.t};}
 function download(url,name){var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}
 function save(it){if(!it.url){getFile(it).then(function(f){var u=URL.createObjectURL(f);download(u,it.name);setTimeout(function(){URL.revokeObjectURL(u)},4000);toast('Saved '+it.name);}).catch(function(e){if(window.console)console.warn('save failed:',e);toast('Could not make that image. Try again.');});return;}
  download(it.url,it.name);toast('Saved '+it.name);}
 var FC={};
-function getFile(it){var key=it.url||('live:'+it.name);if(!FC[key])FC[key]=(it.url?fetch(it.url).then(function(r){if(!r.ok)throw new Error('fetch '+r.status);return r.blob()}).then(function(b){return new File([b],it.name,{type:it.type})}):O.file(it.card,it.name)).then(function(f){FC[key].file=f;return f;});FC[key].catch(function(){delete FC[key]});return FC[key];}
+function getFile(it){var key=it.url||('live:'+it.name);if(!FC[key])FC[key]=(it.url?fetch(it.url).then(function(r){if(!r.ok)throw new Error('fetch '+r.status);return r.blob()}).then(function(b){return new File([b],it.name,{type:it.type})}):it.wide?O.wide(it.card,it.name):O.file(it.card,it.name)).then(function(f){FC[key].file=f;return f;});FC[key].catch(function(){delete FC[key]});return FC[key];}
 function warm(which){try{getFile(item(which))}catch(e){}}
 function canFile(f){try{return !!(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}));}catch(e){return false;}}
 /* Share hands over the file alone, so it goes straight into a Story or a post (some apps drop the file when text comes

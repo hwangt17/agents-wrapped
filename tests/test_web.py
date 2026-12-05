@@ -833,7 +833,7 @@ class MascotTest(unittest.TestCase):
             seen.add(svg)
             self.assertNotIn("brand/", svg, "never built from a company's mark file")
         block = self.m.block()
-        self.assertIn(".wc>.masc{display:none}", block)
+        self.assertIn(".wc .masc{display:none}", block)
         for look in BrandMarkTest.OTHER_LOOKS:
             self.assertNotIn('[data-look="%s"]' % look, block)
 
@@ -850,3 +850,23 @@ class MascotTest(unittest.TestCase):
         self.assertEqual(sorted(out["quick"]), ["cover", "more", "summary"])
         for keys in out.values():
             self.assertLessEqual(set(keys), {"cover", "summary", "more"})
+
+
+class WideCardTest(unittest.TestCase):
+    """The wide share card (1200x630): live.js lays the share card's own pieces out in two columns and exports 400x210
+    at x3; the ending has a Wide button; Save all adds it to the zip. Never an og:image (no per-user previews)."""
+
+    def read(self, *p):
+        return open(os.path.join(ROOT, *p), encoding="utf-8").read()
+
+    def test_wiring(self):
+        live, viewer, css = self.read("templates", "live.js"), self.read("templates", "viewer.html"), self.read("templates", "cards.css")
+        self.assertIn("var WIDE = {w: 400, h: 210};", live)
+        self.assertIn("pixelRatio: 3", live)
+        self.assertIn("wide: function (c, name) { return cardFile(c, name, true); }", live)
+        self.assertIn("summary-1200x630.png", live)
+        self.assertIn('data-share="wide"', viewer)
+        self.assertIn("O.wide(it.card,it.name)", viewer)
+        for rule in (".wc.sc.scw{", ".scw>.scl,.scw>.scr{container-type:inline-size", ".awc.aww{width:400px}"):
+            self.assertIn(rule, css)
+        self.assertNotIn("1200x630", self.read("web", "landing.html"), "no per-user link previews")
