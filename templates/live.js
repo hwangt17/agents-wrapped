@@ -61,7 +61,14 @@ function fitter(el) {
   var fit = function () { var k = 'scale(' + (el.clientWidth / 360) + ')'; Array.prototype.forEach.call(el.querySelectorAll('.lv'), function (lv) { lv.style.transform = k; }); };
   fit(); if (root.ResizeObserver) { if (el._ro) el._ro.disconnect(); el._ro = new ResizeObserver(fit); el._ro.observe(el); }
 }
-function prep(wc) { if (wc) Array.prototype.forEach.call(wc.children, function (ch, i) { ch.style.setProperty('--i', i); }); return wc; }
+/* reveal order: each child's --i; the brand looks' mascot (.masc) pops in last, and leaves the others' order as it was */
+function prep(wc) {
+  if (!wc) return wc;
+  var n = 0, m = null;
+  Array.prototype.forEach.call(wc.children, function (ch) { if (ch.classList.contains('masc')) m = ch; else ch.style.setProperty('--i', n++); });
+  if (m) m.style.setProperty('--i', n);
+  return wc;
+}
 /* a card drawn in place: story = the story's card (its reveal plays; st = {wait, still}, see mount), else a still
    (All cards, the export): no reveal, the card as it is in the PNG */
 function place(el, c, story, st) {

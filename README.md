@@ -75,7 +75,7 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 
 ![The cover card in all 10 styles](docs/demo/styles.png)
 
-Your agent asks which one you want, and you can switch on the page afterwards. Brand looks are an unofficial tribute, not endorsed by any of these companies. On the web, the Claude, ChatGPT, Codex and Gemini looks show the company's own logo, small, beside "Unofficial fan project" ([sources](docs/brand-marks.md)); logos belong to their owners. Tap to see each style:
+Your agent asks which one you want, and you can switch on the page afterwards. Brand looks are an unofficial tribute, not endorsed by any of these companies. On the web, the Claude, ChatGPT, Codex and Gemini looks show the company's own logo, small, beside "Unofficial fan project" ([sources](docs/brand-marks.md)); logos belong to their owners. The brand looks also have a mascot each, our own characters, not the companies'. Tap to see each style:
 
 <details><summary><b>Glow</b></summary>
 

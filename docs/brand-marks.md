@@ -53,6 +53,33 @@ look shows which file.
   clean. It also checks that only the cover and share card of those looks get a mark, always beside "Unofficial fan
   project", that other looks get none, and that nothing animates the mark.
 
+## The mascots
+
+Each brand look also has a mascot: a small character of our own, in that look's colours. The owner OK'd them on
+4 Dec 2026. They follow the house style: one simple shape and two big soft eyes looking up, nothing more.
+
+| Look | Mascot |
+|---|---|
+| Claude | a warm clay pebble, squat and soft |
+| ChatGPT | a green speech bubble with a little tail |
+| Codex | a blue terminal block with cursor eyes |
+| Gemini | a round orb in the blue-violet-pink sweep |
+| Grok | a white wedge with soft corners and dark eyes |
+
+- **They're ours, not the companies':** none of them is a company's mark with a face added (no spark, blossom or
+  sparkle), and none copies an existing character. Grok has a mascot even though it has no mark.
+- **Where they are:** the cover (beside "Your", above the headline), the share card (its top right corner, beside
+  "My 2026") and the quick and chat-list editions' last card. They never sit on the mark row.
+- **How they're drawn:** `scripts/mascots.py` draws them and writes them into `templates/cards.css` as CSS images
+  (between the MASCOTS markers). The cards carry an empty `<i class="masc">` slot, which only the brand looks show,
+  so they appear everywhere a card is drawn: the story, All cards, the PNGs, Save video and the local page. They
+  aren't in the in-chat images.
+- **Checks:** `tests/test_web.py` (`MascotTest`) checks that the CSS is current, that each look has its own clean
+  SVG, and that only the three cards get the slot.
+
+To change one, edit `MASCOTS` in `scripts/mascots.py`, run it, then look at a contact sheet
+(`python3 scripts/mascots.py --sheet /tmp/mascots.html`) and an exported cover and share card in that look.
+
 ## Adding or changing a mark
 
 1. Download the owner's own file from its brand page, press page or logo kit. Save it unchanged in `web/brand/`, and
