@@ -510,7 +510,7 @@ def aw_pack(q, s, llm, keys=(), more=None, src=None):
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
     return "https://agents-wrapped.vercel.app/#v1." + base64.urlsafe_b64encode(c.compress(json.dumps(p, ensure_ascii=False, separators=(",", ":")).encode()) + c.flush()).decode().rstrip("=")
 def quick_link(llm, year=None):
-    d = datetime.date.today(); k = "handle genres genre_surprise three_am type_name type_code diary eras titles book roast toast via x_posts".split()
+    d = datetime.date.today(); k = "handle genres genre_surprise three_am type_name type_code diary eras titles book roast toast via app x_posts".split()
     return aw_pack(1, {"year": year or d.year - (d.month == 1 and d.day <= 15)}, llm, k)
 ```
 
@@ -546,7 +546,8 @@ When there's no zip, offer this in one short message:
 
 If they say yes, go straight on: no questions (no time zone needed, and no style: the page has a style switch).
 In an app whose export the chat edition can't read (Grok, Grok Bot), leave the export part out of the offer and the
-reply: the full version needs a ChatGPT or Claude.ai export.
+reply: the full version needs a ChatGPT or Claude.ai export. Also add `"app": "grok"` to `llm` there, so the cards don't ask for an
+export either.
 
 Then write `llm` from **only** what you already have: your memory or saved facts about them, and, in Claude.ai, past-chat
 search if it's on. Don't ask them questions to fill it in, and don't invent: fewer items is fine, and a field you
@@ -569,6 +570,7 @@ llm = {
   "genre_surprise": "Renaming things",
   "three_am": ["Can cats eat grapes", "Is it too late to learn piano"],  # the 3am vibe: 2-4 short questions, no times
   "x_posts": ["Benchmarks are vibes", "Agents that book flights"],  # optional, opt-in: see "X posts" below
+  "app": "grok",                          # only in Grok or Grok Bot (their export isn't read); leave it out elsewhere
   "songs": [{"part": "open", "title": "Mr. Blue Sky", "artist": "Electric Light Orchestra"}],  # their soundtrack: see Songs in step 3
 }
 ```
@@ -609,7 +611,7 @@ style question, no follow-ups: a question they skip just stays out of the cards)
 > 5. One thing AI got hilariously wrong?
 
 Then write `llm` as in section Q from their answers **only** (riff on them, don't invent facts), with
-`"via": "answers"` so the cards say "from your answers". No numbers; section P applies. Make the link with
+`"via": "answers"` so the cards say "from your answers" (and `"app": "grok"` in Grok or Grok Bot, as in Q). No numbers; section P applies. Make the link with
 `quick_link` as in Q, draw the cards (section C) and reply as in Q, adding one line: "Turn on memory, or attach a ChatGPT or Claude.ai export, and the next one is
 about what you really asked." Leave out Q's line about sending their export when it's an app whose export isn't read.
 

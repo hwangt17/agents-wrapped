@@ -236,7 +236,8 @@ def pack(stats, llm, public=True):
 
 # Quick edition (no export yet): the llm fields that need no stats. No numbers anywhere.
 QUICK_LLM = ("handle", "genres", "genre_surprise", "three_am", "type_name", "type_code", "type_why", "diary", "eras", "titles", "book",
-             "roast", "toast", "via", "x_posts", "songs")  # via "answers": the interview edition (CHAT.md section I)
+             "roast", "toast", "via", "app", "x_posts", "songs")  # via "answers": the interview edition (CHAT.md section I);
+# app "grok": made in Grok or Grok Bot, whose export the chat edition can't read (no "attach your export" lines)
 
 
 def _nod(v):

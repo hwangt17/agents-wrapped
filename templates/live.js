@@ -61,7 +61,14 @@ function fitter(el) {
   var fit = function () { var k = 'scale(' + (el.clientWidth / 360) + ')'; Array.prototype.forEach.call(el.querySelectorAll('.lv'), function (lv) { lv.style.transform = k; }); };
   fit(); if (root.ResizeObserver) { if (el._ro) el._ro.disconnect(); el._ro = new ResizeObserver(fit); el._ro.observe(el); }
 }
-function prep(wc) { if (wc) Array.prototype.forEach.call(wc.children, function (ch, i) { ch.style.setProperty('--i', i); }); return wc; }
+/* reveal order: each child's --i; the brand looks' mascot (.masc) pops in last, and leaves the others' order as it was */
+function prep(wc) {
+  if (!wc) return wc;
+  var n = 0, m = null;
+  Array.prototype.forEach.call(wc.children, function (ch) { if (ch.classList.contains('masc')) m = ch; else ch.style.setProperty('--i', n++); });
+  if (m) m.style.setProperty('--i', n);
+  return wc;
+}
 /* a card drawn in place: story = the story's card (its reveal plays; st = {wait, still}, see mount), else a still
    (All cards, the export): no reveal, the card as it is in the PNG */
 function place(el, c, story, st) {
@@ -214,7 +221,7 @@ function arm(wc, o) {
   var steps = [], hero = false;
   Array.prototype.forEach.call(wc.children, function (ch) {
     var cl = ch.classList, s = null;
-    if (cl.contains('k') || cl.contains('foot') || cl.contains('sp') || cl.contains('bgph') || cl.contains('mcr') || cl.contains('bmk')) s = cl.contains('k') ? {t: 'k'} : null;
+    if (cl.contains('k') || cl.contains('foot') || cl.contains('sp') || cl.contains('bgph') || cl.contains('mcr') || cl.contains('masc') || cl.contains('bmk')) s = cl.contains('k') ? {t: 'k'} : null;
     else if (cl.contains('big')) { var P = ch.children.length ? null : countParse(ch.textContent); s = P ? {t: 'cu', P: P} : {t: 'punch'}; hero = true; }
     /* the share card: its top (My 2026) is there from the start, its hero tile pops in and the number inside counts up */
     else if (cl.contains('sh')) { var nb = ch.querySelector('.shn'), P2 = nb && !nb.children.length ? countParse(nb.textContent) : null; s = P2 ? {t: 'cu', P: P2, num: nb} : {t: 'tile'}; hero = true; }
@@ -344,18 +351,36 @@ function imagesReady(node) {
     return im.complete ? null : new Promise(function (ok) { im.onload = im.onerror = ok; });
   }));
 }
-function cardFile(c, name) {
+/* the wide share card (1200x630, for X and link previews): the share card's own pieces in two columns, in the same
+   look: on the left its top (My 2026, type, handle), the zinger, any note, the strip and the footer (site address, mark,
+   "Unofficial fan project"); on the right the hero tile and the tiles. Made only as a file. */
+var WIDE = {w: 400, h: 210};
+function widen(gal) {
+  var wc = gal.querySelector('.wc.sc'); if (!wc) return false;
+  var l = document.createElement('div'), r = document.createElement('div');
+  l.className = 'scl'; r.className = 'scr';
+  Array.prototype.slice.call(wc.children).forEach(function (ch) {
+    if (ch.classList.contains('sh') || ch.classList.contains('sg')) r.appendChild(ch); else l.appendChild(ch);
+  });
+  wc.appendChild(l); wc.appendChild(r);
+  wc.classList.add('scw'); gal.querySelector('.awc').classList.add('aww');
+  return true;
+}
+function cardFile(c, name, wide) {
   var job = queue.then(function () {
     var host = document.getElementById('aw-export');
     if (!host) { host = document.createElement('div'); host.id = 'aw-export'; host.setAttribute('aria-hidden', 'true'); document.body.appendChild(host); }
     host.innerHTML = wrap(c);
+    var W = wide ? WIDE.w : 360, H = wide ? WIDE.h : 640;
+    host.style.width = W + 'px'; host.style.height = H + 'px';
+    if (wide && !widen(host.firstChild)) { host.innerHTML = ''; throw new Error('no share card'); }
     var node = host.firstChild;
     return imagesReady(node).then(function () {
       var key = usedFonts(node);
       return fontCSS[key] || (fontCSS[key] = root.htmlToImage.getFontEmbedCSS(node));
     }).then(function (css) {
       var bg = getComputedStyle(node.querySelector('.wc')).backgroundColor;
-      return root.htmlToImage.toBlob(node, {width: 360, height: 640, pixelRatio: 3, fontEmbedCSS: css, backgroundColor: bg, cacheBust: false});
+      return root.htmlToImage.toBlob(node, {width: W, height: H, pixelRatio: 3, fontEmbedCSS: css, backgroundColor: bg, cacheBust: false});
     }).then(function (blob) { host.innerHTML = ''; if (!blob) throw new Error('no image'); return new File([blob], name, {type: 'image/png'}); });
   });
   queue = job.catch(function () {});
@@ -435,12 +460,19 @@ function start(p, cfg) {
       });
     },
     file: function (c, name) { return cardFile(c, name); },
+    wide: function (c, name) { return cardFile(c, name, true); },
     saveAll: function (toast, fetchPng) {
       if (STATE.look === png && cfg.zip) { var a = document.createElement('a'); a.href = cfg.zip; a.download = cfg.zip; document.body.appendChild(a); a.click(); a.remove(); return; }
       var out = [], i = 0;
       toast('Making ' + list.length + ' images…');
       (function next() {
-        if (i >= list.length) { download(zip(out), prefix + '-' + STATE.look + '-cards.zip'); toast('Saved ' + prefix + '-' + STATE.look + '-cards.zip'); return; }
+        if (i >= list.length) {
+          var done = function () { download(zip(out), prefix + '-' + STATE.look + '-cards.zip'); toast('Saved ' + prefix + '-' + STATE.look + '-cards.zip'); };
+          /* plus the wide share card (1200x630), when there is a live share card */
+          var sc = list.filter(function (x) { return x.k === 'summary' && x.html; })[0]; if (!sc) return done();
+          return cardFile(sc, 'summary-1200x630.png', true).then(function (f) { return f.arrayBuffer(); })
+            .then(function (buf) { out.push({name: prefix + '/summary-1200x630.png', data: new Uint8Array(buf)}); done(); }, done);
+        }
         var c = list[i++];
         (isLive(c) ? cardFile(c, c.f) : fetchPng(c)).then(function (f) { return f.arrayBuffer(); }).then(function (buf) {
           out.push({name: prefix + '/' + c.f, data: new Uint8Array(buf)}); if (i % 5 === 0) toast(i + ' of ' + list.length + '…'); next();
@@ -451,6 +483,6 @@ function start(p, cfg) {
   return V;
 }
 
-root.AWLive = {start: start, expandHeat: expandHeat, manifestMedia: manifestMedia, addCSS: addCSS, LOOKS: LOOKS, withMark: withMark,
+root.AWLive = {start: start, expandHeat: expandHeat, manifestMedia: manifestMedia, addCSS: addCSS, LOOKS: LOOKS, withMark: withMark, widen: widen,
   reveal: {RV: RV, parse: countParse, text: countText, sentences: sentences, plan: plan, arm: arm, still: place}};
 })(typeof window !== 'undefined' ? window : this);
