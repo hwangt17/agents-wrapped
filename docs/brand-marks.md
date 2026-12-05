@@ -34,6 +34,8 @@ look shows which file.
   right is where the story shows its sound and pause buttons.)
 - **Share card:** the footer's `.mk` slot, just before agents-wrapped.vercel.app, with "Unofficial fan project" on
   the same line. With a mark, that footer's text is a little smaller, so it stays on one line.
+- **Wide share card (1200×630):** it is the share card laid out in two columns (`widen` in `templates/live.js`),
+  so it keeps the same footer: the mark, the site address and "Unofficial fan project".
 - `templates/live.js` (`withMark`) adds both when it draws a card in a brand look that has a mark. Every draw goes
   through it: the story, All cards, the PNG export, Save all and Save video (which is made from the PNGs). It adds
   nothing to any other card or look.
