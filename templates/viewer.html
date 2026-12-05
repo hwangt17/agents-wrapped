@@ -295,7 +295,7 @@ function mountCur(dir,look){var c=CARDS[cur],lv=isLive(c);$('simg').hidden=lv;$(
  if(lv){var wc=O.mount($('slive'),c,dir||0,{wait:ST.gated,still:!ST.gated&&(paused||ST.ended||!!look),look:!!look})||$('slive').querySelector('.wc');paint(wc&&getComputedStyle(wc).backgroundColor);}else{$('slive').innerHTML='';$('simg').src=src(c);$('simg').alt=c.t;}}
 function bars(){$('prog').innerHTML=ST.seq.map(function(_,j){var d=j<ST.pos||ST.ended;return '<i'+(d?' class="done"':'')+'><b'+(d?' style="width:100%"':'')+'></b></i>'}).join('');}
 /* the Start screen, the ending and the pause button follow the story's state */
-function chrome(){var f=$('sframe');f.classList.toggle('ended',ST.ended);$('sends').hidden=!ST.ended;$('sgate').hidden=!ST.gated;
+function chrome(){var f=$('sframe');f.classList.toggle('ended',ST.ended);$('sends').hidden=!ST.ended;if(ST.ended&&$('swide'))warm('wide');$('sgate').hidden=!ST.gated;
  $('sgate').classList.toggle('on-cover',CARDS[cur].k==='cover');$('spause').hidden=ST.gated;}
 function render(dir){cur=ST.cur;var c=CARDS[cur];mountCur(dir);
  $('stitle').textContent=c.t;$('scount').textContent=(ST.pos+1)+' of '+ST.seq.length;bars();chrome();if(O.onCard)O.onCard(cur,c);

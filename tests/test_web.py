@@ -870,3 +870,7 @@ class WideCardTest(unittest.TestCase):
         for rule in (".wc.sc.scw{", ".scw>.scl,.scw>.scr{container-type:inline-size", ".awc.aww{width:400px}"):
             self.assertIn(rule, css)
         self.assertNotIn("1200x630", self.read("web", "landing.html"), "no per-user link previews")
+
+    def test_mascot_never_joins_the_reveal(self):
+        """The empty mascot slot is skipped by the story reveal (arm), so cover timings are what they were."""
+        self.assertIn("cl.contains('masc') || cl.contains('bmk')) s = ", self.read("templates", "live.js"))
