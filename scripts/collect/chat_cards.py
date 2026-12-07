@@ -178,5 +178,5 @@ def aw_pack(q, s, llm, keys=(), more=None, src=None):
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
     return "https://agents-wrapped.vercel.app/#v1." + base64.urlsafe_b64encode(c.compress(json.dumps(p, ensure_ascii=False, separators=(",", ":")).encode()) + c.flush()).decode().rstrip("=")
 def quick_link(llm, year=None):
-    d = datetime.date.today(); k = "handle genres genre_surprise three_am type_name type_code diary eras titles book roast toast via x_posts".split()
+    d = datetime.date.today(); k = "handle genres genre_surprise three_am type_name type_code diary eras titles book roast toast via app x_posts".split()
     return aw_pack(1, {"year": year or d.year - (d.month == 1 and d.day <= 15)}, llm, k)

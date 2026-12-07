@@ -804,3 +804,86 @@ class BrandMarkTest(unittest.TestCase):
         self.assertIn("\"img-src 'self' data: blob: \"", bw, "marks load from the site itself, never hotlinked")
         readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
         self.assertIn("logos belong to their owners", readme)
+
+
+class MascotTest(unittest.TestCase):
+    """The brand looks' mascots (scripts/mascots.py -> templates/cards.css): the CSS block is current, only a brand
+    with a real mascot of its own gets one (Claude's Clawd; the others have none), each SVG is clean, and the slot is
+    on the cover, share card and last card only."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("mascots", os.path.join(ROOT, "scripts", "mascots.py"))
+        self.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.m)
+
+    def test_css_block_is_current(self):
+        css = open(self.m.CSS, encoding="utf-8").read()
+        self.assertEqual(self.m.apply(css), css, "run python3 scripts/mascots.py")
+        self.assertEqual(css.count(self.m.BEGIN), 1)
+
+    def test_only_real_mascots_and_clean(self):
+        bw = load_build_web()
+        self.assertEqual(set(self.m.MASCOTS), {"b-claude"}, "only brands with a mascot of their own")
+        seen = set()
+        for look in self.m.MASCOTS:
+            svg = self.m.svg(look)
+            self.assertEqual(bw.svg_problems(svg), [], look)
+            self.assertNotRegex(svg, r"(?i)https?:(?!//www\.w3\.org/2000/svg)")
+            self.assertNotIn(svg, seen, "each look draws its own")
+            seen.add(svg)
+            self.assertNotIn("brand/", svg, "never built from a company's mark file")
+        block = self.m.block()
+        self.assertIn(".wc .masc{display:none}", block)
+        for look in set(BrandMarkTest.OTHER_LOOKS) | (set(BrandMarkTest.BRAND_LOOKS) - set(self.m.MASCOTS)):
+            self.assertNotIn('[data-look="%s"]' % look, block)
+        self.assertNotIn('[data-look^="b-"]', block, "a brand look without a mascot shows none")
+
+    def test_clawd_matches_the_claude_code_banner(self):
+        quads = {" ": "0000", "▐": "0101", "▌": "1010", "▛": "1110", "▜": "1101", "█": "1111", "▝": "0100", "▘": "1000"}
+        grid = []
+        for line in (" ▐▛███▜▌", "▝▜█████▛▘", "  ▘▘ ▝▝"):
+            cells = [quads[ch] for ch in line.ljust(9)]
+            grid += ["".join(q[0] + q[1] for q in cells), "".join(q[2] + q[3] for q in cells)]
+        grid = [r for r in grid if "1" in r]
+        lo = min(r.index("1") for r in grid)
+        hi = max(r.rindex("1") for r in grid)
+        mine = ["".join("1" if ch == "#" else "0" for ch in r) for r in self.m.CLAWD]
+        self.assertEqual([r[lo:hi + 1] for r in grid], mine)
+
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_slot_only_on_cover_share_and_last_card(self):
+        js = ("const A=require(process.argv[1]);const p=require(process.argv[2]),l=require(process.argv[3]);"
+              "const out={};for(const [n,o] of [['full',{}],['quick',{quick:true}],['list',{list:true}]])"
+              "out[n]=A.build(p,l,o).filter(c=>c.html.includes('class=\"masc')).map(c=>c.k);console.log(JSON.stringify(out));")
+        r = subprocess.run([NODE, "-e", js, os.path.join(ROOT, "templates", "cards.js"), os.path.join(ROOT, "examples", "sample-stats.json"),
+                            os.path.join(ROOT, "examples", "sample-llm.json")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertEqual(out["full"], ["cover", "summary"])
+        self.assertEqual(sorted(out["quick"]), ["cover", "more", "summary"])
+        for keys in out.values():
+            self.assertLessEqual(set(keys), {"cover", "summary", "more"})
+
+
+class WideCardTest(unittest.TestCase):
+    """The wide share card (1200x630): live.js lays the share card's own pieces out in two columns and exports 400x210
+    at x3; the ending has a Wide button; Save all adds it to the zip. Never an og:image (no per-user previews)."""
+
+    def read(self, *p):
+        return open(os.path.join(ROOT, *p), encoding="utf-8").read()
+
+    def test_wiring(self):
+        live, viewer, css = self.read("templates", "live.js"), self.read("templates", "viewer.html"), self.read("templates", "cards.css")
+        self.assertIn("var WIDE = {w: 400, h: 210};", live)
+        self.assertIn("pixelRatio: 3", live)
+        self.assertIn("wide: function (c, name) { return cardFile(c, name, true); }", live)
+        self.assertIn("summary-1200x630.png", live)
+        self.assertIn('data-share="wide"', viewer)
+        self.assertIn("O.wide(it.card,it.name)", viewer)
+        for rule in (".wc.sc.scw{", ".scw>.scl,.scw>.scr{container-type:inline-size", ".awc.aww{width:400px}"):
+            self.assertIn(rule, css)
+        self.assertNotIn("1200x630", self.read("web", "landing.html"), "no per-user link previews")
+
+    def test_mascot_never_joins_the_reveal(self):
+        """The empty mascot slot is skipped by the story reveal (arm), so cover timings are what they were."""
+        self.assertIn("cl.contains('masc') || cl.contains('bmk')) s = ", self.read("templates", "live.js"))

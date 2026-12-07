@@ -343,6 +343,7 @@ class ChatTest(unittest.TestCase):
         self.assertIn("from your answers", html["cover"])
         self.assertIn("(from your answers)", html["genres"])
         self.assertIn("(from your answers)", html["type"])
+
         self.assertNotIn("our guess", " ".join(html.values()))
         x = html["xposts"]
         self.assertIn("&lt;b&gt;Agents&lt;/b&gt;", x)                         # escaped
@@ -355,6 +356,20 @@ class ChatTest(unittest.TestCase):
         full = dict(node_cards({"v": 1, "s": {"year": 2026, "totals": {"hours": 5}}, "l": {"x_posts": ["a b", "c d"], "via": "answers"}}))
         self.assertNotIn("xposts", full)                                   # quick edition only
         self.assertNotIn("from your answers", " ".join(full.values()))
+
+    def test_grok_quick_link_never_asks_for_its_export(self):
+        """app "grok" (Grok, Grok Bot): the link keeps it, and the last card points at a ChatGPT or Claude.ai export."""
+        llm = {"app": "grok", "roast": "You ask AI to pick lunch.", "genres": [{"name": "Recipe rescues"}], "book": {"title": "Lunch"}}
+        back = chat.unpack(chat.quick_link(llm, 2026)[1])
+        self.assertEqual(back["l"]["app"], "grok")
+        self.assertEqual(chat.unpack(kit_ns()["quick_link"](llm, 2026)), back)
+        self.assertIn('"app": "grok"', chat_md_section("Q"))
+        if not NODE:
+            return
+        more = node_html(back)["more"]
+        self.assertIn("ChatGPT or Claude.ai export", more)
+        self.assertNotIn("Attach your export", more)
+        self.assertIn("Attach your export", node_html(chat.unpack(chat.quick_link(dict(llm, app=None), 2026)[1]))["more"])
 
     def test_names_regex_is_linear(self):
         if not NODE:

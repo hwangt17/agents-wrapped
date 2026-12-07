@@ -381,7 +381,8 @@ var CARDS = [
   ['summary', 'end', 6, 'Your summary'], ['more', 'end', 3, 'Get the full stats']
 ];
 /* quick edition (chat, no export yet): only the cards the agent can write from what it already knows, no stats.
-   L.via 'answers': the interview edition (the assistant knew nothing about them, so it asked); L.x_posts: themes of
+   L.via 'answers': the interview edition (the assistant knew nothing about them, so it asked); L.app 'grok': made in Grok or
+   Grok Bot, whose export isn't read; L.x_posts: themes of
    their public X posts (Grok Bot, opt-in) */
 var QUICK = ['cover', 'genres', '3am', 'type', 'diary', 'eras', 'titles', 'xposts', 'book', 'roast', 'summary', 'more'];
 /* chat-list edition (no export; link q:2): real chat counts from the chat list. Link src: 'claude' (recent_chats, by
@@ -410,6 +411,8 @@ var WILD = ['first', '3am', 'ghost', 'groundhog', 'caught'];
 var POOL = ['hits', 'lang', 'patience', 'paste', 'lazy', 'trust', 'limits', 'receipt', 'voice', 'heat', 'projects', 'mcp', 'army', 'rig', 'cloud', 'diary', 'eras', 'titles', 'place', 'book'];
 /* card key -> its stats key, where they differ (for sources.transcript_only_keys) */
 var STATS_KEY = {titles: 'session_titles'};
+/* cards with a mascot slot (shown only in looks with a real mascot, today b-claude; scripts/mascots.py) */
+var MASC = ['cover', 'summary', 'more'];
 function dur(k) { return k === 'cover' ? 2.5 : k === 'summary' ? 4.5 : 3; }
 
 /* the quick edition's text rule: no numbers (drops shares, times, counts and any text with a digit) */
@@ -1009,6 +1012,11 @@ F.more = function (S, L, X) {
       '<p class="sub">Your hours, your prompts, your first prompt and your greatest hits. Send the same prompt with your export zip.</p><p class="tiny">' + X.ls.gone + '</p>' + X.foot;
   }
   if (!X.quick) return null;
+  /* made in Grok or Grok Bot (L.app 'grok'): its export isn't read, so point at ChatGPT or Claude.ai instead */
+  if (X.grok) {
+    return '<p class="k">That was the quick edition' + (X.answers ? ', from your answers' : '') + '</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Want the real numbers?</p>' + SP +
+      '<p class="sub">' + (X.answers ? 'With memory on, Grok can write it from what it knows about you. ' : '') + 'The full stats come from a ChatGPT or Claude.ai export: your hours, your real 3am questions, your streaks. Send the same prompt there with your export zip.</p>' + X.foot;
+  }
   return '<p class="k">That was the quick edition' + (X.answers ? ', from your answers' : '') + '</p>' + SP + '<p class="big" style="font-size:12cqw;line-height:1">Attach your export for the full stats.</p>' + SP +
     '<p class="sub">' + (X.answers ? 'With memory on, your assistant can write it from what it knows about you. ' : '') + 'Your hours, your real 3am questions, your streaks, your model loyalty. Send the same prompt with your export zip.</p>' + X.foot;
 };
@@ -1258,7 +1266,7 @@ function build(S, L, opt) {
     S = listStats(S); L = listLlm(L);
   }
   var X = privacy(S, L);
-  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.answers = X.quick && L.via === 'answers'; X.guess = X.quick ? (X.answers ? ' (from your answers)' : ' (our guess)') : ''; X.list = !opt.quick && !!opt.list; X.src = listSrc(opt.src); X.ls = LIST_SRC[X.src]; X.cov = X.list ? coverage(S) : null; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
+  L = X.L; X.year = year; X.M = opt.media || {}; X.quick = !!opt.quick; X.answers = X.quick && L.via === 'answers'; X.grok = X.quick && L.app === 'grok'; X.guess = X.quick ? (X.answers ? ' (from your answers)' : ' (our guess)') : ''; X.list = !opt.quick && !!opt.list; X.src = listSrc(opt.src); X.ls = LIST_SRC[X.src]; X.cov = X.list ? coverage(S) : null; X.foot = '<div class="foot"><span class="bn">Agents Wrapped ’' + esc(String(year).slice(-2)) + '</span><span>@' + esc(handleOf(L)) + '</span></div>';
   /* the share card's footer: the site's address (a shared image brings people back) and what this is */
   X.sfoot = '<div class="foot sf"><span class="url"><i class="mk"></i>agents-wrapped.vercel.app</span><span>Unofficial fan project</span></div>';
   var out = [], w = X.quick ? null : win(S), tk = arr(get(S, 'sources.transcript_only_keys'));
@@ -1276,6 +1284,12 @@ function build(S, L, opt) {
       var at = html.lastIndexOf(ft); if (at > -1) html = html.slice(0, at) + wnote + html.slice(at);
     }
     if (html && lnote && LIST_COUNTED.indexOf(c[0]) > -1) { var at2 = html.lastIndexOf(ft); if (at2 > -1) html = html.slice(0, at2) + lnote + html.slice(at2); }
+    /* the mascot slot (cards.css draws it only in looks with a real mascot; scripts/mascots.py) */
+    if (html && MASC.indexOf(c[0]) > -1) {
+      /* cover and last card: in the flow, just above the headline (never over text); share card: its top right corner */
+      var mi = '<i class="masc m-' + c[0] + '" aria-hidden="true"></i>', bi = c[0] === 'summary' ? -1 : html.indexOf('<p class="big"');
+      html = bi > -1 ? html.slice(0, bi) + mi + html.slice(bi) : html + mi;
+    }
     if (html) out.push({k: c[0], act: c[1], pal: c[2], t: X.list && own(LIST_T, c[0]) ? LIST_T[c[0]] : c[3], dur: dur(c[0]), html: '<div class="wc' + (c[0] === 'summary' ? ' sc' : '') + '" data-pal="' + c[2] + '">' + html + '</div>'});
   });
   return out;
