@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Source of docs/demo/flow-chatgpt.png and flow-claude-ai.png: illustrations with fake sample data.
+     Card images: chat/wrapped_chat.py --cards on examples/sample-*.json, copied into ./cards/.
+     Shot at 640 CSS px wide, device scale 2 (1280 px): open flows.html?app=chatgpt or ?app=claude. -->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;background:#E9E4DC;font:17px/1.5 -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#0D0D0D}
+.win{margin:28px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.06),0 12px 40px rgba(60,40,20,.12)}
+.bar{height:38px;background:#F3F3F3;display:flex;align-items:center;padding:0 14px;gap:7px;border-bottom:1px solid #E6E6E6;position:relative}
+.bar i{width:12px;height:12px;border-radius:50%;display:block}.bar .u{position:absolute;left:50%;transform:translateX(-50%);background:#E6E6E6;border-radius:9px;padding:3px 14px;font-size:13px;color:#555}
+.chat{padding:26px 34px 22px;display:flex;flex-direction:column;gap:14px}
+.me{align-self:flex-end;max-width:78%;background:#F2F2F2;border-radius:20px;padding:11px 16px}
+.file{align-self:flex-end;display:flex;gap:10px;align-items:center;border:1px solid #E3E3E3;border-radius:14px;padding:8px 14px 8px 8px}
+.file b{display:block;font-size:15px}.file small{color:#777;font-size:13px}.file .ic{width:34px;height:34px;border-radius:8px;background:#6B7280;color:#fff;display:grid;place-items:center;font-size:18px}
+.ai p{margin:0 0 10px}.ai .dim{color:#8A8A8A;font-size:15px}
+.ai img.hero{width:180px;border-radius:12px;display:block;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.row{display:flex;gap:8px;margin:4px 0 12px}.row img{width:calc((100% - 24px)/4);border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.lnk{white-space:nowrap;color:#2964D9;font-family:"SF Mono",Menlo,monospace;font-size:14px}
+.in{margin:6px 34px 26px;border:1px solid #E3E3E3;border-radius:28px;padding:14px 20px;color:#9A9A9A;display:flex;justify-content:space-between}
+body.claude{background:#E9E4DC}body.claude .win{background:#FAF9F5}body.claude .me{background:#F0EEE6}
+body.claude .ai{font-family:Georgia,"Times New Roman",serif;font-size:17px}body.claude .lnk{color:#C2410C}
+body.claude .in{background:#fff;border-radius:18px}
+</style></head><body><div class="win">
+<div class="bar"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><span class="u" id="u">chatgpt.com</span></div>
+<div class="chat">
+<div class="file"><span class="ic">📎</span><span><b id="zip">chatgpt-export.zip</b><small>Zip archive</small></span></div>
+<div class="me">Make my Agents Wrapped: https://github.com/hwangt17/agents-wrapped</div>
+<div class="ai"><p class="dim" id="th">Thought for 9s ›</p>
+<p>Reading your export… here's your first look while I write the rest:</p>
+<img class="hero" src="cards/01-summary.jpg" alt="">
+</div>
+<div class="ai"><p>Your cards, ready to save and post:</p>
+<div class="row"><img src="cards/02-3am.jpg" alt=""><img src="cards/03-genres.jpg" alt=""><img src="cards/04-type.jpg" alt=""><img src="cards/05-roast.jpg" alt=""></div>
+<p>The video, music and ten looks: <span class="lnk">agents-wrapped.vercel.app/#v1.fVnb…</span></p>
+<p class="dim">Your Wrapped lives only in these images and this link. There's no server, so nothing was sent to us.</p></div>
+</div>
+<div class="in"><span id="ph">Ask anything</span><span>↑</span></div>
+</div>
+<script>
+if (new URLSearchParams(location.search).get('app') === 'claude') {
+  document.body.className = 'claude'; document.getElementById('u').textContent = 'claude.ai';
+  document.getElementById('zip').textContent = 'conversations.json'; document.querySelector('.file small').textContent = 'JSON file';
+  document.getElementById('th').textContent = 'Ran code ›'; document.getElementById('ph').textContent = 'Reply to Claude…';
+}
+</script></body></html>
