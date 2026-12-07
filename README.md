@@ -64,8 +64,8 @@ Pick a style when it asks. About 10 minutes later your Wrapped opens: the video,
 <td width="50%"><b>Codex</b><br><img src="docs/demo/flow-codex.png" alt="Agents Wrapped in Codex: the prompt, a numbered style list, then the finished recap"></td>
 </tr>
 <tr>
-<td width="50%"><b>Claude.ai</b> (attach your export)<br><img src="docs/demo/flow-claude-ai.png" alt="Agents Wrapped in Claude.ai: an attached export, the style question, then a link to the cards"></td>
-<td width="50%"><b>ChatGPT</b> (attach your export)<br><img src="docs/demo/flow-chatgpt.png" alt="Agents Wrapped in ChatGPT: an attached export, the style question, then a link to the cards"></td>
+<td width="50%"><b>Claude.ai</b> (attach your export)<br><img src="docs/demo/flow-claude-ai.png" alt="Agents Wrapped in Claude.ai: an attached export and the prompt, a first-look image, four cards in the chat, then a link to the video and all ten looks"></td>
+<td width="50%"><b>ChatGPT</b> (attach your export)<br><img src="docs/demo/flow-chatgpt.png" alt="Agents Wrapped in ChatGPT: an attached export and the prompt, a first-look image, four cards in the chat, then a link to the video and all ten looks"></td>
 </tr>
 </table>
 
