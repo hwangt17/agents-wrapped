@@ -57,30 +57,31 @@ look shows which file.
 
 ## The mascots
 
-Each brand look also has a mascot: a small character of our own, in that look's colours. The owner OK'd them on
-4 Dec 2026. They follow the house style: one simple shape and two big soft eyes looking up, nothing more.
+A brand look gets a mascot only when the company has a real one of its own. The owner decided this on 7 Dec 2026:
+no characters of our own, and no mascot for a brand that has none.
 
 | Look | Mascot |
 |---|---|
-| Claude | a warm clay pebble, squat and soft |
-| ChatGPT | a green speech bubble with a little tail |
-| Codex | a blue terminal block with cursor eyes |
-| Gemini | a round orb in the blue-violet-pink sweep |
-| Grok | a white wedge with soft corners and dark eyes |
+| Claude | Clawd, the pixel creature on Claude Code's start-up banner |
+| ChatGPT, Codex, Gemini, Grok | none (none of them has a mascot) |
 
-- **They're ours, not the companies':** none of them is a company's mark with a face added (no spark, blossom or
-  sparkle), and none copies an existing character. Grok has a mascot even though it has no mark.
-- **Where they are:** the cover (beside "Your", above the headline), the share card (its top right corner, beside
-  "My 2026") and the quick and chat-list editions' last card. They never sit on the mark row.
-- **How they're drawn:** `scripts/mascots.py` draws them and writes them into `templates/cards.css` as CSS images
-  (between the MASCOTS markers). The cards carry an empty `<i class="masc">` slot, which only the brand looks show,
-  so they appear everywhere a card is drawn: the story, All cards, the PNGs, Save video and the local page. They
-  aren't in the in-chat images.
-- **Checks:** `tests/test_web.py` (`MascotTest`) checks that the CSS is current, that each look has its own clean
-  SVG, and that only the three cards get the slot.
+- **Clawd is redrawn from the banner itself:** Claude Code draws him in the terminal with quarter-block characters
+  (`▐▛███▜▌`, `▝▜█████▛▘`, `▘▘ ▝▝`). `scripts/mascots.py` keeps that art as a pixel grid, with each pixel twice as
+  tall as wide like a terminal cell, in Claude Code's own `clawd_body` colour (#D77757). The eyes, holes in the
+  banner, are drawn black so they read on the light Claude look too. Anthropic publishes no Clawd file, so there is
+  no source file to save in `web/brand/`.
+- **Where he is:** the cover (beside "Your", above the headline), the share card (its top right corner, to the right of
+  "My 2026") and the quick and chat-list editions' last card. He never sits on the mark row.
+- **How it's drawn:** `scripts/mascots.py` writes the mascots into `templates/cards.css` as CSS images (between the
+  MASCOTS markers). The cards carry an empty `<i class="masc">` slot, which only looks listed in `MASCOTS` show, so
+  the mascot appears everywhere a card is drawn: the story, All cards, the PNGs, Save video and the local page. It
+  isn't in the in-chat images.
+- **Checks:** `tests/test_web.py` (`MascotTest`) checks that the CSS is current, that only Claude has a mascot, that
+  its SVG is clean, and that only the three cards get the slot.
 
-To change one, edit `MASCOTS` in `scripts/mascots.py`, run it, then look at a contact sheet
-(`python3 scripts/mascots.py --sheet /tmp/mascots.html`) and an exported cover and share card in that look.
+If a brand later ships a mascot of its own, add it to `MASCOTS` in `scripts/mascots.py`, run it, then look at a
+contact sheet (`python3 scripts/mascots.py --sheet /tmp/mascots.html`) and an exported cover and share card in that
+look.
 
 ## Adding or changing a mark
 

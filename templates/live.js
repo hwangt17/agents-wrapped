@@ -61,7 +61,7 @@ function fitter(el) {
   var fit = function () { var k = 'scale(' + (el.clientWidth / 360) + ')'; Array.prototype.forEach.call(el.querySelectorAll('.lv'), function (lv) { lv.style.transform = k; }); };
   fit(); if (root.ResizeObserver) { if (el._ro) el._ro.disconnect(); el._ro = new ResizeObserver(fit); el._ro.observe(el); }
 }
-/* reveal order: each child's --i; the brand looks' mascot (.masc) pops in last, and leaves the others' order as it was */
+/* reveal order: each child's --i; the mascot slot (.masc), where a look shows one, pops in last, and leaves the others' order as it was */
 function prep(wc) {
   if (!wc) return wc;
   var n = 0, m = null;

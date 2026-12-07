@@ -411,7 +411,7 @@ var WILD = ['first', '3am', 'ghost', 'groundhog', 'caught'];
 var POOL = ['hits', 'lang', 'patience', 'paste', 'lazy', 'trust', 'limits', 'receipt', 'voice', 'heat', 'projects', 'mcp', 'army', 'rig', 'cloud', 'diary', 'eras', 'titles', 'place', 'book'];
 /* card key -> its stats key, where they differ (for sources.transcript_only_keys) */
 var STATS_KEY = {titles: 'session_titles'};
-/* cards with a mascot slot (shown in the brand looks only) */
+/* cards with a mascot slot (shown only in looks with a real mascot, today b-claude; scripts/mascots.py) */
 var MASC = ['cover', 'summary', 'more'];
 function dur(k) { return k === 'cover' ? 2.5 : k === 'summary' ? 4.5 : 3; }
 
@@ -1284,7 +1284,7 @@ function build(S, L, opt) {
       var at = html.lastIndexOf(ft); if (at > -1) html = html.slice(0, at) + wnote + html.slice(at);
     }
     if (html && lnote && LIST_COUNTED.indexOf(c[0]) > -1) { var at2 = html.lastIndexOf(ft); if (at2 > -1) html = html.slice(0, at2) + lnote + html.slice(at2); }
-    /* the brand looks' mascot slot (cards.css draws it, only in those looks; scripts/mascots.py) */
+    /* the mascot slot (cards.css draws it only in looks with a real mascot; scripts/mascots.py) */
     if (html && MASC.indexOf(c[0]) > -1) {
       /* cover and last card: in the flow, just above the headline (never over text); share card: its top right corner */
       var mi = '<i class="masc m-' + c[0] + '" aria-hidden="true"></i>', bi = c[0] === 'summary' ? -1 : html.indexOf('<p class="big"');
